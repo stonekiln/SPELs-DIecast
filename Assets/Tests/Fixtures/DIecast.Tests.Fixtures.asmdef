@@ -1,0 +1,17 @@
+{
+    "name": "DIecast.Tests.Fixtures",
+    "rootNamespace": "DIecast.Tests.Fixtures",
+    "references": [
+        "DIecast.Runtime",
+        "VContainer"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

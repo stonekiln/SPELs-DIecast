@@ -1,0 +1,30 @@
+{
+  "name": "com.stonekiln.spels-diecast",
+  "version": "0.1.0",
+  "displayName": "SPELs-DIecast",
+  "description": "VContainer の DI と R3 のイベントの上に、個体ごとのスコープ（Scopes）、Prefab の事前生成と Factory（Prefabs）、型付きイベント通信（Events）、使用期間とプーリング（Lifetimes）を載せた Unity 用フレームワーク。",
+  "unity": "6000.3",
+  "keywords": [
+    "dependency-injection",
+    "vcontainer",
+    "r3",
+    "event",
+    "prefab",
+    "pooling",
+    "lifetime"
+  ],
+  "author": {
+    "name": "stonekiln"
+  },
+  "dependencies": {
+    "jp.hadashikick.vcontainer": "1.18.0",
+    "org.nuget.r3": "1.3.1"
+  },
+  "samples": [
+    {
+      "displayName": "Basic",
+      "description": "スコープ・イベント・Mold を1つずつ使う最小の例",
+      "path": "Samples~/Basic"
+    }
+  ]
+}

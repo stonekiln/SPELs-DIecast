@@ -1,0 +1,9 @@
+# 変更履歴
+
+## 0.1.0
+
+- AetherAlmachina の SPELs-DIecast をパッケージとして切り出した最初の版。
+- アセンブリを `DIecast.Runtime` と `DIecast.Editor` に分けた。
+- Mold を置くフォルダを `ProjectSettings/SPELs-DIecast.json` と Project Settings で変えられるようにした（既定 `Assets/SPELs-DIecast/Prefabs`）。
+- 生成物（シーンごとのカタログ）の場所を `Assets/SPELs-DIecast/Generated` に固定した。
+- Samples に Basic を追加した。

@@ -1,0 +1,104 @@
+using System;
+using System.IO;
+using UnityEngine;
+
+namespace DIecast.Editor
+{
+    /// <summary>
+    /// プロジェクトごとに変わる設定。ProjectSettings に JSON で置き、チームで共有する。
+    /// 変えられるのは Mold を置くフォルダだけにして、生成物の置き場所は固定のまま設定の数を増やさない。
+    /// </summary>
+    public static class MoldSettings
+    {
+        /// <summary>設定ファイルが無いときの Mold の置き場所。</summary>
+        public const string DefaultPrefabRoot = "Assets/SPELs-DIecast/Prefabs";
+        public const string FilePath = "ProjectSettings/SPELs-DIecast.json";
+
+        [Serializable]
+        sealed class Data
+        {
+            public string prefabRoot = DefaultPrefabRoot;
+        }
+
+        static string cachedPrefabRoot;
+        static DateTime cachedStamp;
+
+        /// <summary>検証済みの Mold を置くフォルダ（Assets 起点、末尾の / なし）。ファイルの更新を検出して読み直す。</summary>
+        public static string PrefabRoot
+        {
+            get
+            {
+                // AssetPostprocessor が取り込みごとに呼ぶので、毎回は読まず更新日時だけを見る。
+                DateTime stamp = File.GetLastWriteTimeUtc(FilePath);
+                if (cachedPrefabRoot == null || stamp != cachedStamp)
+                {
+                    cachedStamp = stamp;
+                    cachedPrefabRoot = Load();
+                }
+                return cachedPrefabRoot;
+            }
+        }
+
+        internal static bool TryNormalize(string raw, out string normalized, out string error)
+        {
+            normalized = null;
+            string path = (raw ?? string.Empty).Trim().Replace('\\', '/').TrimEnd('/');
+            string[] segments = path.Split('/');
+            if (segments.Length < 2 || segments[0] != "Assets")
+            {
+                error = "Assets の下のフォルダを指定してください（例: " + DefaultPrefabRoot + "）。";
+                return false;
+            }
+            foreach (string segment in segments)
+            {
+                if (segment.Length == 0 || segment == "." || segment == "..")
+                {
+                    error = "パスに空の区切り、「.」、「..」は使えません。";
+                    return false;
+                }
+            }
+            if (path == MoldBaker.GeneratedRoot || path.StartsWith(MoldBaker.GeneratedRoot + "/", StringComparison.Ordinal))
+            {
+                error = "生成物のフォルダ（" + MoldBaker.GeneratedRoot + "）の中には置けません。";
+                return false;
+            }
+            normalized = path;
+            error = null;
+            return true;
+        }
+
+        /// <summary>既定値と同じ指定ならファイルを消し、設定が無い状態に戻す。</summary>
+        public static void SavePrefabRoot(string raw)
+        {
+            if (!TryNormalize(raw, out string root, out string error)) throw new ArgumentException(error, nameof(raw));
+            if (root == DefaultPrefabRoot)
+            {
+                if (File.Exists(FilePath)) File.Delete(FilePath);
+            }
+            else
+            {
+                File.WriteAllText(FilePath, JsonUtility.ToJson(new Data { prefabRoot = root }, true) + "\n");
+            }
+            cachedPrefabRoot = null;
+        }
+
+        static string Load()
+        {
+            if (!File.Exists(FilePath)) return DefaultPrefabRoot;
+            Data data;
+            try
+            {
+                data = JsonUtility.FromJson<Data>(File.ReadAllText(FilePath));
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError(FilePath + " を読めないため、既定の " + DefaultPrefabRoot + " を使います: " + exception.Message);
+                return DefaultPrefabRoot;
+            }
+            if (data == null || string.IsNullOrWhiteSpace(data.prefabRoot)) return DefaultPrefabRoot;
+            if (TryNormalize(data.prefabRoot, out string root, out string error)) return root;
+            Debug.LogError(FilePath + " の prefabRoot が不正なため、既定の " + DefaultPrefabRoot + " を使います: " + error);
+            return DefaultPrefabRoot;
+        }
+    }
+}
