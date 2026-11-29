@@ -70,15 +70,18 @@ namespace DIecast.Editor
                 try { logicalPath = MoldPath.Normalize(attribute.Path); }
                 catch (ArgumentException exception) { throw new BuildFailedException(location + ": " + exception.Message); }
                 if (!knownPaths.Contains(logicalPath))
-                    throw new BuildFailedException(location + ": 対応するPrefabがありません: " + logicalPath);
+                    throw new BuildFailedException(location + ": 対応するPrefabがありません: " + logicalPath + "（Moldを置くフォルダ: " + PrefabRoot
+                        + (AssetDatabase.IsValidFolder(PrefabRoot) ? "）" : "、このフォルダがありません）"));
             }
         }
 
         static Dictionary<string, string> Index()
         {
-            if (!AssetDatabase.IsValidFolder(PrefabRoot))
-                throw new BuildFailedException("Moldを置くフォルダがありません。作成してください: " + PrefabRoot);
             Dictionary<string, string> index = new(StringComparer.Ordinal);
+            // フォルダが無いのは「Mold をまだ置いていない」状態で、導入直後のプロジェクトは必ずこうなる。
+            // ここで止めると Mold を使わないプロジェクトの Play まで止まるので、空として扱う。
+            // Mold を参照するのにフォルダが無い場合は、参照ごとの「対応するPrefabがありません」で止まる。
+            if (!AssetDatabase.IsValidFolder(PrefabRoot)) return index;
             HashSet<string> portableNames = new(StringComparer.OrdinalIgnoreCase);
             foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { PrefabRoot }))
             {
