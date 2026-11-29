@@ -34,4 +34,4 @@ Unity -batchmode -projectPath <このリポジトリ> -runTests -testPlatform Ed
 
 ## 現状
 
-AetherAlmachina の SPELs-DIecast をパッケージにした最初の版（0.1.0）です。Unity でのコンパイルとテストの実行は、まだ確認していません。ライセンスは未定です。
+AetherAlmachina の SPELs-DIecast をパッケージにした最初の版（0.1.0）です。新規の Unity プロジェクトで、Git URL からの導入、コンパイル、EditMode テストの全通過を確認しました。ライセンスは MIT です（[LICENSE](LICENSE)）。
