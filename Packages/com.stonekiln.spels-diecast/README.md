@@ -78,6 +78,7 @@ Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同
 
 - Mold の事前生成は、Prefab の変更、再コンパイル、再生の直前、ビルドの直前に自動で行われます。不備があると再生・ビルドは止まります。
 - Enter Play Mode Settings で Disable Scene Reload を有効にしないでください（再生が止まります）。Reload Domain は任意です。
+- イベントは `record` で定義します。Unity には `record` と `init` に必要な `System.Runtime.CompilerServices.IsExternalInit` が無いため、`DIecast.Runtime` が公開で定義しています。`DIecast.Runtime` を参照するアセンブリは、自前で定義する必要がありません（自前の定義が残っていても警告が出るだけです）。
 - VContainer の `VContainerSettings` の Root Lifetime Scope に、SPELs-DIecast の `RootLifetimeScope` を設定しないでください。シーンのルートは、シーンのデータから SPELs-DIecast が作ります。設定されていると検証が止まります。
 
 ## ドキュメント
