@@ -77,8 +77,9 @@ namespace DIecast.Editor.Processing
                     assemblyElement.Add(
                         new XElement("type", new XAttribute("fullname", preservedType.FullName.Replace('+', '/')),
                         new XAttribute("preserve", "all")));
-                    linker.Add(assemblyElement);
                 }
+                // 型ごとに Add すると、親を持つ要素が毎回複製されて assembly が重複する。アセンブリごとに1回だけ追加する。
+                linker.Add(assemblyElement);
             }
 
             return new XDocument(linker);
