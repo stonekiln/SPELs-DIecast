@@ -427,7 +427,8 @@ namespace DIecast.Editor
         public record RightEvent : EventObject;
         public record ExchangeRequest(int Value) : RequestEvent;
         public record ExchangeResponse(int Value) : ResponseEvent;
-        /// <summary>Hub 属性を付けずに EventExchanger を継承した型（派生側から基底の private な注入メソッドを使えること）。</summary>
+        /// <summary>EventExchanger を継承した Hub（派生側から基底の private な注入メソッドを使えること）。EventHub 属性は継承されないので、派生側に付ける。</summary>
+        [EventHub(Lifetime.Singleton)]
         public class DerivedExchangerHub : EventExchanger<ExchangeRequest, ExchangeResponse> { }
 
         [EventHub(Lifetime.Singleton)]
