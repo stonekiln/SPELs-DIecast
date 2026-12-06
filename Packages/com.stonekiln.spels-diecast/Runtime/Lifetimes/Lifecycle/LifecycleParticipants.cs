@@ -24,8 +24,44 @@ namespace DIecast.Lifetimes.Lifecycle
         {
             object[] targets = participants?.ToArray() ?? throw new ArgumentNullException(nameof(participants));
             return new(targets.OfType<IInjectable>().ToArray(),
-                targets.OfType<IViewUpdatable>().ToArray(), targets.OfType<IUsageSubscriber>().ToArray(),
+                CreateViews(targets), targets.OfType<IUsageSubscriber>().ToArray(),
                 targets.OfType<IReleasable>().ToArray());
+        }
+
+        internal static IViewUpdatable[] CreateViews(IEnumerable<object> participants)
+        {
+            List<IViewUpdatable> views = new();
+            foreach (object participant in participants)
+            {
+                if (participant is IViewBindable bindable)
+                {
+                    if (participant is IViewUpdatable)
+                        throw new InvalidOperationException(participant.GetType().Name + " は IViewBindable と IViewUpdatable を同時に実装できません。");
+                    views.Add(new BoundView(bindable));
+                }
+                else if (participant is IViewUpdatable updatable)
+                {
+                    views.Add(updatable);
+                }
+            }
+            return views.ToArray();
+        }
+
+        sealed class BoundView : IViewUpdatable
+        {
+            readonly IViewBindable component;
+            ViewBinding binding;
+
+            internal BoundView(IViewBindable component) => this.component = component;
+
+            public void UpdateView(ViewContext context)
+            {
+                if (component is UnityEngine.Object unityObject && !unityObject) return;
+                // 同じ個体の再使用時にも、最初に取得したデリゲートを使う。
+                binding ??= component.View ?? throw new InvalidOperationException(component.GetType().Name + ".View が null です。");
+                binding.ApplyFromSource();
+                if (binding.Updated != null) context.UpdatedView.Subscribe(binding.Updated);
+            }
         }
     }
 }

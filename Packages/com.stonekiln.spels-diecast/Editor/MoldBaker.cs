@@ -1,3 +1,4 @@
+using DIecast.Lifetimes;
 using DIecast.Prefabs;
 using DIecast.Prefabs.Catalogs;
 using DIecast.Prefabs.Catalogs.Entries;
@@ -39,6 +40,9 @@ namespace DIecast.Editor
 
         public static void ValidateType(Type componentType, ISet<string> knownPaths)
         {
+            if (typeof(IViewBindable).IsAssignableFrom(componentType) && typeof(IViewUpdatable).IsAssignableFrom(componentType))
+                throw new BuildFailedException(componentType.FullName + ": IViewBindable と IViewUpdatable を同時に実装できません。");
+
             HashSet<string> factoryNames = new(StringComparer.Ordinal);
             foreach (FieldInfo field in Fields(componentType))
             {

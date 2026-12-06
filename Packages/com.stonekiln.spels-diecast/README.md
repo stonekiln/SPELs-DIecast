@@ -48,6 +48,18 @@ R3 と VContainer を別の方法で入れている場合は、`scopedRegistries
 
 0.2.0 では、MoldMetadata の Inspector をツリー表示にし、事前生成の保存形式を 3 に更新しました。0.1.0 から更新したら、対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存してください。設定した Mold フォルダの Prefab と、開いているシーンのメタデータが更新されます。
 
+## 表示処理を View として定義する
+
+`IViewBindable` を実装し、`ViewBinding.Of` で現在の値を取得する `source` と、値を UI に反映する `update` を登録します。値を2〜3個使う場合は、`source1`、`source2`、`source3` を並べます。
+
+```csharp
+public ViewBinding View => ViewBinding.Of(
+    source: () => owner.Status.Resource.Cost,
+    update: cost => textMeshPro.text = cost.ToString());
+```
+
+`View` の取得時はデリゲートだけを組み立て、DI された値は `source` の中で読みます。`updated` を登録した場合は、同じ使用期間の全部品の表示更新の後に呼ばれます。1つの部品には `IViewBindable` または `IViewUpdatable` のどちらかを実装します。
+
 ## 最初の一歩
 
 Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同梱の README の手順に従ってください。スコープ、イベント、Mold を1つずつ使って、Console にあいさつを出せます。
