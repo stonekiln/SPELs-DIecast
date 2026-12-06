@@ -24,7 +24,7 @@ VContainer の DI と R3 のイベントの上に、Unity の個体ごとのス�
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#0.1.0"
+    "com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#0.2.0"
   },
   "scopedRegistries": [
     {
@@ -40,9 +40,13 @@ VContainer の DI と R3 のイベントの上に、Unity の個体ごとのス�
 }
 ```
 
-リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#0.1.0` は版のタグです。
+リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#0.2.0` は版のタグです。
 
 R3 と VContainer を別の方法で入れている場合は、`scopedRegistries` は不要です。アセンブリは `DIecast.Runtime`（実行時）と `DIecast.Editor`（Editor 拡張）に分かれ、どちらも `autoReferenced` なので、`Assembly-CSharp` からそのまま使えます。独自の asmdef からは、`DIecast.Runtime` を参照に足してください。
+
+## Mold の再生成
+
+0.2.0 では、MoldMetadata の Inspector をツリー表示にし、事前生成の保存形式を 3 に更新しました。0.1.0 から更新したら、対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存してください。設定した Mold フォルダの Prefab と、開いているシーンのメタデータが更新されます。
 
 ## 最初の一歩
 
@@ -92,6 +96,6 @@ Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同
 
 ## 現状と制限
 
-- 版 0.1.0。AetherAlmachina で使っている実装を、そのままパッケージにしたものです。新規の Unity プロジェクトで、導入・コンパイル・EditMode テストの全通過を確認しています。
+- 初版（0.1.0）では、新規の Unity プロジェクトで導入・コンパイル・EditMode テストの全通過を確認しました。
 - テストはパッケージに含めていません。同じリポジトリの開発用 Unity プロジェクト（`Assets/Tests`）にあります。
 - ライセンスは MIT です（[LICENSE.md](LICENSE.md)）。
