@@ -43,12 +43,13 @@ namespace DIecast.Editor
             => Assert.That(Assert.Throws<BuildFailedException>(() => MoldBaker.ValidateType(componentType, known)).Message,
                 Does.Contain(message));
 
-        [Test]
-        public void OldLifecycleTableIsRejectedUntilRebaked()
+        [TestCase(1)]
+        [TestCase(2)]
+        public void OldLifecycleTableIsRejectedUntilRebaked(int oldFormat)
         {
             MoldMetadata metadata = MakeMetadata("scope");
             var format = typeof(MoldMetadata).GetField("format", BindingFlags.Instance | BindingFlags.NonPublic);
-            format.SetValue(metadata, 1);
+            format.SetValue(metadata, oldFormat);
             Assert.That(metadata.IsBaked, Is.False);
             metadata.EditorBake(Array.Empty<MonoBehaviour>(), Array.Empty<FactoryBinding>());
             Assert.That(metadata.IsBaked, Is.True);
@@ -104,6 +105,28 @@ namespace DIecast.Editor
             Assert.That(clone.Components[0].transform.root, Is.SameAs(clone.transform));
             Assert.That(clone.Bindings[0].Owner, Is.SameAs(clone.Components[0]));
             Assert.That(clone.Components[0].gameObject.activeSelf, Is.False);
+            Assert.That(clone.EditorComponents[0].Name, Is.EqualTo(nameof(SameTypeMolds)));
+            Assert.That(clone.EditorComponents[0].Interfaces.Single().TypeId, Is.EqualTo(typeof(ILifetimeSpawner).AssemblyQualifiedName));
+        }
+
+        [Test]
+        public void BakedInspectorDataKeepsNamesAndContractsAfterComponentIsMissing()
+        {
+            GameObject root = Make("Mold");
+            InspectorSpawner spawner = root.AddComponent<InspectorSpawner>();
+            MoldMetadata metadata = root.AddComponent<MoldMetadata>();
+            metadata.EditorBake(new MonoBehaviour[] { spawner }, new[] { Binding(spawner, "first", "A") });
+
+            UnityEngine.Object.DestroyImmediate(spawner);
+
+            Assert.That(metadata.Components[0] == null, Is.True);
+            Assert.That(metadata.Bindings[0].Owner == null, Is.True);
+            Assert.That(metadata.Bindings[0].OwnerName, Is.EqualTo(nameof(InspectorSpawner)));
+            MoldMetadata.ComponentInfo entry = metadata.EditorComponents.Single();
+            Assert.That(entry.Name, Is.EqualTo(nameof(InspectorSpawner)));
+            MoldMetadata.InterfaceInfo contract = entry.Interfaces.Single();
+            Assert.That(contract.Name, Is.EqualTo(nameof(ILifetimeSpawner)));
+            Assert.That(contract.Details, Is.Empty);
         }
 
         [Test]
@@ -172,6 +195,11 @@ namespace DIecast.Editor
             [Mold("A")] ActionFactory first;
             [Mold("B")] ActionFactory second;
             public void SpawnConfigure(SpawnerBuilder builder) { }
+        }
+        public class InspectorSpawner : MonoBehaviour, ILifetimeSpawner, IDisposable
+        {
+            public void SpawnConfigure(SpawnerBuilder builder) { }
+            public void Dispose() { }
         }
 #pragma warning restore CS0169, CS0649
     }
