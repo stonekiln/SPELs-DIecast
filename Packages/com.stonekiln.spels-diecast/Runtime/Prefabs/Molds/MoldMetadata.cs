@@ -6,11 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-#if UNITY_EDITOR
-
-
-#endif
-
 namespace DIecast.Prefabs.Molds
 {
     [Serializable]
@@ -24,14 +19,27 @@ namespace DIecast.Prefabs.Molds
         public string FieldName => fieldName;
         public string FactoryType => factoryType;
         public string Path => path;
+#if UNITY_EDITOR
+        [SerializeField] string ownerName;
+        public string OwnerName => ownerName;
+#endif
+
         public FactoryBinding(MonoBehaviour owner, string fieldName, string factoryType, string path)
-        { this.owner = owner; this.fieldName = fieldName; this.factoryType = factoryType; this.path = path; }
+        {
+            this.owner = owner;
+            this.fieldName = fieldName;
+            this.factoryType = factoryType;
+            this.path = path;
+#if UNITY_EDITOR
+            ownerName = owner ? owner.GetType().Name : string.Empty;
+#endif
+        }
     }
 
     [DisallowMultipleComponent]
     public sealed class MoldMetadata : MonoBehaviour
     {
-        const int CurrentFormat = 2;
+        const int CurrentFormat = 3;
         [SerializeField, HideInInspector] int format;
         [SerializeField, HideInInspector] MonoBehaviour[] components = Array.Empty<MonoBehaviour>();
         [SerializeField, HideInInspector] MonoBehaviour[] spawners = Array.Empty<MonoBehaviour>();
@@ -64,8 +72,13 @@ namespace DIecast.Prefabs.Molds
             return match ?? throw new InvalidOperationException(owner.GetType().Name + ": Factory対応表がありません。Mold属性と再生成を確認してください。");
         }
 #if UNITY_EDITOR
+        // 実行時の参照と同じ順序で保存し、参照先のスクリプトを失っても名前を表示する。
+        [SerializeField, HideInInspector] ComponentInfo[] editorComponents = Array.Empty<ComponentInfo>();
+        public IReadOnlyList<ComponentInfo> EditorComponents => editorComponents;
+
         public void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings)
         {
+            editorComponents = targets.Select(component => new ComponentInfo(component)).ToArray();
             components = targets;
             spawners = targets.Where(c => c is ILifetimeSpawner).ToArray();
             injectables = targets.Where(c => c is IInjectable).ToArray();
@@ -75,6 +88,45 @@ namespace DIecast.Prefabs.Molds
             bindings = factoryBindings;
             format = CurrentFormat;
             participants = null;
+        }
+
+        [Serializable]
+        public sealed class ComponentInfo
+        {
+            [SerializeField] string name;
+            [SerializeField] InterfaceInfo[] interfaces;
+
+            public string Name => name;
+            public IReadOnlyList<InterfaceInfo> Interfaces => interfaces;
+
+            internal ComponentInfo(MonoBehaviour component)
+            {
+                Type componentType = component ? component.GetType() : null;
+                name = componentType?.Name ?? string.Empty;
+                interfaces = componentType == null ? Array.Empty<InterfaceInfo>() : componentType.GetInterfaces()
+                    .Where(contract => contract.Namespace?.StartsWith("DIecast.", StringComparison.Ordinal) == true)
+                    .OrderBy(contract => contract.FullName, StringComparer.Ordinal)
+                    .Select(contract => new InterfaceInfo(contract)).ToArray();
+            }
+        }
+
+        [Serializable]
+        public sealed class InterfaceInfo
+        {
+            [SerializeField] string name;
+            [SerializeField] string typeId;
+            [SerializeField] string[] details;
+
+            public string Name => name;
+            public string TypeId => typeId;
+            public IReadOnlyList<string> Details => details;
+
+            internal InterfaceInfo(Type contract, string[] details = null)
+            {
+                name = contract.Name;
+                typeId = contract.AssemblyQualifiedName;
+                this.details = details ?? Array.Empty<string>();
+            }
         }
 #endif
     }

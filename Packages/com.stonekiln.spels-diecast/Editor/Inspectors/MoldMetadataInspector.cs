@@ -1,8 +1,8 @@
-using DIecast.Prefabs;
 using DIecast.Prefabs.Catalogs;
 using DIecast.Prefabs.Catalogs.Entries;
 using DIecast.Prefabs.Molds;
-using System.Linq;
+using System;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -11,25 +11,95 @@ namespace DIecast.Editor.Inspectors
     [CustomEditor(typeof(MoldMetadata))]
     sealed class MoldMetadataInspector : UnityEditor.Editor
     {
+        internal interface IInterfaceDrawer
+        {
+            void Draw(MonoBehaviour component, MoldMetadata.InterfaceInfo contract);
+        }
+
+        static readonly Dictionary<string, IInterfaceDrawer> interfaceDrawers = new(StringComparer.Ordinal);
+        string foldoutPrefix;
+
+        internal static void RegisterInterfaceDrawer(Type contract, IInterfaceDrawer drawer)
+            => interfaceDrawers.Add(contract.AssemblyQualifiedName, drawer);
+
+        void OnEnable()
+        {
+            GlobalObjectId objectId = GlobalObjectId.GetGlobalObjectIdSlow(target);
+            foldoutPrefix = "DIecast.MoldMetadata." + (objectId.targetObjectId == 0 ? target.GetInstanceID().ToString() : objectId.ToString());
+        }
+
         public override void OnInspectorGUI()
         {
             MoldMetadata metadata = (MoldMetadata)target;
-            EditorGUILayout.LabelField("事前生成", metadata.IsBaked ? "生成済み" : "未生成");
-            foreach (MonoBehaviour component in metadata.Components)
+            if (!metadata.IsBaked)
             {
-                if (component)
+                EditorGUILayout.HelpBox("Moldの事前生成情報がないか、保存形式が古くなっています。SPELs-DIecast メニューの Rebuild open scenes で再生成してください。", MessageType.Warning);
+                return;
+            }
+
+            EditorGUILayout.LabelField("事前生成", "生成済み");
+            if (!Foldout("mold", "Mold", true)) return;
+            using (new EditorGUI.IndentLevelScope())
+            {
+                if (Foldout("components", $"部品 ({metadata.EditorComponents.Count})", true)) DrawComponents(metadata);
+                if (Foldout("factories", $"Factory → Mold ({metadata.Bindings.Count})", true)) DrawFactories(metadata.Bindings);
+            }
+        }
+
+        void DrawComponents(MoldMetadata metadata)
+        {
+            using (new EditorGUI.IndentLevelScope())
+            {
+                for (int index = 0; index < metadata.EditorComponents.Count; index++)
                 {
-                    EditorGUILayout.ObjectField(component.GetType().Name, component, typeof(MonoBehaviour), true);
-                    string contracts = string.Join(", ", component.GetType().GetInterfaces()
-                        .Where(contract => contract.Namespace?.StartsWith("DIecast.", System.StringComparison.Ordinal) == true)
-                        .Select(contract => contract.Name));
-                    if (contracts.Length > 0) EditorGUILayout.LabelField("  " + contracts, EditorStyles.wordWrappedLabel);
+                    MonoBehaviour component = metadata.Components[index];
+                    MoldMetadata.ComponentInfo info = metadata.EditorComponents[index];
+                    if (Foldout("component." + index, DisplayName(info.Name, component))) DrawComponent(component, info);
                 }
             }
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Factory → Mold", EditorStyles.boldLabel);
-            foreach (FactoryBinding binding in metadata.Bindings)
-                EditorGUILayout.LabelField((binding.Owner ? binding.Owner.GetType().Name : "Missing") + "." + binding.FieldName, binding.Path);
+        }
+
+        static void DrawComponent(MonoBehaviour component, MoldMetadata.ComponentInfo info)
+        {
+            using (new EditorGUI.IndentLevelScope())
+            {
+                using (new EditorGUI.DisabledScope(true))
+                    EditorGUILayout.ObjectField("参照", component, typeof(MonoBehaviour), true);
+
+                foreach (MoldMetadata.InterfaceInfo contract in info.Interfaces)
+                {
+                    EditorGUILayout.LabelField(contract.Name);
+                    if (component && interfaceDrawers.TryGetValue(contract.TypeId, out IInterfaceDrawer drawer))
+                    {
+                        using (new EditorGUI.IndentLevelScope())
+                            drawer.Draw(component, contract);
+                    }
+                }
+            }
+        }
+
+        static void DrawFactories(IReadOnlyList<FactoryBinding> bindings)
+        {
+            using (new EditorGUI.IndentLevelScope())
+            {
+                foreach (FactoryBinding binding in bindings)
+                    EditorGUILayout.LabelField(DisplayName(binding.OwnerName, binding.Owner) + "." + binding.FieldName, binding.Path);
+            }
+        }
+
+        bool Foldout(string key, string label, bool initiallyOpen = false)
+        {
+            string stateKey = foldoutPrefix + "." + key;
+            bool wasOpen = SessionState.GetBool(stateKey, initiallyOpen);
+            bool isOpen = EditorGUILayout.Foldout(wasOpen, label, true);
+            if (isOpen != wasOpen) SessionState.SetBool(stateKey, isOpen);
+            return isOpen;
+        }
+
+        static string DisplayName(string name, bool exists)
+        {
+            if (string.IsNullOrEmpty(name)) return "Missing";
+            return exists ? name : name + " (Missing)";
         }
     }
 
