@@ -24,6 +24,23 @@ Unity -batchmode -projectPath <このリポジトリ> -runTests -testPlatform Ed
 
 テストは、パッケージの `internal` のうち `EventHubLinkerProcessor.CreateDocument` を使います。`Packages/com.stonekiln.spels-diecast/Editor/AssemblyInfo.cs` の `InternalsVisibleTo("DIecast.Tests.Editor")` は、そのためのものです。テストのアセンブリ名を変えるときは、そこも合わせてください。
 
+### Mold Inspector の確認シーン
+
+1. このリポジトリを Unity 6000.3.5f2 で開き、[`MoldInspectorDemo.unity`](Assets/Tests/Fixtures/MoldInspector/MoldInspectorDemo.unity) を開きます。
+2. Edit Mode で **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存します。このときシーンと Prefab の `MoldMetadata`、シーン用カタログが生成されます。
+3. Project ウィンドウで [`Container.prefab`](Assets/SPELs-DIecast/Prefabs/InspectorDemo/Container.prefab) を開き、ルートの `MoldMetadata` を展開します。
+
+| 確認箇所 | 期待する表示 |
+|---|---|
+| 部品 → `MoldInspectorDemoSpawner` | `ILifetimeSpawner` |
+| 部品 → `MoldInspectorDemoView` | `IInjectable`、`IViewUpdatable`、`IViewUpdater` |
+| Factory → Mold | `MoldInspectorDemoSpawner.itemFactory` → `InspectorDemo/Item` |
+| [`Item.prefab`](Assets/SPELs-DIecast/Prefabs/InspectorDemo/Item.prefab) の `MoldMetadata` | ビュー部品が1件、Factory が0件 |
+
+項目を展開してから別のアセットを選び、同じ Prefab に戻って展開状態が保持されていることも確認できます。シーンに生成された `[SPELs-DIecast] Scene Data` には、起点の `containerFactory` → `InspectorDemo/Container` が表示されます。
+
+Play Mode ではシーンから Container、続いて Container から Item が作られます。Hierarchy と Console の `Container / UpdateView`、`Item / UpdateView` で生成順と引数の注入を確認できます。
+
 ## ゲーム側に残るテスト
 
 次のテストは、利用するゲームの型に依存するため、AetherAlmachina に残ります。
