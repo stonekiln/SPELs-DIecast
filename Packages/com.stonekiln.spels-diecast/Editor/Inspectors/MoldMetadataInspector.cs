@@ -1,8 +1,6 @@
-using DIecast.Lifetimes;
 using DIecast.Prefabs.Catalogs;
 using DIecast.Prefabs.Catalogs.Entries;
 using DIecast.Prefabs.Molds;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -13,21 +11,8 @@ namespace DIecast.Editor.Inspectors
     [CustomEditor(typeof(MoldMetadata))]
     sealed class MoldMetadataInspector : UnityEditor.Editor
     {
-        internal interface IInterfaceDrawer : IDisposable
-        {
-            void Draw(MonoBehaviour component, MoldMetadata.InterfaceInfo contract);
-        }
-
-        static readonly Dictionary<string, Func<MoldMetadata, IInterfaceDrawer>> drawerFactories = new(StringComparer.Ordinal);
-        readonly Dictionary<string, IInterfaceDrawer> drawers = new(StringComparer.Ordinal);
         string foldoutPrefix;
         MoldViewInputsPanel inputsPanel;
-
-        static MoldMetadataInspector()
-            => RegisterInterfaceDrawer(typeof(IViewBindable), metadata => new MoldViewPreviewDrawer(metadata));
-
-        internal static void RegisterInterfaceDrawer(Type contract, Func<MoldMetadata, IInterfaceDrawer> factory)
-            => drawerFactories.Add(contract.AssemblyQualifiedName, factory);
 
         void OnEnable()
         {
@@ -41,8 +26,6 @@ namespace DIecast.Editor.Inspectors
         void OnDisable()
         {
             MoldScenePreview.Changed -= OnPreviewChanged;
-            foreach (IInterfaceDrawer drawer in drawers.Values) drawer.Dispose();
-            drawers.Clear();
         }
 
         public override void OnInspectorGUI()
@@ -58,27 +41,23 @@ namespace DIecast.Editor.Inspectors
             if (!Foldout("mold", "Mold", true)) return;
             using (new EditorGUI.IndentLevelScope())
             {
-                int supportedCount = Enumerable.Range(0, metadata.EditorComponents.Count).Count(index => IsListed(metadata, index));
-                if (Foldout("components", $"部品 ({supportedCount})", true)) DrawComponents(metadata);
                 // この Mold(DI スコープ)の可変部分を、部品ツリーをたどらずにルートで見られるようにする。
                 // 入力が無いときは開く中身が無いので、プルダウンにせず件数だけを部品の見出しに揃えて示す。
                 if (metadata.ViewInputs.Count == 0)
                     DrawEmptySection("表示入力 (0)");
                 else if (Foldout("viewInputs", $"表示入力 ({metadata.ViewInputs.Count})", true))
                     DrawViewInputs();
+                int supportedCount = Enumerable.Range(0, metadata.EditorComponents.Count).Count(index => IsListed(metadata, index));
+                if (Foldout("components", $"部品 ({supportedCount})", true)) DrawComponents(metadata);
                 if (Foldout("factories", $"Factory → Mold ({metadata.Bindings.Count})", true)) DrawFactories(metadata.Bindings);
             }
         }
 
         void OnPreviewChanged() => Repaint();
 
-        // Foldout の三角の分だけ字下げして、プルダウンの見出しと文字の位置を揃える。
+        // 部品や Factory のプルダウンの見出しと同じ字下げで、件数だけを示す。
         static void DrawEmptySection(string label)
-        {
-            Rect rect = EditorGUILayout.GetControlRect();
-            rect.xMin += 15f;
-            EditorGUI.LabelField(rect, label);
-        }
+            => EditorGUI.LabelField(EditorGUILayout.GetControlRect(), label);
 
         void DrawViewInputs()
         {
@@ -96,7 +75,7 @@ namespace DIecast.Editor.Inspectors
                     MoldMetadata.ComponentInfo info = metadata.EditorComponents[index];
                     // SPELs が対応するインターフェイスを持たない部品は、Mold の挙動に関わらないので一覧に出さない。
                     if (!IsListed(metadata, index)) continue;
-                    if (Foldout("component." + index, DisplayName(info.Name, component))) DrawComponent(component, info);
+                    if (Foldout("component." + index, ComponentTitle(info, component))) DrawInterfaces(info);
                 }
             }
         }
@@ -105,27 +84,20 @@ namespace DIecast.Editor.Inspectors
         static bool IsListed(MoldMetadata metadata, int index)
             => !metadata.Components[index] || metadata.EditorComponents[index].Interfaces.Count > 0;
 
-        void DrawComponent(MonoBehaviour component, MoldMetadata.ComponentInfo info)
+        // 「クラス名 [#オブジェクト名 (表示名)]」。入力の編集とプレビューは「表示入力」にあるので、部品は参照元の特定だけを担う。
+        static string ComponentTitle(MoldMetadata.ComponentInfo info, MonoBehaviour component)
+        {
+            string typeName = DisplayName(info.Name, component);
+            if (!component) return typeName;
+            return typeName + " [#" + component.gameObject.name + " (" + ObjectNames.NicifyVariableName(component.GetType().Name) + ")]";
+        }
+
+        static void DrawInterfaces(MoldMetadata.ComponentInfo info)
         {
             using (new EditorGUI.IndentLevelScope())
             {
-                using (new EditorGUI.DisabledScope(true))
-                    EditorGUILayout.ObjectField("参照", component, typeof(MonoBehaviour), true);
-
                 foreach (MoldMetadata.InterfaceInfo contract in info.Interfaces)
-                {
                     EditorGUILayout.LabelField(contract.Name);
-                    if (component && drawerFactories.TryGetValue(contract.TypeId, out var factory))
-                    {
-                        if (!drawers.TryGetValue(contract.TypeId, out IInterfaceDrawer drawer))
-                        {
-                            drawer = factory((MoldMetadata)target);
-                            drawers.Add(contract.TypeId, drawer);
-                        }
-                        using (new EditorGUI.IndentLevelScope())
-                            drawer.Draw(component, contract);
-                    }
-                }
             }
         }
 
