@@ -15,6 +15,8 @@ namespace DIecast.Scopes
 {
     public abstract class LifetimeObject : LifetimeScope
     {
+        enum ScopeKind { Spawned, SceneRoot, Placed }
+
         readonly LifetimeOwnership ownership = new();
         readonly List<LifetimeObject> children = new();
         readonly List<LifetimePool> pools = new();
@@ -25,7 +27,7 @@ namespace DIecast.Scopes
         Transform modelParent;
         MoldMetadata metadata;
         PrefabCatalog catalog;
-        bool sceneRoot;
+        ScopeKind scopeKind;
         bool prepared;
         internal PrefabCatalog Catalog => catalog;
         bool closed;
@@ -46,16 +48,24 @@ namespace DIecast.Scopes
         internal void Prepare(LifetimeObject parent, MoldMetadata metadata, PrefabCatalog catalog,
             LifetimeArguments arguments, LifetimePool pool, Transform displayParent, bool sceneRoot = false)
         {
+            PrepareCore(parent, metadata, catalog, arguments, sceneRoot ? ScopeKind.SceneRoot : ScopeKind.Spawned);
+            poolOwner = pool;
+            modelParent = displayParent;
+        }
+
+        internal void PreparePlaced(LifetimeObject parent, MoldMetadata metadata, PrefabCatalog catalog, LifetimeArguments arguments)
+            => PrepareCore(parent, metadata, catalog, arguments, ScopeKind.Placed);
+
+        void PrepareCore(LifetimeObject parent, MoldMetadata metadata, PrefabCatalog catalog, LifetimeArguments arguments, ScopeKind kind)
+        {
             if (prepared || Container != null) throw new InvalidOperationException("Lifetimeは設定済みです。");
             if (!metadata || !metadata.IsBaked) throw new InvalidOperationException("Moldの事前生成情報がないか旧形式です。Editorで SPELs-DIecast/Rebuild open scenes を実行してください。");
             this.metadata = metadata;
             this.catalog = catalog;
             this.arguments = arguments ?? LifetimeArguments.Create();
-            this.sceneRoot = sceneRoot;
-            poolOwner = pool;
-            modelParent = displayParent;
+            scopeKind = kind;
             parentReference.Object = parent;
-            if (!sceneRoot)
+            if (kind == ScopeKind.Spawned)
             {
                 model = metadata.gameObject;
                 ownership.Track(model);
@@ -103,7 +113,8 @@ namespace DIecast.Scopes
         {
             if (!prepared) throw new InvalidOperationException("Prepareの前に構築できません。");
             if (model) model.transform.SetParent(modelParent, false);
-            if (Parent) transform.SetParent(Parent.transform, false);
+            // 配置した Mold の DI 上の親は、シーンの Transform の親とは独立している。
+            if (scopeKind != ScopeKind.Placed && Parent) transform.SetParent(Parent.transform, false);
             parentOwner = Parent as LifetimeObject;
             parentOwner?.children.Add(this);
             foreach (MonoBehaviour component in metadata.Spawners)
@@ -111,7 +122,8 @@ namespace DIecast.Scopes
                 if (component) ((ILifetimeSpawner)component).SpawnConfigure(new(component, this, metadata));
             }
 
-            lifecycle = new LifecycleRunner(sceneRoot ? LifecycleParticipants.From(Array.Empty<object>()) : metadata.Participants, container.Resolve<LifecycleEventHub>(),
+            lifecycle = new LifecycleRunner(scopeKind == ScopeKind.SceneRoot ? LifecycleParticipants.From(Array.Empty<object>()) : metadata.Participants,
+                container.Resolve<LifecycleEventHub>(),
                 () => ownership.SetVisible(true), () => ownership.SetVisible(false), ScheduleDestroy,
                 EndChildUses, poolOwner ? ReturnToPool : null, arguments.Clear);
 
