@@ -1,0 +1,137 @@
+using DIecast.Prefabs.Molds;
+using DIecast.Scopes;
+using DIecast.Scopes.Roots;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Compilation;
+using UnityEngine;
+
+namespace DIecast.Editor.Inspectors
+{
+    // Mold のスコープ型と、置いた Mold が受け取る引数を、MoldMetadata の Inspector で編集する。
+    // スコープ型は Prefab が持つ（Spawner は指定しない）ので、シーンに置いたインスタンスでは変更できない。
+    // 引数の値は置いた場所ごとに上書きできる。事前生成の前でも設定できるよう、保存形式が古い Mold でも描く。
+    sealed class MoldScopePanel
+    {
+        static Type[] candidates;
+
+        readonly MoldMetadata metadata;
+        string error;
+        internal string Error => error;
+
+        internal MoldScopePanel(MoldMetadata metadata) => this.metadata = metadata;
+
+        internal void Draw()
+        {
+            // シーンごとの Root 用のデータは、Mold ではないのでスコープ型を持たない。
+            if (metadata.TryGetComponent(out MoldSceneBootstrap _)) return;
+
+            DrawScopeType();
+            DrawArguments();
+        }
+
+        void DrawScopeType()
+        {
+            Type current = metadata.ScopeType;
+            bool hasName = !string.IsNullOrEmpty(metadata.ScopeTypeName);
+            bool isInstance = PrefabUtility.IsPartOfPrefabInstance(metadata);
+            Type[] choices = Candidates();
+
+            // 0 番目は「未設定」。設定済みでも型が見つからない（改名・削除）ときは、その名前を残して示す。
+            int selected = current == null ? 0 : Array.IndexOf(choices, current) + 1;
+            string first = "(未設定)";
+            if (hasName && current == null) first = "(見つかりません) " + metadata.ScopeTypeName;
+            else if (current != null && selected == 0) first = "(選べない型) " + current.FullName;
+            var labels = new List<string> { first };
+            labels.AddRange(choices.Select(type => type.FullName));
+
+            using (new EditorGUI.DisabledScope(isInstance))
+            {
+                EditorGUI.BeginChangeCheck();
+                int next = EditorGUILayout.Popup("スコープ型", Mathf.Max(selected, 0), labels.ToArray());
+                if (EditorGUI.EndChangeCheck() && next != selected) ApplyScopeType(next == 0 ? null : choices[next - 1]);
+            }
+
+            if (isInstance)
+                EditorGUILayout.HelpBox("スコープ型は元の Prefab で設定します。", MessageType.None);
+            else if (current == null)
+                EditorGUILayout.HelpBox(hasName ? "設定されたスコープ型が見つかりません。選び直してください。" : "スコープ型が未設定です。Factory で生成する Mold と、シーンに置く Mold には必須です。", MessageType.Warning);
+            if (error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
+        }
+
+        // 型を変えたら、[MoldArgument] の宣言に合わせて引数スロットを作り直す（同じ型のスロットは入力値を引き継ぐ）。
+        internal void ApplyScopeType(Type scope)
+        {
+            Undo.RecordObject(metadata, "Change Mold Scope Type");
+            metadata.EditorSetScopeType(scope);
+            try
+            {
+                MoldArgumentBaker.BakeSlots(metadata, MoldArgumentBaker.ReadDeclaration(metadata, metadata.name));
+                error = null;
+            }
+            catch (BuildFailedException exception)
+            {
+                // 宣言が不正でも型の設定は残し、直す場所が分かるようにする。事前生成も同じ理由で止まる。
+                MoldArgumentBaker.BakeSlots(metadata, null);
+                error = exception.Message;
+            }
+            EditorUtility.SetDirty(metadata);
+        }
+
+        void DrawArguments()
+        {
+            if (metadata.ArgumentSlots.Count == 0) return;
+
+            bool placed = PrefabUtility.IsPartOfPrefabInstance(metadata);
+            EditorGUILayout.LabelField(placed ? "引数（置いた Mold の入力）" : "引数（既定値）", EditorStyles.boldLabel);
+            using var serialized = new SerializedObject(metadata);
+            using var slots = serialized.FindProperty("argumentSlots");
+            bool missing = false;
+            for (int index = 0; index < metadata.ArgumentSlots.Count; index++)
+                missing |= !DrawSlot(metadata.ArgumentSlots[index], slots.GetArrayElementAtIndex(index));
+            serialized.ApplyModifiedProperties();
+
+            if (placed && !metadata.ArgumentSlots.All(slot => slot.IsAssigned))
+                EditorGUILayout.HelpBox("未入力の引数があります。置いた Mold は、全部の引数の入力が必要です（左のチェックが入力済みの印です）。", MessageType.Warning);
+            if (missing)
+                EditorGUILayout.HelpBox("引数の入力が見つかりません。Mold を再生成してください。", MessageType.Warning);
+        }
+
+        // 入力できたら true。値を変えたら、0 や false を入れた場合も区別できるよう、入力済みにする。
+        static bool DrawSlot(MoldArgumentSlot slot, SerializedProperty element)
+        {
+            using (element)
+            {
+                using var assigned = element.FindPropertyRelative("assigned");
+                using var slotValue = element.FindPropertyRelative("slot");
+                using var value = slotValue?.FindPropertyRelative("value");
+                if (value == null) return false;
+
+                string label = (Type.GetType(slot.TypeId, throwOnError: false)?.Name ?? slot.TypeId);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    assigned.boolValue = EditorGUILayout.Toggle(assigned.boolValue, GUILayout.Width(16));
+                    EditorGUI.BeginChangeCheck();
+                    EditorGUILayout.PropertyField(value, new GUIContent(label), true);
+                    if (EditorGUI.EndChangeCheck()) assigned.boolValue = true;
+                }
+                return true;
+            }
+        }
+
+        // 生成できるスコープ型だけを並べる。Root はシーンのデータから作られるので、Mold の型にはできない。
+        static Type[] Candidates()
+        {
+            if (candidates != null) return candidates;
+            HashSet<string> playerAssemblies = new(CompilationPipeline.GetAssemblies(AssembliesType.Player).Select(assembly => assembly.name));
+            candidates = TypeCache.GetTypesDerivedFrom<LifetimeObject>()
+                .Where(type => !type.IsAbstract && !type.ContainsGenericParameters && type != typeof(RootLifetimeScope)
+                    && playerAssemblies.Contains(type.Assembly.GetName().Name))
+                .OrderBy(type => type.FullName, StringComparer.Ordinal).ToArray();
+            return candidates;
+        }
+    }
+}

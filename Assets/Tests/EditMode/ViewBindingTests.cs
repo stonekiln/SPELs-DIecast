@@ -182,22 +182,22 @@ namespace DIecast.Editor
 
                 MoldScenePreview.Open(metadata);
 
-                GameObject clone = MoldScenePreview.Clone;
+                GameObject clone = MoldScenePreview.CloneOf(metadata);
                 Assert.That(MoldScenePreview.IsPreviewing(metadata), Is.True);
-                Assert.That(MoldScenePreview.Failures, Is.Empty);
+                Assert.That(MoldScenePreview.FailuresOf(metadata), Is.Empty);
                 Assert.That(clone.name, Is.EqualTo("Cost 37"));
                 Assert.That(clone.GetComponent<BakedTintView>().Applied, Is.EqualTo("red"));
                 // 元には何も書き込まない。
                 Assert.That(root.name, Is.EqualTo("Mold preview"));
                 Assert.That(tint.Applied, Is.Null);
 
-                MoldScenePreview.Close();
+                MoldScenePreview.CloseAll();
                 Assert.That(MoldScenePreview.IsPreviewing(metadata), Is.False);
-                Assert.That(MoldScenePreview.Clone == null, Is.True);
+                Assert.That(MoldScenePreview.CloneOf(metadata) == null, Is.True);
             }
             finally
             {
-                MoldScenePreview.Close();
+                MoldScenePreview.CloseAll();
                 Object.DestroyImmediate(root);
             }
         }
@@ -217,14 +217,14 @@ namespace DIecast.Editor
 
                 MoldScenePreview.Open(metadata);
 
-                Assert.That(MoldScenePreview.Failures.Count, Is.EqualTo(1));
-                Assert.That(MoldScenePreview.Failures[0].Component, Does.Contain(nameof(ThrowingView)));
-                Assert.That(MoldScenePreview.Failures[0].Message, Does.Contain("boom"));
-                Assert.That(MoldScenePreview.Clone.GetComponent<BakedTintView>().Applied, Is.EqualTo("blue"));
+                Assert.That(MoldScenePreview.FailuresOf(metadata).Count, Is.EqualTo(1));
+                Assert.That(MoldScenePreview.FailuresOf(metadata)[0].Component, Does.Contain(nameof(ThrowingView)));
+                Assert.That(MoldScenePreview.FailuresOf(metadata)[0].Message, Does.Contain("boom"));
+                Assert.That(MoldScenePreview.CloneOf(metadata).GetComponent<BakedTintView>().Applied, Is.EqualTo("blue"));
             }
             finally
             {
-                MoldScenePreview.Close();
+                MoldScenePreview.CloseAll();
                 Object.DestroyImmediate(root);
             }
         }
@@ -239,17 +239,17 @@ namespace DIecast.Editor
                 MoldMetadata metadata = BakeViews(root, tint);
                 SetInput(metadata, 0, value => value.stringValue = "red");
                 MoldScenePreview.Open(metadata);
-                GameObject first = MoldScenePreview.Clone;
+                GameObject first = MoldScenePreview.CloneOf(metadata);
 
                 // 元が変わっていなければ作り直さない。複製自身の更新が元の変更と見なされないことも確かめる。
                 Assert.That(MoldScenePreview.RebuildIfSourceChanged(), Is.False);
-                Assert.That(MoldScenePreview.Clone == first, Is.True);
+                Assert.That(MoldScenePreview.CloneOf(metadata) == first, Is.True);
 
                 root.transform.localScale = new Vector3(2f, 2f, 2f);
                 SetInput(metadata, 0, value => value.stringValue = "green");
                 Assert.That(MoldScenePreview.RebuildIfSourceChanged(), Is.True);
 
-                GameObject second = MoldScenePreview.Clone;
+                GameObject second = MoldScenePreview.CloneOf(metadata);
                 Assert.That(first == null, Is.True);
                 Assert.That(second.transform.localScale, Is.EqualTo(new Vector3(2f, 2f, 2f)));
                 Assert.That(second.GetComponent<BakedTintView>().Applied, Is.EqualTo("green"));
@@ -257,7 +257,7 @@ namespace DIecast.Editor
             }
             finally
             {
-                MoldScenePreview.Close();
+                MoldScenePreview.CloseAll();
                 Object.DestroyImmediate(root);
             }
         }
@@ -276,18 +276,18 @@ namespace DIecast.Editor
 
                 MoldScenePreview.Open(metadata);
 
-                Assert.That(MoldScenePreview.Failures, Is.Empty);
-                Assert.That(MoldScenePreview.Clone.name, Is.EqualTo("Mold preview initial (Preview)"));
-                Assert.That(MoldScenePreview.Clone.GetComponent<BakedTintView>().Applied, Is.EqualTo("red"));
+                Assert.That(MoldScenePreview.FailuresOf(metadata), Is.Empty);
+                Assert.That(MoldScenePreview.CloneOf(metadata).name, Is.EqualTo("Mold preview initial (Preview)"));
+                Assert.That(MoldScenePreview.CloneOf(metadata).GetComponent<BakedTintView>().Applied, Is.EqualTo("red"));
 
                 // 入力を初期値以外にすると、自動追従でその部品も反映される。
                 SetInput(metadata, 0, value => value.intValue = 37);
                 Assert.That(MoldScenePreview.RebuildIfSourceChanged(), Is.True);
-                Assert.That(MoldScenePreview.Clone.name, Is.EqualTo("Cost 37"));
+                Assert.That(MoldScenePreview.CloneOf(metadata).name, Is.EqualTo("Cost 37"));
             }
             finally
             {
-                MoldScenePreview.Close();
+                MoldScenePreview.CloseAll();
                 Object.DestroyImmediate(root);
             }
         }
@@ -305,18 +305,18 @@ namespace DIecast.Editor
 
                 // Prefab の保存（Auto Save を含む）の間は複製だけ取り除くが、プレビューはオンのままにする。
                 MoldScenePreview.SuspendForSave();
-                Assert.That(MoldScenePreview.Clone, Is.Null);
+                Assert.That(MoldScenePreview.CloneOf(metadata), Is.Null);
                 Assert.That(MoldScenePreview.IsPreviewing(metadata), Is.True);
 
                 // 保存の後の次の更新で複製が作り直される。
                 MoldScenePreview.Tick();
-                Assert.That(MoldScenePreview.Clone, Is.Not.Null);
-                Assert.That(MoldScenePreview.Clone.name, Is.EqualTo("Cost 12"));
+                Assert.That(MoldScenePreview.CloneOf(metadata), Is.Not.Null);
+                Assert.That(MoldScenePreview.CloneOf(metadata).name, Is.EqualTo("Cost 12"));
                 Assert.That(MoldScenePreview.IsPreviewing(metadata), Is.True);
             }
             finally
             {
-                MoldScenePreview.Close();
+                MoldScenePreview.CloseAll();
                 Object.DestroyImmediate(root);
             }
         }

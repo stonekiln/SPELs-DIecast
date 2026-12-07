@@ -1,10 +1,19 @@
 using DIecast.Lifetimes;
 using DIecast.Scopes;
+using System;
 using UnityEngine;
 
 namespace DIecast.Tests.Fixtures.MoldInspector
 {
-    public sealed record MoldInspectorDemoLabel(string Name);
+    [Serializable]
+    public sealed class MoldInspectorDemoLabel
+    {
+        [SerializeField] string name;
+
+        public string Name => name;
+
+        public MoldInspectorDemoLabel(string name) => this.name = name;
+    }
 
     public sealed class MoldInspectorDemoView : MonoBehaviour, IViewUpdater
     {

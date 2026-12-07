@@ -13,12 +13,14 @@ namespace DIecast.Editor.Inspectors
     {
         string foldoutPrefix;
         MoldViewInputsPanel inputsPanel;
+        MoldScopePanel scopePanel;
 
         void OnEnable()
         {
             GlobalObjectId objectId = GlobalObjectId.GetGlobalObjectIdSlow(target);
             foldoutPrefix = "DIecast.MoldMetadata." + (objectId.targetObjectId == 0 ? target.GetInstanceID().ToString() : objectId.ToString());
             inputsPanel = new MoldViewInputsPanel((MoldMetadata)target, Foldout);
+            scopePanel = new MoldScopePanel((MoldMetadata)target);
             // 元の変更でプレビューが自動で作り直されたとき、失敗の表示などを最新にする。
             MoldScenePreview.Changed += OnPreviewChanged;
         }
@@ -31,6 +33,8 @@ namespace DIecast.Editor.Inspectors
         public override void OnInspectorGUI()
         {
             MoldMetadata metadata = (MoldMetadata)target;
+            // スコープ型は事前生成の前でも設定できなければならない（型が未設定だと事前生成が止まるため）。
+            scopePanel.Draw();
             if (!metadata.IsBaked)
             {
                 EditorGUILayout.HelpBox("Moldの事前生成情報がないか、保存形式が古くなっています。SPELs-DIecast メニューの Rebuild open scenes で再生成してください。", MessageType.Warning);

@@ -24,7 +24,7 @@ VContainer の DI と R3 のイベントの上に、Unity の個体ごとのス�
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#0.2.1"
+    "com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#0.3.0"
   },
   "scopedRegistries": [
     {
@@ -40,13 +40,32 @@ VContainer の DI と R3 のイベントの上に、Unity の個体ごとのス�
 }
 ```
 
-リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#0.2.1` は版のタグです。
+リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#0.3.0` は版のタグです。
 
 R3 と VContainer を別の方法で入れている場合は、`scopedRegistries` は不要です。アセンブリは `DIecast.Runtime`（実行時）と `DIecast.Editor`（Editor 拡張）に分かれ、どちらも `autoReferenced` なので、`Assembly-CSharp` からそのまま使えます。独自の asmdef からは、`DIecast.Runtime` を参照に足してください。
 
 ## Mold の再生成
 
-0.2.0 では、MoldMetadata の Inspector をツリー表示にし、事前生成の保存形式を 4 に更新しました。0.1.0 から更新したら、対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存してください。設定した Mold フォルダの Prefab と、開いているシーンのメタデータが更新されます。
+0.3.0 では、事前生成の保存形式を 5 に更新しました（スコープ型と引数スロットを `MoldMetadata` が持ちます）。更新したら、対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存してください。設定した Mold フォルダの Prefab と、開いているシーンのメタデータが更新されます。
+
+## 0.2.x から 0.3.0 への移行
+
+`SpawnerBuilder` の `Register<TScope>()` と `RegisterPooled<TScope>(max)` は廃止しました。生成するスコープの型は、Spawner ではなく Mold の Prefab（`MoldMetadata`）が持ちます。
+
+1. スコープ型のクラスに、受け取る引数の型を `[MoldArgument(typeof(T))]`（複数可）で宣言します。`[Mold("パス")]` を付けた `Factory` の引数（戻り値の型を除く）と集合で一致させてください。過不足は事前生成のエラーになります。引数の型は Unity がシリアライズできない型（実行時に作るデータなど）でも宣言できます。
+2. 生成される Mold の Prefab を開き、ルートの `MoldMetadata` で、そのスコープ型をプルダウンから選びます。未設定の Mold を `Factory` で生成するとエラーになります。
+3. `SpawnConfigure` の `builder.Register<MyScope>()` を `builder.Register()`、`builder.RegisterPooled<MyScope>(max)` を `builder.RegisterPooled(max)` に書き換えます。
+4. **SPELs-DIecast > Rebuild open scenes** で Mold とシーンを再生成し、差分をコミットします。
+
+### Mold をシーンに置く
+
+Stage のように、読み込み時から存在する Mold は、Spawner を使わずにシーンへ置けます。置いた Mold は、実行前から Scene ビューに見え、実行時はそのままの位置で Root の子スコープとして起動します。別の置いた Mold の下に置いた Mold は、最寄りの親 Mold の子スコープになります。
+
+- スコープ型は Prefab の `MoldMetadata` で選びます。シーン側で変えることはできません。
+- 引数は、置いた Mold の `MoldMetadata` の引数スロットに Inspector で入力します。すべてのスロットを埋めないと再生・ビルドが止まります。Unity がシリアライズできない型を引数に宣言した Mold は、置けません（`Factory` で生成してください）。
+- 置いた Mold はプールされません。Release で破棄され、非アクティブなら起動しません。
+- 置いた Mold の部品を、シーン側で追加することはできません。部品は元の Prefab に追加してください。
+- カードやポインターのように、数が多くプールするものは、従来どおり `Factory` で生成します。
 
 ## 表示処理を View として定義する
 
@@ -67,6 +86,8 @@ public ViewBinding View => ViewBinding.Of(
 3. **プレビュー表示**をオンにすると、Mold 内の全部品の描画結果が、1つの複製にまとめて Scene ビューへ出ます。入力が None・初期値のままの部品は、何も変えず元の表示のままです。1つの部品が失敗しても、他の部品は反映され、失敗した部品が一覧に出ます。
 4. 入力や元の Prefab（部品、名前、有効状態、Transform など）を変えると、複製が自動で描き直されます。Prefab の保存（Auto Save を含む）の間は複製を一時的に取り除きますが、プレビューはオンのままで、保存の後に描き直します。オフにする、Prefab モードを閉じる、再生、コンパイルで、元の表示に戻ります。
 
+シーンに置いた Mold でも、`MoldMetadata` の同じ切り替えで、置いた場所にプレビューを重ねられます。メニューの **SPELs-DIecast > Preview > Show placed Molds in open scenes** で、開いているシーンに置いた Mold すべてに同時に重ね、**Hide all previews** で外せます。引数だけで依存が解決できる部品は、置いた Mold に入力した引数の値で、実行時と同じ `source` から描きます。イベントなど引数以外の依存を持つ部品は、表示入力で描きます。重ねた複製はシーンに保存されず、保存の間は外れて保存後に描き直され、再生の前に破棄されます。
+
 プレビューはダミーの DI で `Injection` と `Injected` を実行した後、入力欄の値を `update` に渡します。DI で受け取るゲームデータの既定値は `null` または型の既定値です。Scene に出るのは Prefab に保存されない複製で、元の Prefab は Scene ビュー上でだけ隠します。プレビュー対応の初期化や表示更新では、複製内の表示用コンポーネントを操作してください。入力欄で選んだ Sprite などの共有アセットは参照として扱います。
 
 入力値は Mold の Editor 用データに保存され、再生成後も引数の位置・名前・型が一致すれば引き継がれます。
@@ -79,8 +100,8 @@ Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同
 
 1. `LifetimeObject` を継承したクラスを作り、`Install` でイベントなどの DI を、`Register` でスコープ内の Component を登録する。
 2. スコープ内の Component は `ISubscriberComponent` などを実装し、`Injection(InjectableResolver)` で依存を受け取り、`Subscribe(SubscriptionContext)` で購読する。購読は `.AddTo(context.Lifetime)` に登録する。
-3. スコープのルートを持つ Prefab を、Mold を置くフォルダに入れる。
-4. 生成元の MonoBehaviour に `ILifetimeSpawner` を実装し、`[Mold("論理パス")]` を付けた `Factory` フィールドを宣言して、`SpawnConfigure` で `builder.Register<TLifetime>().Inject(out factory)` する。
+3. スコープのルートとなる Prefab を、Mold を置くフォルダに入れ、`MoldMetadata` の Inspector で、その Mold のスコープ型（`LifetimeObject` の派生型）を選ぶ。スコープ型は Prefab が持ち、Spawner は指定しない。
+4. 生成元の MonoBehaviour に `ILifetimeSpawner` を実装し、`[Mold("論理パス")]` を付けた `Factory` フィールドを宣言して、`SpawnConfigure` で `builder.Register().Inject(out factory)`（プールするなら `RegisterPooled(最大保持数)`）する。
 5. `factory.Spawn(引数)` で個体を生成する。
 
 ## プロジェクトの設定

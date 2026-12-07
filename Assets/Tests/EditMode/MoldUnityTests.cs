@@ -63,6 +63,7 @@ namespace DIecast.Editor
             LeafView view = root.AddComponent<LeafView>();
             MoldMetadata metadata = root.AddComponent<MoldMetadata>();
             metadata.EditorBake(new MonoBehaviour[] { view }, Array.Empty<FactoryBinding>());
+            metadata.EditorSetScopeType(typeof(LeafScope));
             return metadata;
         }
 
@@ -128,8 +129,8 @@ namespace DIecast.Editor
             public Factory<Payload, LeafView> Second => second;
             public void SpawnConfigure(SpawnerBuilder builder)
             {
-                builder.RegisterPooled<LeafScope>().Inject(out first, nameof(first));
-                builder.RegisterPooled<LeafScope>().Inject(out second, nameof(second));
+                builder.RegisterPooled().Inject(out first, nameof(first));
+                builder.RegisterPooled().Inject(out second, nameof(second));
             }
         }
     }

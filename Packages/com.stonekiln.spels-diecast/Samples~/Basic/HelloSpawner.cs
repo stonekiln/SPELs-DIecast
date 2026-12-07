@@ -12,7 +12,7 @@ namespace DIecast.Samples.Basic
 
         public void SpawnConfigure(SpawnerBuilder builder)
         {
-            builder.Register<HelloLifetime>().Inject(out hello);
+            builder.Register().Inject(out hello);
         }
 
         void Start()

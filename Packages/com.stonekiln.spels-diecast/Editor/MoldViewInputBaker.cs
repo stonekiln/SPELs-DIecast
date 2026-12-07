@@ -51,14 +51,13 @@ namespace DIecast.Editor
             {
                 ViewBinding.Input input = description[index];
                 var oldInput = prior != null && prior.Inputs.Count > index ? prior.Inputs[index] : null;
-                var slotType = typeof(MoldViewValue<>).MakeGenericType(input.Type);
-                var slot = (MoldViewValue)Activator.CreateInstance(slotType, nonPublic: true);
-                if (!CanEdit(input.Type, slot))
+                MoldViewValue slot = CreateValue(input.Type);
+                if (slot == null)
                     throw new BuildFailedException(component.GetType().Name + "." + input.Name
                         + " の型 " + input.Type.FullName + " は Unity の Inspector でシリアライズできません。");
 
                 if (oldInput != null && oldInput.Name == input.Name && oldInput.TypeId == input.Type.AssemblyQualifiedName
-                    && oldInput.Slot?.GetType() == slotType)
+                    && oldInput.Slot?.GetType() == slot.GetType())
                 {
                     inputs[index] = oldInput;
                 }
@@ -71,6 +70,15 @@ namespace DIecast.Editor
             if (discarded)
                 Debug.LogWarning("引数の構成が変わったため、" + component.GetType().Name + " の古いプレビュー入力を破棄しました。", component);
             return new MoldViewInputs(component, inputs);
+        }
+
+        internal static MoldViewValue CreateValue(Type type)
+        {
+            if (type == null || type == typeof(void) || type.ContainsGenericParameters || type.IsByRef || type.IsPointer || type.IsByRefLike)
+                return null;
+            Type slotType = typeof(MoldViewValue<>).MakeGenericType(type);
+            var slot = (MoldViewValue)Activator.CreateInstance(slotType, nonPublic: true);
+            return CanEdit(type, slot) ? slot : null;
         }
 
         static bool CanEdit(Type type, MoldViewValue slot)

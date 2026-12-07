@@ -39,6 +39,9 @@ namespace DIecast.Editor
         }
 
         public static void ValidateType(Type componentType, ISet<string> knownPaths)
+            => ValidateType(componentType, knownPaths, null);
+
+        internal static void ValidateType(Type componentType, ISet<string> knownPaths, IReadOnlyDictionary<string, Type[]> argumentsByPath)
         {
             if (typeof(IViewBindable).IsAssignableFrom(componentType) && typeof(IViewUpdatable).IsAssignableFrom(componentType))
                 throw new BuildFailedException(componentType.FullName + ": IViewBindable と IViewUpdatable を同時に実装できません。");
@@ -76,7 +79,20 @@ namespace DIecast.Editor
                 if (!knownPaths.Contains(logicalPath))
                     throw new BuildFailedException(location + ": 対応するPrefabがありません: " + logicalPath + "（Moldを置くフォルダ: " + PrefabRoot
                         + (AssetDatabase.IsValidFolder(PrefabRoot) ? "）" : "、このフォルダがありません）"));
+                if (argumentsByPath != null) ValidateFactoryArguments(location, logicalPath, parameters, argumentsByPath[logicalPath]);
             }
+        }
+
+        static void ValidateFactoryArguments(string location, string logicalPath, Type[] parameters, Type[] declaration)
+        {
+            if (declaration == null)
+                throw new BuildFailedException(location + ": Factory が参照する Mold " + logicalPath + " のスコープ型が未設定です。");
+            if (new HashSet<Type>(declaration).SetEquals(parameters)) return;
+
+            string missing = string.Join(", ", declaration.Except(parameters).Select(type => type.FullName));
+            string extra = string.Join(", ", parameters.Except(declaration).Select(type => type.FullName));
+            throw new BuildFailedException(location + ": Mold " + logicalPath + " の [MoldArgument] と Factory 引数が一致しません。"
+                + "不足: [" + missing + "]、宣言なし: [" + extra + "]。");
         }
 
         static Dictionary<string, string> Index()
@@ -100,7 +116,7 @@ namespace DIecast.Editor
             return index;
         }
 
-        static void ValidateAllTypes(Dictionary<string, string> index)
+        static void ValidateAllTypes(Dictionary<string, string> index, IReadOnlyDictionary<string, Type[]> argumentsByPath)
         {
             foreach (string guid in AssetDatabase.FindAssets("t:VContainerSettings"))
             {
@@ -113,18 +129,18 @@ namespace DIecast.Editor
             foreach (Type componentType in TypeCache.GetTypesDerivedFrom<MonoBehaviour>())
             {
                 if (!componentType.ContainsGenericParameters && playerAssemblies.Contains(componentType.Assembly.GetName().Name))
-                    ValidateType(componentType, paths);
+                    ValidateType(componentType, paths, argumentsByPath);
             }
         }
 
-        static FactoryBinding[] Bindings(MonoBehaviour[] targets, Dictionary<string, string> index)
+        static FactoryBinding[] Bindings(MonoBehaviour[] targets, IReadOnlyDictionary<string, Type[]> argumentsByPath)
         {
             List<FactoryBinding> bindings = new();
-            HashSet<string> paths = new(index.Keys, StringComparer.Ordinal);
+            HashSet<string> paths = new(argumentsByPath.Keys, StringComparer.Ordinal);
             foreach (MonoBehaviour component in targets)
             {
                 if (!component) throw new BuildFailedException("Missing ScriptがあるためMoldを生成できません。");
-                ValidateType(component.GetType(), paths);
+                ValidateType(component.GetType(), paths, argumentsByPath);
                 foreach (FieldInfo field in Fields(component.GetType()))
                 {
                     MoldAttribute attribute = field.GetCustomAttribute<MoldAttribute>();
@@ -139,20 +155,53 @@ namespace DIecast.Editor
             => root.GetComponentsInChildren<MonoBehaviour>(true)
                 .Where(component => component is not MoldMetadata && component is not MoldSceneBootstrap).ToArray();
 
-        static void BakePrefabs(Dictionary<string, string> index)
+        /// <summary>全 Mold が持つスコープ型。型名の文字列だけで参照されるので、ビルドの保持設定に渡す。</summary>
+        internal static IReadOnlyList<Type> ScopeTypes()
+            => Index().Values.Select(path => AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponent<MoldMetadata>())
+                .Where(metadata => metadata).Select(metadata => metadata.ScopeType).Where(type => type != null).Distinct().ToArray();
+
+        static Dictionary<string, Type[]> ArgumentDeclarations(Dictionary<string, string> index)
+            => index.ToDictionary(pair => pair.Key,
+                pair => MoldArgumentBaker.ReadDeclaration(AssetDatabase.LoadAssetAtPath<GameObject>(pair.Value).GetComponent<MoldMetadata>(), pair.Value),
+                StringComparer.Ordinal);
+
+        // 事前生成より先に、全 Mold へ MoldMetadata を付ける。スコープ型が未設定だと検査が止まるが、
+        // 型は MoldMetadata の Inspector で設定するので、止まる前に付いていないと設定する場所が無くなる。
+        internal static void EnsureMetadata(Dictionary<string, string> index)
         {
             foreach (string assetPath in index.Values.OrderBy(path => path, StringComparer.Ordinal))
             {
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(assetPath).TryGetComponent(out MoldMetadata _)) continue;
+                GameObject root = PrefabUtility.LoadPrefabContents(assetPath);
+                try
+                {
+                    if (!root.TryGetComponent(out MoldMetadata _)) root.AddComponent<MoldMetadata>();
+                    WrittenPrefabs.Add(assetPath);
+                    PrefabUtility.SaveAsPrefabAsset(root, assetPath);
+                }
+                finally { PrefabUtility.UnloadPrefabContents(root); }
+            }
+        }
+
+        static Dictionary<string, Type[]> BakePrefabs(Dictionary<string, string> index)
+        {
+            EnsureMetadata(index);
+            Dictionary<string, Type[]> argumentsByPath = ArgumentDeclarations(index);
+            ValidateAllTypes(index, argumentsByPath);
+            foreach (var pair in index.OrderBy(entry => entry.Value, StringComparer.Ordinal))
+            {
+                string assetPath = pair.Value;
                 GameObject root = PrefabUtility.LoadPrefabContents(assetPath);
                 try
                 {
                     MonoBehaviour[] components = Components(root);
                     if (components.Any(component => component is global::DIecast.Scopes.LifetimeObject))
                         throw new BuildFailedException(assetPath + ": Mold内にLifetimeObjectを直接配置しないでください。");
-                    FactoryBinding[] bindings = Bindings(components, index);
+                    FactoryBinding[] bindings = Bindings(components, argumentsByPath);
                     bool added = !root.TryGetComponent(out MoldMetadata metadata);
                     if (added) metadata = root.AddComponent<MoldMetadata>();
                     string previous = EditorJsonUtility.ToJson(metadata);
+                    MoldArgumentBaker.BakeSlots(metadata, argumentsByPath[pair.Key]);
                     metadata.EditorBake(components, bindings, MoldViewInputBaker.Build(metadata, components));
                     if (added || previous != EditorJsonUtility.ToJson(metadata))
                     {
@@ -162,6 +211,7 @@ namespace DIecast.Editor
                 }
                 finally { PrefabUtility.UnloadPrefabContents(root); }
             }
+            return argumentsByPath;
         }
 
         public static MoldEntry[] Collect(IEnumerable<string> roots, IReadOnlyDictionary<string, MoldMetadata> prefabs)
@@ -185,12 +235,60 @@ namespace DIecast.Editor
             return GeneratedRoot + "/Catalog_" + AssetDatabase.AssetPathToGUID(scene.path) + ".asset";
         }
 
-        static MonoBehaviour[] SceneComponents(Scene scene)
-            => scene.GetRootGameObjects().SelectMany(root => Components(root)).ToArray();
-
-        static void StampScene(Scene scene, PrefabCatalog catalog, Dictionary<string, string> index)
+        internal static MonoBehaviour[] SceneComponents(Scene scene, out MoldPlacement[] placedMolds)
         {
-            MoldSceneBootstrap bootstrap = scene.GetRootGameObjects().Select(root => root.GetComponent<MoldSceneBootstrap>()).FirstOrDefault(component => component);
+            var components = new List<MonoBehaviour>();
+            var placements = new List<MoldPlacement>();
+            string prefabFolder = PrefabRoot + "/";
+            foreach (GameObject root in scene.GetRootGameObjects())
+                Visit(root.transform, null, null);
+            placedMolds = placements.ToArray();
+            return components.ToArray();
+
+            void Visit(Transform node, MoldMetadata parent, string parentAssetPath)
+            {
+                GameObject instance = node.gameObject;
+                if (IsDontSave(instance)) return;
+                string moldAssetPath = PlacedMoldAssetPath(instance, prefabFolder);
+                if (moldAssetPath != null)
+                {
+                    var metadata = instance.GetComponent<MoldMetadata>();
+                    MoldArgumentBaker.ValidatePlaced(metadata, scene.path + ": " + HierarchyPath(node));
+                    placements.Add(new MoldPlacement(metadata, parent));
+                    parent = metadata;
+                    parentAssetPath = moldAssetPath;
+                }
+
+                foreach (MonoBehaviour component in instance.GetComponents<MonoBehaviour>())
+                {
+                    if (component is MoldMetadata || component is MoldSceneBootstrap || (component && IsDontSave(component))) continue;
+                    if (!parent)
+                        components.Add(component);
+                    else if (!component || !PrefabUtility.GetCorrespondingObjectFromSourceAtPath(component, parentAssetPath))
+                        throw new BuildFailedException(scene.path + ": " + HierarchyPath(node) + ": 配置した Mold の部品は元の Prefab に追加してください。");
+                }
+                foreach (Transform child in node)
+                    Visit(child, parent, parentAssetPath);
+            }
+        }
+
+        static bool IsDontSave(UnityEngine.Object item)
+            => (item.hideFlags & (HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild)) != 0;
+
+        static string PlacedMoldAssetPath(GameObject instance, string prefabFolder)
+        {
+            if (!PrefabUtility.IsAnyPrefabInstanceRoot(instance)) return null;
+            GameObject source = PrefabUtility.GetCorrespondingObjectFromSource(instance);
+            if (!source) return null;
+            string path = AssetDatabase.GetAssetPath(source);
+            return path.StartsWith(prefabFolder, StringComparison.OrdinalIgnoreCase) && path.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)
+                ? path : null;
+        }
+
+        static void StampScene(Scene scene, PrefabCatalog catalog, MonoBehaviour[] components, FactoryBinding[] bindings, MoldPlacement[] placements)
+        {
+            MoldSceneBootstrap bootstrap = scene.GetRootGameObjects().Where(root => !IsDontSave(root))
+                .Select(root => root.GetComponent<MoldSceneBootstrap>()).FirstOrDefault(component => component);
             if (!bootstrap)
             {
                 GameObject holder = new("[SPELs-DIecast] Scene Data");
@@ -200,8 +298,7 @@ namespace DIecast.Editor
             if (!bootstrap.TryGetComponent(out MoldMetadata metadata)) metadata = bootstrap.gameObject.AddComponent<MoldMetadata>();
             string previousMetadata = EditorJsonUtility.ToJson(metadata);
             string previousBootstrap = EditorJsonUtility.ToJson(bootstrap);
-            MonoBehaviour[] components = SceneComponents(scene);
-            metadata.EditorBake(components, Bindings(components, index), MoldViewInputBaker.Build(metadata, components));
+            metadata.EditorBake(components, bindings, MoldViewInputBaker.Build(metadata, components), placements);
             bootstrap.EditorConfigure(metadata, catalog);
             if (previousMetadata != EditorJsonUtility.ToJson(metadata) || previousBootstrap != EditorJsonUtility.ToJson(bootstrap))
             {
@@ -211,15 +308,16 @@ namespace DIecast.Editor
             }
         }
 
-        static void BakeScene(Scene scene, Dictionary<string, string> index, bool stamp = true)
+        static void BakeScene(Scene scene, Dictionary<string, string> index, IReadOnlyDictionary<string, Type[]> argumentsByPath, bool stamp = true)
         {
-            MonoBehaviour[] components = SceneComponents(scene);
-            FactoryBinding[] bindings = Bindings(components, index);
+            MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements);
+            FactoryBinding[] bindings = Bindings(components, argumentsByPath);
+            FactoryBinding[] sceneBindings = bindings.Concat(placements.SelectMany(placement => placement.Metadata.Bindings)).ToArray();
             Dictionary<string, MoldMetadata> prefabs = index.ToDictionary(pair => pair.Key,
                 pair => AssetDatabase.LoadAssetAtPath<GameObject>(pair.Value).GetComponent<MoldMetadata>(), StringComparer.Ordinal);
-            MoldEntry[] entries = Collect(bindings.Select(binding => binding.Path), prefabs);
+            MoldEntry[] entries = Collect(sceneBindings.Select(binding => binding.Path), prefabs);
             List<MoldDependency> dependencies = new();
-            foreach (FactoryBinding binding in bindings)
+            foreach (FactoryBinding binding in sceneBindings)
                 dependencies.Add(new("Scene: " + scene.path, HierarchyPath(binding.Owner.transform) + ": " + binding.Owner.GetType().Name + "." + binding.FieldName, binding.Path));
             foreach (MoldEntry entry in entries)
             {
@@ -238,7 +336,7 @@ namespace DIecast.Editor
             string previous = EditorJsonUtility.ToJson(catalog);
             catalog.EditorSetEntries(entries, dependencies.ToArray());
             if (previous != EditorJsonUtility.ToJson(catalog)) EditorUtility.SetDirty(catalog);
-            if (stamp) StampScene(scene, catalog, index);
+            if (stamp) StampScene(scene, catalog, components, bindings, placements);
         }
 
         static string HierarchyPath(Transform target)
@@ -251,12 +349,11 @@ namespace DIecast.Editor
             try
             {
                 Dictionary<string, string> index = Index();
-                ValidateAllTypes(index);
-                BakePrefabs(index);
+                Dictionary<string, Type[]> argumentsByPath = BakePrefabs(index);
                 foreach (string scenePath in scenePaths.Distinct())
                 {
                     Scene preview = EditorSceneManager.OpenPreviewScene(scenePath);
-                    try { BakeScene(preview, index, false); }
+                    try { BakeScene(preview, index, argumentsByPath, false); }
                     finally { EditorSceneManager.ClosePreviewScene(preview); }
                 }
                 AssetDatabase.SaveAssets();
@@ -273,14 +370,19 @@ namespace DIecast.Editor
             try
             {
                 Dictionary<string, string> index = Index();
-                ValidateAllTypes(index);
-                BakePrefabs(index);
+                Dictionary<string, Type[]> argumentsByPath = BakePrefabs(index);
                 for (int sceneIndex = 0; sceneIndex < SceneManager.sceneCount; sceneIndex++)
                 {
                     Scene scene = SceneManager.GetSceneAt(sceneIndex);
-                    if (scene.isLoaded && !string.IsNullOrEmpty(scene.path)) BakeScene(scene, index);
-                    else if (scene.isLoaded && SceneComponents(scene).Any(component => component is ILifetimeSpawner))
-                        throw new BuildFailedException("SPELs-DIecastを使うシーンを先に保存してください。");
+                    if (!scene.isLoaded) continue;
+                    if (!string.IsNullOrEmpty(scene.path))
+                        BakeScene(scene, index, argumentsByPath);
+                    else
+                    {
+                        MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements);
+                        if (placements.Length != 0 || components.Any(component => component is ILifetimeSpawner))
+                            throw new BuildFailedException("SPELs-DIecastを使うシーンを先に保存してください。");
+                    }
                 }
                 AssetDatabase.SaveAssets();
             }
@@ -294,7 +396,6 @@ namespace DIecast.Editor
             try
             {
                 Dictionary<string, string> index = Index();
-                ValidateAllTypes(index);
                 BakePrefabs(index);
                 AssetDatabase.SaveAssets();
             }
@@ -306,13 +407,15 @@ namespace DIecast.Editor
             PrefabCatalog catalog = AssetDatabase.LoadAssetAtPath<PrefabCatalog>(CatalogPath(scene));
             if (!catalog) throw new BuildFailedException("先にMoldBaker.PrepareBuild(options.scenes)を実行してください: " + scene.path);
             Dictionary<string, string> index = Index();
-            FactoryBinding[] roots = Bindings(SceneComponents(scene), index);
+            MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements);
+            FactoryBinding[] roots = Bindings(components, ArgumentDeclarations(index));
             Dictionary<string, MoldMetadata> prefabs = index.ToDictionary(pair => pair.Key,
                 pair => AssetDatabase.LoadAssetAtPath<GameObject>(pair.Value).GetComponent<MoldMetadata>(), StringComparer.Ordinal);
-            MoldEntry[] expected = Collect(roots.Select(binding => binding.Path), prefabs);
+            var sceneBindings = roots.Concat(placements.SelectMany(placement => placement.Metadata.Bindings));
+            MoldEntry[] expected = Collect(sceneBindings.Select(binding => binding.Path), prefabs);
             if (!expected.Select(entry => entry.Path).SequenceEqual(catalog.Entries.Select(entry => entry.Path)))
                 throw new BuildFailedException("シーンとカタログが一致しません。シーンを保存して再構築してください: " + scene.path);
-            StampScene(scene, catalog, index);
+            StampScene(scene, catalog, components, roots, placements);
         }
     }
 

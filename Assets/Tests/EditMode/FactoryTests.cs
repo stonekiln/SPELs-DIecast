@@ -18,7 +18,7 @@ namespace DIecast.Editor
             IObjectResolver container = null;
             Type boundFactory = null;
             string selectedField = null;
-            SpawnerInjector<DummyScope> injector = Injector((factoryType, fieldName) =>
+            SpawnerInjector injector = Injector((factoryType, fieldName) =>
             {
                 boundFactory = factoryType;
                 selectedField = fieldName;
@@ -45,14 +45,14 @@ namespace DIecast.Editor
         public void VoidFactoryAcquiresExactlyOnceWithoutResolvingAResult()
         {
             int calls = 0;
-            SpawnerInjector<DummyScope> injector = Injector((_, _) => arguments => { calls++; return null; });
+            SpawnerInjector injector = Injector((_, _) => arguments => { calls++; return null; });
             injector.Inject(out ActionFactory factory);
             factory.Spawn();
             Assert.That(calls, Is.EqualTo(1));
         }
 
-        static SpawnerInjector<DummyScope> Injector(Func<Type, string, Func<LifetimeArguments, IObjectResolver>> bind)
-            => (SpawnerInjector<DummyScope>)Activator.CreateInstance(typeof(SpawnerInjector<DummyScope>),
+        static SpawnerInjector Injector(Func<Type, string, Func<LifetimeArguments, IObjectResolver>> bind)
+            => (SpawnerInjector)Activator.CreateInstance(typeof(SpawnerInjector),
                 BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { bind }, null);
 
         public class Result
@@ -61,11 +61,6 @@ namespace DIecast.Editor
             public int Count { get; }
             public double Scale { get; }
             public Result(string text, int count, double scale) { Text = text; Count = count; Scale = scale; }
-        }
-        public class DummyScope : LifetimeObject
-        {
-            protected override void Install(ContainerInstaller installer) { }
-            protected override void Register(ComponentRegister register) { }
         }
     }
 }
