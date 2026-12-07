@@ -31,13 +31,15 @@ namespace DIecast.Editor
             sceneFolder = "Assets/" + folder;
             AssetDatabase.CreateFolder(MoldBaker.PrefabRoot, folder);
             AssetDatabase.CreateFolder("Assets", folder);
-            scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            // batchmode の起動時は未保存の無題シーンがあり、Additive では作れない。Single で作り直して使う。
+            scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         }
 
         [TearDown]
         public void TearDown()
         {
-            if (scene.IsValid()) EditorSceneManager.CloseScene(scene, true);
+            // 最後の1つのシーンは閉じられないので、空のシーンに置き換えて、このテストのシーンを手放す。
+            if (scene.IsValid()) EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             if (catalogPath != null) AssetDatabase.DeleteAsset(catalogPath);
             AssetDatabase.DeleteAsset(prefabFolder);
             AssetDatabase.DeleteAsset(sceneFolder);
