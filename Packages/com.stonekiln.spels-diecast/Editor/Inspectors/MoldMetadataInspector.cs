@@ -75,7 +75,7 @@ namespace DIecast.Editor.Inspectors
                     MoldMetadata.ComponentInfo info = metadata.EditorComponents[index];
                     // SPELs が対応するインターフェイスを持たない部品は、Mold の挙動に関わらないので一覧に出さない。
                     if (!IsListed(metadata, index)) continue;
-                    if (Foldout("component." + index, ComponentTitle(info, component))) DrawInterfaces(info);
+                    if (ComponentFoldout("component." + index, DisplayName(info.Name, component), component)) DrawInterfaces(info);
                 }
             }
         }
@@ -84,12 +84,35 @@ namespace DIecast.Editor.Inspectors
         static bool IsListed(MoldMetadata metadata, int index)
             => !metadata.Components[index] || metadata.EditorComponents[index].Interfaces.Count > 0;
 
-        // 「クラス名 [#オブジェクト名 (表示名)]」。入力の編集とプレビューは「表示入力」にあるので、部品は参照元の特定だけを担う。
-        static string ComponentTitle(MoldMetadata.ComponentInfo info, MonoBehaviour component)
+        // 「▼クラス名 [参照先のスクリプト表示]」を1行に並べる。入力の編集とプレビューは「表示入力」にあるので、
+        // 部品は参照元の特定だけを担う。参照欄は表示専用で、ここから参照は差し替えられない。
+        bool ComponentFoldout(string key, string typeName, MonoBehaviour component)
         {
-            string typeName = DisplayName(info.Name, component);
-            if (!component) return typeName;
-            return typeName + " [#" + component.gameObject.name + " (" + ObjectNames.NicifyVariableName(component.GetType().Name) + ")]";
+            Rect fullRow = EditorGUILayout.GetControlRect();
+            Rect row = EditorGUI.IndentedRect(fullRow);
+            int savedIndent = EditorGUI.indentLevel;
+            EditorGUI.indentLevel = 0;
+            try
+            {
+                float labelWidth = component ? Mathf.Max(EditorGUIUtility.labelWidth - (row.x - fullRow.x), 60f) : row.width;
+                var foldoutRect = new Rect(row.x, row.y, Mathf.Min(labelWidth, row.width), row.height);
+                string stateKey = foldoutPrefix + "." + key;
+                bool wasOpen = SessionState.GetBool(stateKey, false);
+                bool isOpen = EditorGUI.Foldout(foldoutRect, wasOpen, typeName, true);
+                if (isOpen != wasOpen) SessionState.SetBool(stateKey, isOpen);
+
+                if (component && row.width > labelWidth)
+                {
+                    var referenceRect = new Rect(row.x + labelWidth, row.y, row.width - labelWidth, row.height);
+                    using (new EditorGUI.DisabledScope(true))
+                        EditorGUI.ObjectField(referenceRect, GUIContent.none, component, typeof(MonoBehaviour), true);
+                }
+                return isOpen;
+            }
+            finally
+            {
+                EditorGUI.indentLevel = savedIndent;
+            }
         }
 
         static void DrawInterfaces(MoldMetadata.ComponentInfo info)
