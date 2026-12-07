@@ -1,10 +1,13 @@
-#if UNITY_EDITOR
+using DIecast.Lifetimes.Pooling;
 using System;
+#if UNITY_EDITOR
 using System.Collections.Generic;
+#endif
 using UnityEngine;
 
 namespace DIecast.Prefabs.Molds
 {
+#if UNITY_EDITOR
     [Serializable]
     internal sealed class MoldViewInputs
     {
@@ -45,11 +48,33 @@ namespace DIecast.Prefabs.Molds
             this.slot = slot;
         }
     }
+#endif
+
+    [Serializable]
+    internal sealed class MoldArgumentSlot
+    {
+        [SerializeField] string typeId;
+        [SerializeReference] MoldViewValue slot;
+        [SerializeField] bool assigned = false;
+
+        internal string TypeId => typeId;
+        internal MoldViewValue Slot => slot;
+        internal object Value => slot?.Value;
+        // 0 や false を明示的に入力した場合も、未入力と区別する。
+        internal bool IsAssigned => assigned && Value != null && (Value is not UnityEngine.Object reference || reference);
+
+        internal MoldArgumentSlot(Type type, MoldViewValue slot)
+        {
+            typeId = type.AssemblyQualifiedName;
+            this.slot = slot;
+        }
+    }
 
     [Serializable]
     internal abstract class MoldViewValue
     {
         internal abstract object Value { get; }
+        internal abstract void AddArgumentTo(LifetimeArguments arguments);
     }
 
     [Serializable]
@@ -58,9 +83,9 @@ namespace DIecast.Prefabs.Molds
         [SerializeField] T value = default;
 
         internal override object Value => value;
+        internal override void AddArgumentTo(LifetimeArguments arguments) => arguments.Add(value);
 
         internal MoldViewValue() { }
         internal MoldViewValue(T value) => this.value = value;
     }
 }
-#endif

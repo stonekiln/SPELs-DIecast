@@ -26,7 +26,9 @@ namespace DIecast.Editor
             GameObject template = Make("pool template");
             template.SetActive(false);
             PooledView templateView = template.AddComponent<PooledView>();
-            template.AddComponent<MoldMetadata>().EditorBake(new MonoBehaviour[] { templateView }, System.Array.Empty<FactoryBinding>());
+            MoldMetadata templateMetadata = template.AddComponent<MoldMetadata>();
+            templateMetadata.EditorBake(new MonoBehaviour[] { templateView }, System.Array.Empty<FactoryBinding>());
+            templateMetadata.EditorSetScopeType(typeof(PooledScope));
             GameObject ownerObject = Make("pool owner");
             ownerObject.SetActive(false);
             GameObject model = Make("owner model");
@@ -108,7 +110,7 @@ namespace DIecast.Editor
         {
             public GameObject Template;
             public System.Func<Payload, PooledView> Factory;
-            public void SpawnConfigure(SpawnerBuilder builder) => builder.RegisterPooled<PooledScope>(Template, 1).Inject(out Factory);
+            public void SpawnConfigure(SpawnerBuilder builder) => builder.RegisterPooled(Template, 1).Inject(out Factory);
         }
         public class PooledView : MonoBehaviour, ISubscriberComponent, IReleasable
         {

@@ -71,7 +71,9 @@ Play Mode ではシーンから Container、続いて Container から Item が�
 
 ## 現状
 
-最新の版は 0.2.1 です（変更は[変更履歴](Packages/com.stonekiln.spels-diecast/CHANGELOG.md)）。導入・更新の方法は、パッケージの README を参照してください。
+最新の版は 0.3.0 です（変更は[変更履歴](Packages/com.stonekiln.spels-diecast/CHANGELOG.md)）。導入・更新の方法は、パッケージの README を参照してください。
+
+0.3.0 では、Mold をシーンに置けるようにし、事前生成形式を 5 に更新しました。`SpawnerBuilder` の `Register<TScope>()` を廃止した破壊的変更を含みます。移行手順は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md#02x-から-030-への移行)を参照してください。
 
 0.2.0 では、MoldMetadata の Inspector をツリー表示にし、Mold の事前生成形式を 4 に更新しました。移行手順は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md#mold-の再生成)を参照してください。
 

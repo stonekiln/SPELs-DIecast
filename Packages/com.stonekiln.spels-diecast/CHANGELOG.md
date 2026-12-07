@@ -1,5 +1,18 @@
 # 変更履歴
 
+## 0.3.0
+
+破壊的変更を含みます。移行手順は README の「0.2.x から 0.3.0 への移行」を参照してください。
+
+- **Mold をシーンに置けるようにした。** 置いた Mold は、置いた位置のまま Root の子スコープとして起動する。置いた Mold の下の Mold は、最寄りの親 Mold の子スコープになる。置いた Mold はプールせず、Release で破棄する。非アクティブなら起動しない。
+- **スコープ型を `MoldMetadata` が持つようにした（事前生成の保存形式 5）。** Inspector のプルダウンで選ぶ（`LifetimeObject` の派生型のみ）。
+- **破壊的変更:** `SpawnerBuilder.Register<TScope>()` と `RegisterPooled<TScope>(max)`、`SpawnerInjector<TScope>` を廃止し、`Register()` と `RegisterPooled(max)`（`SpawnerInjector`）にした。スコープ型が未設定の Mold を `Factory` で生成するとエラーになる。
+- `[MoldArgument(typeof(T))]` を追加した。スコープ型に引数の型を宣言し、Baker が `[Mold]` を付けた `Factory` の引数（戻り値の型を除く）と集合で照合する。過不足はエラー。Unity がシリアライズできない型も宣言できる（その Mold はシーンに置けない）。
+- 置いた Mold の引数を、`MoldMetadata` の引数スロットに Inspector で入力する。実行時とプレビューで使い、すべて埋めないと再生・ビルドが止まる。
+- Baker は、置いた Mold の一覧と親子を保存し、保存されない複製（`HideAndDontSave`）をシーンの部品から除く。IL2CPP で参照が切れないよう、スコープ型を `link.xml` に保存する。
+- プレビューを、シーンに置いた複数の Mold に同時に重ねられるようにした。引数だけで依存が解決できる部品は引数の値で描く。複製はシーンに保存されず、保存の間は外れ、再生・コンパイルの前に破棄される。メニューに **SPELs-DIecast > Preview** を追加した。
+- Basic サンプルを新しい書き方に更新した。
+
 ## 0.2.1
 
 - Prefab モードのプレビューを Mold 単位にした。Mold ルートの「表示入力」で全 `IViewBindable` の入力を一覧し、プレビュー表示をトグルで切り替える。入力が None・初期値のままの部品は、何も変えず元の表示のままにする。
