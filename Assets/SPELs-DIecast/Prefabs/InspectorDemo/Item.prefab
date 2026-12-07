@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1002}
   - component: {fileID: 1003}
+  - component: {fileID: 2104851213391331480}
   m_Layer: 0
   m_Name: Item
   m_TagString: Untagged
@@ -42,5 +43,47 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: da59be8a40c24eba8b7cb52695a26b56, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: DIecast.Tests.Fixtures::DIecast.Tests.Fixtures.MoldInspector.MoldInspectorDemoView
+--- !u!114 &2104851213391331480
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a37fa24c605a4c759d82ae6b8d36937e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DIecast.Runtime::DIecast.Prefabs.Molds.MoldMetadata
+  format: 4
+  components:
+  - {fileID: 1003}
+  spawners: []
+  injectables:
+  - {fileID: 1003}
+  views:
+  - {fileID: 1003}
+  subscribers: []
+  releasables: []
+  bindings: []
+  editorComponents:
+  - name: MoldInspectorDemoView
+    interfaces:
+    - name: IViewUpdatable
+      typeId: DIecast.Lifetimes.IViewUpdatable, DIecast.Runtime, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      details: []
+    - name: IViewUpdater
+      typeId: DIecast.Lifetimes.IViewUpdater, DIecast.Runtime, Version=0.0.0.0, Culture=neutral,
+        PublicKeyToken=null
+      details: []
+    - name: IInjectable
+      typeId: DIecast.Scopes.IInjectable, DIecast.Runtime, Version=0.0.0.0, Culture=neutral,
+        PublicKeyToken=null
+      details: []
+  viewInputs: []
+  references:
+    version: 2
+    RefIds: []

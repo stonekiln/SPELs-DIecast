@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1002}
+  - component: {fileID: 3380446203901977966}
   m_Layer: 0
   m_Name: ViewDemo
   m_TagString: Untagged
@@ -28,12 +29,141 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: 
+  m_Children:
   - {fileID: 2002}
   - {fileID: 3002}
   - {fileID: 4002}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3380446203901977966
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a37fa24c605a4c759d82ae6b8d36937e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DIecast.Runtime::DIecast.Prefabs.Molds.MoldMetadata
+  format: 4
+  components:
+  - {fileID: 2003}
+  - {fileID: 3003}
+  - {fileID: 4003}
+  spawners: []
+  injectables:
+  - {fileID: 2003}
+  - {fileID: 3003}
+  - {fileID: 4003}
+  views:
+  - {fileID: 2003}
+  - {fileID: 3003}
+  - {fileID: 4003}
+  subscribers: []
+  releasables: []
+  bindings: []
+  editorComponents:
+  - name: PreviewDemoIcon
+    interfaces:
+    - name: IViewBindable
+      typeId: DIecast.Lifetimes.IViewBindable, DIecast.Runtime, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      details: []
+    - name: IInjectable
+      typeId: DIecast.Scopes.IInjectable, DIecast.Runtime, Version=0.0.0.0, Culture=neutral,
+        PublicKeyToken=null
+      details: []
+  - name: PreviewDemoCost
+    interfaces:
+    - name: IViewBindable
+      typeId: DIecast.Lifetimes.IViewBindable, DIecast.Runtime, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      details: []
+    - name: IInjectable
+      typeId: DIecast.Scopes.IInjectable, DIecast.Runtime, Version=0.0.0.0, Culture=neutral,
+        PublicKeyToken=null
+      details: []
+  - name: PreviewDemoBadge
+    interfaces:
+    - name: IViewBindable
+      typeId: DIecast.Lifetimes.IViewBindable, DIecast.Runtime, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      details: []
+    - name: IInjectable
+      typeId: DIecast.Scopes.IInjectable, DIecast.Runtime, Version=0.0.0.0, Culture=neutral,
+        PublicKeyToken=null
+      details: []
+  viewInputs:
+  - owner: {fileID: 2003}
+    inputs:
+    - name: icon
+      typeId: UnityEngine.Sprite, UnityEngine.CoreModule, Version=0.0.0.0, Culture=neutral,
+        PublicKeyToken=null
+      typeName: Sprite
+      slot:
+        rid: 1000
+    error: 
+  - owner: {fileID: 3003}
+    inputs:
+    - name: cost
+      typeId: System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089
+      typeName: Int32
+      slot:
+        rid: 1001
+    - name: tint
+      typeId: UnityEngine.Color, UnityEngine.CoreModule, Version=0.0.0.0, Culture=neutral,
+        PublicKeyToken=null
+      typeName: Color
+      slot:
+        rid: 1002
+    error: 
+  - owner: {fileID: 4003}
+    inputs:
+    - name: label
+      typeId: System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089
+      typeName: String
+      slot:
+        rid: 1003
+    - name: size
+      typeId: System.Single, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089
+      typeName: Single
+      slot:
+        rid: 1004
+    - name: flipped
+      typeId: System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089
+      typeName: Boolean
+      slot:
+        rid: 1005
+    error: 
+  references:
+    version: 2
+    RefIds:
+    - rid: 1000
+      type: {class: 'MoldViewValue`1[[UnityEngine.Sprite, UnityEngine.CoreModule]]', ns: DIecast.Prefabs.Molds, asm: DIecast.Runtime}
+      data:
+        value: {fileID: 10905, guid: 0000000000000000f000000000000000, type: 0}
+    - rid: 1001
+      type: {class: 'MoldViewValue`1[[System.Int32, mscorlib]]', ns: DIecast.Prefabs.Molds, asm: DIecast.Runtime}
+      data:
+        value: 10
+    - rid: 1002
+      type: {class: 'MoldViewValue`1[[UnityEngine.Color, UnityEngine.CoreModule]]', ns: DIecast.Prefabs.Molds, asm: DIecast.Runtime}
+      data:
+        value: {r: 0.5471698, g: 0.11614455, b: 0.11614455, a: 0}
+    - rid: 1003
+      type: {class: 'MoldViewValue`1[[System.String, mscorlib]]', ns: DIecast.Prefabs.Molds, asm: DIecast.Runtime}
+      data:
+        value: Test
+    - rid: 1004
+      type: {class: 'MoldViewValue`1[[System.Single, mscorlib]]', ns: DIecast.Prefabs.Molds, asm: DIecast.Runtime}
+      data:
+        value: 10
+    - rid: 1005
+      type: {class: 'MoldViewValue`1[[System.Boolean, mscorlib]]', ns: DIecast.Prefabs.Molds, asm: DIecast.Runtime}
+      data:
+        value: 1
 --- !u!1 &2001
 GameObject:
   m_ObjectHideFlags: 0
@@ -76,7 +206,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 281b40c0df124a28a73fa6131df62c17, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: DIecast.Tests.Fixtures::DIecast.Tests.Fixtures.PreviewDemo.PreviewDemoIcon
 --- !u!1 &3001
 GameObject:
@@ -120,7 +250,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e308addba24c4e44835a0d72789e1821, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: DIecast.Tests.Fixtures::DIecast.Tests.Fixtures.PreviewDemo.PreviewDemoCost
 --- !u!1 &4001
 GameObject:
@@ -164,5 +294,5 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a6c5a111d7924524a634cfc3d9b41c6f, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: DIecast.Tests.Fixtures::DIecast.Tests.Fixtures.PreviewDemo.PreviewDemoBadge

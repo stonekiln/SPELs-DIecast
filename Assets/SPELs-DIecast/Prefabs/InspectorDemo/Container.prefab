@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1002}
   - component: {fileID: 1003}
+  - component: {fileID: 3330940969758895357}
   m_Layer: 0
   m_Name: Container
   m_TagString: Untagged
@@ -43,8 +44,65 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 49943510720d45a0a0d14dc621b410a8, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: DIecast.Tests.Fixtures::DIecast.Tests.Fixtures.MoldInspector.MoldInspectorDemoSpawner
+--- !u!114 &3330940969758895357
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a37fa24c605a4c759d82ae6b8d36937e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DIecast.Runtime::DIecast.Prefabs.Molds.MoldMetadata
+  format: 4
+  components:
+  - {fileID: 1003}
+  - {fileID: 2003}
+  spawners:
+  - {fileID: 1003}
+  injectables:
+  - {fileID: 2003}
+  views:
+  - {fileID: 2003}
+  subscribers: []
+  releasables: []
+  bindings:
+  - owner: {fileID: 1003}
+    fieldName: itemFactory
+    factoryType: DIecast.Prefabs.ActionFactory`1[[DIecast.Tests.Fixtures.MoldInspector.MoldInspectorDemoLabel,
+      DIecast.Tests.Fixtures, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]],
+      DIecast.Runtime, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+    path: InspectorDemo/Item
+    ownerName: MoldInspectorDemoSpawner
+  editorComponents:
+  - name: MoldInspectorDemoSpawner
+    interfaces:
+    - name: ILifetimeSpawner
+      typeId: DIecast.Prefabs.ILifetimeSpawner, DIecast.Runtime, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      details: []
+  - name: MoldInspectorDemoView
+    interfaces:
+    - name: IViewUpdatable
+      typeId: DIecast.Lifetimes.IViewUpdatable, DIecast.Runtime, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      details: []
+    - name: IViewUpdater
+      typeId: DIecast.Lifetimes.IViewUpdater, DIecast.Runtime, Version=0.0.0.0, Culture=neutral,
+        PublicKeyToken=null
+      details: []
+    - name: IInjectable
+      typeId: DIecast.Scopes.IInjectable, DIecast.Runtime, Version=0.0.0.0, Culture=neutral,
+        PublicKeyToken=null
+      details: []
+  viewInputs: []
+  references:
+    version: 2
+    RefIds: []
 --- !u!1 &2001
 GameObject:
   m_ObjectHideFlags: 0
@@ -87,5 +145,5 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: da59be8a40c24eba8b7cb52695a26b56, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: DIecast.Tests.Fixtures::DIecast.Tests.Fixtures.MoldInspector.MoldInspectorDemoView
