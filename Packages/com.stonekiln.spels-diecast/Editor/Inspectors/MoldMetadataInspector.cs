@@ -4,6 +4,7 @@ using DIecast.Prefabs.Catalogs.Entries;
 using DIecast.Prefabs.Molds;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -52,7 +53,8 @@ namespace DIecast.Editor.Inspectors
             if (!Foldout("mold", "Mold", true)) return;
             using (new EditorGUI.IndentLevelScope())
             {
-                if (Foldout("components", $"部品 ({metadata.EditorComponents.Count})", true)) DrawComponents(metadata);
+                int supportedCount = Enumerable.Range(0, metadata.EditorComponents.Count).Count(index => IsListed(metadata, index));
+                if (Foldout("components", $"部品 ({supportedCount})", true)) DrawComponents(metadata);
                 if (Foldout("factories", $"Factory → Mold ({metadata.Bindings.Count})", true)) DrawFactories(metadata.Bindings);
             }
         }
@@ -65,10 +67,16 @@ namespace DIecast.Editor.Inspectors
                 {
                     MonoBehaviour component = metadata.Components[index];
                     MoldMetadata.ComponentInfo info = metadata.EditorComponents[index];
+                    // SPELs が対応するインターフェイスを持たない部品は、Mold の挙動に関わらないので一覧に出さない。
+                    if (!IsListed(metadata, index)) continue;
                     if (Foldout("component." + index, DisplayName(info.Name, component))) DrawComponent(component, info);
                 }
             }
         }
+
+        // 参照が失われた部品(Missing)は、対応外と区別できないので残して警告する。
+        static bool IsListed(MoldMetadata metadata, int index)
+            => !metadata.Components[index] || metadata.EditorComponents[index].Interfaces.Count > 0;
 
         void DrawComponent(MonoBehaviour component, MoldMetadata.ComponentInfo info)
         {

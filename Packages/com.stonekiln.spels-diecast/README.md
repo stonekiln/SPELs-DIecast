@@ -64,9 +64,9 @@ public ViewBinding View => ViewBinding.Of(
 
 1. **SPELs-DIecast > Rebuild open scenes** で Mold を再生成し、対象の Prefab を開きます。
 2. `MoldMetadata` の部品ツリーで `IViewBindable` の入力を編集し、**プレビュー**を押します。
-3. Inspector に表示された複製を確認します。**元に戻す**、Prefab の保存、Prefab モードを閉じる操作で、複製が破棄されます。
+3. Scene ビューに、元の表示の代わりに描画結果が出ます。入力を変えると描き直されます。**元に戻す**、Prefab の保存、Prefab モードを閉じる操作で、元の表示に戻ります。
 
-プレビューはダミーの DI で `Injection` と `Injected` を実行した後、入力欄の値を `update` に渡します。DI で受け取るゲームデータの既定値は `null` または型の既定値です。プレビュー対応の初期化や表示更新では、複製内の表示用コンポーネントを操作してください。入力欄で選んだ Sprite などの共有アセットは参照として扱います。
+プレビューはダミーの DI で `Injection` と `Injected` を実行した後、入力欄の値を `update` に渡します。DI で受け取るゲームデータの既定値は `null` または型の既定値です。Scene に出るのは Prefab に保存されない複製で、元の Prefab は Scene ビュー上でだけ隠します。プレビュー対応の初期化や表示更新では、複製内の表示用コンポーネントを操作してください。入力欄で選んだ Sprite などの共有アセットは参照として扱います。
 
 入力値は Mold の Editor 用データに保存され、再生成後も引数の位置・名前・型が一致すれば引き継がれます。
 

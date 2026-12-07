@@ -8,17 +8,12 @@ namespace DIecast.Editor.Inspectors
     sealed class MoldViewPreviewDrawer : MoldMetadataInspector.IInterfaceDrawer
     {
         readonly MoldMetadata metadata;
-        MoldPrefabPreview preview;
-        MonoBehaviour previewedComponent;
         MonoBehaviour failedComponent;
         string error;
 
         internal MoldViewPreviewDrawer(MoldMetadata metadata)
         {
             this.metadata = metadata;
-            PrefabStage.prefabSaving += OnSaving;
-            PrefabStage.prefabStageClosing += OnClosing;
-            EditorApplication.playModeStateChanged += OnPlayModeChanged;
         }
 
         public void Draw(MonoBehaviour component, MoldMetadata.InterfaceInfo contract)
@@ -50,19 +45,15 @@ namespace DIecast.Editor.Inspectors
                     Open(component, index);
                     GUIUtility.ExitGUI();
                 }
-                if (previewedComponent == component && GUILayout.Button("元に戻す"))
+                if (MoldScenePreview.IsPreviewing(component) && GUILayout.Button("元に戻す"))
                 {
                     Close();
                     GUIUtility.ExitGUI();
                 }
             }
             if (failedComponent == component && error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
-            if (canPreview && previewedComponent == component && preview != null)
-            {
-                Rect area = GUILayoutUtility.GetRect(32f, 180f, GUILayout.ExpandWidth(true));
-                try { preview.Draw(area); }
-                catch (System.Exception exception) { Fail(component, exception); }
-            }
+            if (canPreview && MoldScenePreview.IsPreviewing(component))
+                EditorGUILayout.HelpBox("Scene ビューに反映中です。元に戻す、Prefab の保存、モードの終了で元の表示に戻ります。", MessageType.None);
         }
 
         int FindInputs(MonoBehaviour component)
@@ -95,9 +86,10 @@ namespace DIecast.Editor.Inspectors
                 }
                 EditorGUILayout.PropertyField(field, new GUIContent(input.Name + " (" + input.TypeName + ")"), true);
             }
-            if (serialized.ApplyModifiedProperties() && previewedComponent == row.Owner)
+            if (serialized.ApplyModifiedProperties() && MoldScenePreview.IsPreviewing(row.Owner))
             {
-                Close();
+                // 入力を変えたら、Scene の表示も新しい値で描き直す。
+                Open(row.Owner, index);
                 GUIUtility.ExitGUI();
             }
             return editable;
@@ -105,14 +97,9 @@ namespace DIecast.Editor.Inspectors
 
         void Open(MonoBehaviour component, int index)
         {
-            Close();
             failedComponent = null;
             error = null;
-            try
-            {
-                preview = new MoldPrefabPreview(metadata, index);
-                previewedComponent = component;
-            }
+            try { MoldScenePreview.Open(metadata, index); }
             catch (System.Exception exception) { Fail(component, exception); }
         }
 
@@ -123,23 +110,9 @@ namespace DIecast.Editor.Inspectors
             error = "プレビューを表示できません。 " + exception.GetBaseException().Message;
         }
 
-        void OnSaving(GameObject root) => Close();
-        void OnClosing(PrefabStage stage) => Close();
-        void OnPlayModeChanged(PlayModeStateChange state) => Close();
+        static void Close() => MoldScenePreview.Close();
 
-        void Close()
-        {
-            preview?.Dispose();
-            preview = null;
-            previewedComponent = null;
-        }
-
-        public void Dispose()
-        {
-            PrefabStage.prefabSaving -= OnSaving;
-            PrefabStage.prefabStageClosing -= OnClosing;
-            EditorApplication.playModeStateChanged -= OnPlayModeChanged;
-            Close();
-        }
+        // Scene の表示は Inspector を閉じても残すため、ここでは何も解除しない。
+        public void Dispose() { }
     }
 }
