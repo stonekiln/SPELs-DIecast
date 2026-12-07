@@ -12,6 +12,7 @@ namespace DIecast.Editor.Inspectors
     {
         readonly MoldMetadata metadata;
         string openError;
+        bool showDiagnostics;
 
         internal MoldViewInputsPanel(MoldMetadata metadata)
         {
@@ -84,8 +85,22 @@ namespace DIecast.Editor.Inspectors
             // 1つの部品が失敗しても残りは反映済み。どの部品が失敗したかを部品ごとに示す。
             foreach (var failure in MoldScenePreview.Failures)
                 EditorGUILayout.HelpBox(failure.Component + ": " + failure.Message, MessageType.Error);
+            DrawDiagnostics();
             if (canPreview)
                 EditorGUILayout.HelpBox("Scene ビューに反映中です。入力や元の Prefab を変えると自動で描き直します。元に戻す、Prefab の保存、モードの終了で元の表示に戻ります。", MessageType.None);
+        }
+
+        // Scene ビューに何も出ないときの切り分け用。複製が存在するか、Hierarchy に出すと見えるかを確かめる。
+        void DrawDiagnostics()
+        {
+            showDiagnostics = EditorGUILayout.Foldout(showDiagnostics, "診断", true);
+            if (!showDiagnostics) return;
+            using (new EditorGUI.IndentLevelScope())
+            {
+                EditorGUILayout.LabelField(MoldScenePreview.Describe(), EditorStyles.wordWrappedMiniLabel);
+                bool visible = EditorGUILayout.ToggleLeft("複製を Hierarchy にも表示する", MoldScenePreview.IsCloneVisibleInHierarchy);
+                if (visible != MoldScenePreview.IsCloneVisibleInHierarchy) MoldScenePreview.SetCloneVisibleInHierarchy(visible);
+            }
         }
 
         void DrawRows(bool isPreviewing)

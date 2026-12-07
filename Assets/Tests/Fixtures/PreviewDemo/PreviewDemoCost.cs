@@ -20,9 +20,11 @@ namespace DIecast.Tests.Fixtures.PreviewDemo
             {
                 shownCost = cost;
                 shownTint = tint;
+                // コストが大きいほど大きい四角にして、int の入力が見た目に出るようにする。
+                PreviewDemoShape.Draw(gameObject, PreviewDemoShape.White, tint, cost * 0.5f, 0f);
             });
 
         void OnDrawGizmos()
-            => PreviewDemoGizmo.Draw(transform, shownTint, 1f, false, "Cost: " + shownCost);
+            => PreviewDemoGizmo.Draw(transform, shownTint, shownCost * 0.5f, false, "Cost: " + shownCost);
     }
 }

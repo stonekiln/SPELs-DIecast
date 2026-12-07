@@ -14,7 +14,11 @@ namespace DIecast.Tests.Fixtures.PreviewDemo
 
         public ViewBinding View => ViewBinding.Of(
             source: () => skill.Icon,
-            update: icon => shown = icon);
+            update: icon =>
+            {
+                shown = icon;
+                PreviewDemoShape.Draw(gameObject, icon ? icon : PreviewDemoShape.White, Color.white, 1f, 0f);
+            });
 
         void OnDrawGizmos()
             => PreviewDemoGizmo.Draw(transform, Color.white, 1f, false, "Icon: " + (shown ? shown.name : "(none)"));

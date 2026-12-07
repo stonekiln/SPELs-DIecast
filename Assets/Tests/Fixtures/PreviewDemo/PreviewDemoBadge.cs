@@ -23,6 +23,8 @@ namespace DIecast.Tests.Fixtures.PreviewDemo
                 shownName = label;
                 shownSize = size;
                 shownFlipped = flipped;
+                // bool は向きの代わりに 45 度の回転で見せる（白い四角は反転しても見分けられないため）。
+                PreviewDemoShape.Draw(gameObject, PreviewDemoShape.White, Color.yellow, size, flipped ? 45f : 0f);
             });
 
         void OnDrawGizmos()

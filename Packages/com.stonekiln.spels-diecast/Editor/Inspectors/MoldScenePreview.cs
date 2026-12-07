@@ -28,6 +28,7 @@ namespace DIecast.Editor.Inspectors
         static bool checkRequested;
         static double lastChangeTime;
         static bool lifetimeSubscribed;
+        static bool cloneVisibleInHierarchy;
         static readonly List<(string Component, string Message)> failures = new();
 
         /// <summary>複製を作った・作り直した・破棄したときに通知する。Inspector の再描画用。</summary>
@@ -39,6 +40,32 @@ namespace DIecast.Editor.Inspectors
         internal static IReadOnlyList<(string Component, string Message)> Failures => failures;
 
         internal static bool IsPreviewing(MoldMetadata metadata) => clone && source == metadata;
+
+        internal static bool IsCloneVisibleInHierarchy => cloneVisibleInHierarchy;
+
+        /// <summary>
+        /// 診断用。複製を Hierarchy にも表示する（既定は隠す）。Scene ビューに何も出ないとき、
+        /// 複製が存在するか、HideInHierarchy の影響かを切り分けるために使う。
+        /// </summary>
+        internal static void SetCloneVisibleInHierarchy(bool visible)
+        {
+            cloneVisibleInHierarchy = visible;
+            if (clone) ApplyHideFlags(clone);
+            EditorApplication.DirtyHierarchyWindowSorting();
+            NotifyChanged();
+        }
+
+        /// <summary>診断用。複製の所属シーン、有効状態、表示状態、描画物の数を1行で返す。</summary>
+        internal static string Describe()
+        {
+            if (!clone) return "複製はありません。";
+            var visibility = SceneVisibilityManager.instance;
+            Renderer[] renderers = clone.GetComponentsInChildren<Renderer>(true);
+            return $"{clone.name}: scene='{clone.scene.name}' (元 '{(source ? source.gameObject.scene.name : "?")}')、"
+                + $"activeInHierarchy={clone.activeInHierarchy}、位置={clone.transform.position}、"
+                + $"Renderer {renderers.Length} 個、SceneVisibility で非表示={visibility.IsHidden(clone, true)}、"
+                + $"元が非表示={(source ? visibility.IsHidden(source.gameObject, true) : false)}";
+        }
 
         internal static void Open(MoldMetadata metadata)
         {
@@ -127,8 +154,7 @@ namespace DIecast.Editor.Inspectors
             // 親を揃えるのは、Prefab モードが用意する UI の Canvas の下で、元と同じ見た目にするため。
             MoldMetadata copy = Object.Instantiate(metadata, parent);
             if (!parent) SceneManager.MoveGameObjectToScene(copy.gameObject, original.scene);
-            foreach (Transform item in copy.GetComponentsInChildren<Transform>(true))
-                item.gameObject.hideFlags = HideFlags.HideAndDontSave;
+            ApplyHideFlags(copy.gameObject);
             copy.gameObject.name = original.name + " (Preview)";
 
             try
@@ -142,6 +168,15 @@ namespace DIecast.Editor.Inspectors
                 throw;
             }
             return copy.gameObject;
+        }
+
+        static void ApplyHideFlags(GameObject root)
+        {
+            // 既定は HideAndDontSave（Hierarchy にも Inspector にも出さず、保存もしない）。
+            // 診断で Hierarchy に出すときも、保存はしない。
+            HideFlags flags = cloneVisibleInHierarchy ? HideFlags.DontSaveInEditor | HideFlags.NotEditable : HideFlags.HideAndDontSave;
+            foreach (Transform item in root.GetComponentsInChildren<Transform>(true))
+                item.gameObject.hideFlags = flags;
         }
 
         static void ApplyRow(MoldViewInputs row, List<(string Component, string Message)> found)
