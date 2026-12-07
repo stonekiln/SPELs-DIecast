@@ -51,6 +51,6 @@ Play Mode ではシーンから Container、続いて Container から Item が�
 
 ## 現状
 
-0.2.0 では、MoldMetadata の Inspector をツリー表示にし、Mold の事前生成形式を 3 に更新しました。移行手順は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md#mold-の再生成)を参照してください。
+0.2.0 では、MoldMetadata の Inspector をツリー表示にし、Mold の事前生成形式を 4 に更新しました。移行手順は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md#mold-の再生成)を参照してください。
 
 初版（0.1.0）では、新規の Unity プロジェクトで Git URL からの導入、コンパイル、EditMode テストの全通過を確認しました。ライセンスは MIT です（[LICENSE](LICENSE)）。
