@@ -3,6 +3,7 @@ using DIecast.Editor.Inspectors;
 using DIecast.Prefabs;
 using DIecast.Prefabs.Molds;
 using DIecast.Scopes;
+using DIecast.Tests.Fixtures.PlacedPreview;
 using NUnit.Framework;
 using System;
 using System.IO;
@@ -80,8 +81,8 @@ namespace DIecast.Editor
             Assert.That(MoldScenePreview.FailuresOf(placed), Is.Empty);
             // 引数だけで決まる部品は実際の見た目。他のサービスを要求する部品は表示入力。
             Assert.That(clone.name, Is.EqualTo("Label alpha"));
-            Assert.That(clone.GetComponent<ServiceView>().Applied, Is.EqualTo("tinted"));
-            Assert.That(placed.GetComponent<ServiceView>().Applied, Is.Null);
+            Assert.That(clone.GetComponent<PlacedServiceView>().Applied, Is.EqualTo("tinted"));
+            Assert.That(placed.GetComponent<PlacedServiceView>().Applied, Is.Null);
         }
 
         [Test]
@@ -106,7 +107,9 @@ namespace DIecast.Editor
             int rootCount = scene.GetRootGameObjects().Length;
             MoldScenePreview.Open(first);
             MoldScenePreview.Open(second);
-            Assert.That(scene.GetRootGameObjects().Length, Is.EqualTo(rootCount + 2));
+            // HideAndDontSave の複製はシーンの Root 一覧に出ない。複製の有無は CloneOf で見る。
+            Assert.That(MoldScenePreview.CloneOf(first), Is.Not.Null);
+            Assert.That(scene.GetRootGameObjects().Length, Is.EqualTo(rootCount));
 
             MonoBehaviour[] components = MoldBaker.SceneComponents(scene, out MoldPlacement[] placements);
 
@@ -184,9 +187,9 @@ namespace DIecast.Editor
             var unrelated = new GameObject("Unrelated");
             try
             {
-                Assert.That(DIecast.Lifetimes.Lifecycle.ViewPreviewRunner.TryRunFromArguments(service.AddComponent<ServiceView>(), arguments), Is.False);
+                Assert.That(DIecast.Lifetimes.Lifecycle.ViewPreviewRunner.TryRunFromArguments(service.AddComponent<PlacedServiceView>(), arguments), Is.False);
                 Assert.That(DIecast.Lifetimes.Lifecycle.ViewPreviewRunner.TryRunFromArguments(unrelated.AddComponent<ConstantView>(), arguments), Is.False);
-                Assert.That(DIecast.Lifetimes.Lifecycle.ViewPreviewRunner.TryRunFromArguments(unrelated.AddComponent<ArgumentView>(), arguments), Is.True);
+                Assert.That(DIecast.Lifetimes.Lifecycle.ViewPreviewRunner.TryRunFromArguments(unrelated.AddComponent<PlacedArgumentView>(), arguments), Is.True);
                 Assert.That(unrelated.name, Is.EqualTo("Label alpha"));
             }
             finally
@@ -200,7 +203,7 @@ namespace DIecast.Editor
         {
             var source = new GameObject(name);
             SceneManager.MoveGameObjectToScene(source, scene);
-            var components = new MonoBehaviour[] { source.AddComponent<ArgumentView>(), source.AddComponent<ServiceView>() };
+            var components = new MonoBehaviour[] { source.AddComponent<PlacedArgumentView>(), source.AddComponent<PlacedServiceView>() };
             var metadata = source.AddComponent<MoldMetadata>();
             using (var serialized = new SerializedObject(metadata))
             {
@@ -245,25 +248,6 @@ namespace DIecast.Editor
         {
             protected override void Install(ContainerInstaller installer) { }
             protected override void Register(ComponentRegister register) { }
-        }
-
-        // 引数（string）だけで source が決まる部品。
-        public sealed class ArgumentView : MonoBehaviour, IViewBindable, IInjectable
-        {
-            string label;
-            public void Injection(InjectableResolver resolver) => resolver.Inject(out label);
-            public ViewBinding View => ViewBinding.Of(() => label, text => name = "Label " + text);
-        }
-
-        public sealed class PreviewService { public string Label => "service"; }
-
-        // 引数以外のサービスに依存する部品。プレビューでは実物が作れないので、表示入力で描く。
-        public sealed class ServiceView : MonoBehaviour, IViewBindable, IInjectable
-        {
-            PreviewService service;
-            public string Applied { get; private set; }
-            public void Injection(InjectableResolver resolver) => resolver.Inject(out service);
-            public ViewBinding View => ViewBinding.Of(() => service.Label, text => Applied = text);
         }
 
         // 何も注入しない部品。引数を使わないので、引数でなく表示入力の側で描く。
