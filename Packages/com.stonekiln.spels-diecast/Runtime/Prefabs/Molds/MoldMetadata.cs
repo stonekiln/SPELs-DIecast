@@ -107,6 +107,9 @@ namespace DIecast.Prefabs.Molds
 
         internal void EditorSetArgumentSlots(MoldArgumentSlot[] slots) => argumentSlots = slots;
 
+        // 型の検証は Baker が行う。ここでは名前だけを保存し、Inspector・テストが同じ入口を使えるようにする。
+        internal void EditorSetScopeType(Type scope) => scopeTypeName = scope?.AssemblyQualifiedName ?? string.Empty;
+
         [Serializable]
         public sealed class ComponentInfo
         {

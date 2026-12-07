@@ -196,7 +196,7 @@ namespace DIecast.Editor
             [Mold("Mold")] Factory<int, string, MoldInspectorDemoView> factory;
 
             public void SpawnConfigure(SpawnerBuilder builder)
-                => builder.Register<NoArgumentsScope>().Inject(out factory);
+                => builder.Register().Inject(out factory);
         }
     }
 }

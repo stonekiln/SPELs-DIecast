@@ -2,7 +2,7 @@ using DIecast.Scopes;
 
 namespace DIecast.Samples.Basic
 {
-    /// <summary>Hello Prefab のルートに付ける DI スコープ。インストーラとスコープ内の Component を登録する。</summary>
+    /// <summary>Hello Mold のスコープ型。Prefab のルートの MoldMetadata で選ぶ。インストーラとスコープ内の Component を登録する。</summary>
     public class HelloLifetime : LifetimeObject
     {
         protected override void Install(ContainerInstaller installer)

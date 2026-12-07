@@ -155,6 +155,11 @@ namespace DIecast.Editor
             => root.GetComponentsInChildren<MonoBehaviour>(true)
                 .Where(component => component is not MoldMetadata && component is not MoldSceneBootstrap).ToArray();
 
+        /// <summary>全 Mold が持つスコープ型。型名の文字列だけで参照されるので、ビルドの保持設定に渡す。</summary>
+        internal static IReadOnlyList<Type> ScopeTypes()
+            => Index().Values.Select(path => AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponent<MoldMetadata>())
+                .Where(metadata => metadata).Select(metadata => metadata.ScopeType).Where(type => type != null).Distinct().ToArray();
+
         static Dictionary<string, Type[]> ArgumentDeclarations(Dictionary<string, string> index)
             => index.ToDictionary(pair => pair.Key,
                 pair => MoldArgumentBaker.ReadDeclaration(AssetDatabase.LoadAssetAtPath<GameObject>(pair.Value).GetComponent<MoldMetadata>(), pair.Value),

@@ -9,7 +9,7 @@ namespace DIecast.Tests.Fixtures.MoldInspector
         ActionFactory<MoldInspectorDemoLabel> itemFactory;
 
         public void SpawnConfigure(SpawnerBuilder builder)
-            => builder.Register<MoldInspectorDemoScope>().Inject(out itemFactory);
+            => builder.Register().Inject(out itemFactory);
 
         void Start() => itemFactory.Spawn(new MoldInspectorDemoLabel("Item"));
     }

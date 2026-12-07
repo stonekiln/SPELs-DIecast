@@ -1,11 +1,10 @@
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Pooling;
-using DIecast.Scopes;
 using System;
 using VContainer;
 namespace DIecast.Prefabs.Spawning
 {
-    public sealed class SpawnerInjector<TScope> where TScope : LifetimeObject
+    public sealed class SpawnerInjector
     {
         readonly Func<Type, string, Func<LifetimeArguments, IObjectResolver>> bind;
         internal SpawnerInjector(Func<Type, string, Func<LifetimeArguments, IObjectResolver>> bind) => this.bind = bind;

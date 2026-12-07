@@ -79,8 +79,8 @@ Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同
 
 1. `LifetimeObject` を継承したクラスを作り、`Install` でイベントなどの DI を、`Register` でスコープ内の Component を登録する。
 2. スコープ内の Component は `ISubscriberComponent` などを実装し、`Injection(InjectableResolver)` で依存を受け取り、`Subscribe(SubscriptionContext)` で購読する。購読は `.AddTo(context.Lifetime)` に登録する。
-3. スコープのルートを持つ Prefab を、Mold を置くフォルダに入れる。
-4. 生成元の MonoBehaviour に `ILifetimeSpawner` を実装し、`[Mold("論理パス")]` を付けた `Factory` フィールドを宣言して、`SpawnConfigure` で `builder.Register<TLifetime>().Inject(out factory)` する。
+3. スコープのルートとなる Prefab を、Mold を置くフォルダに入れ、`MoldMetadata` の Inspector で、その Mold のスコープ型（`LifetimeObject` の派生型）を選ぶ。スコープ型は Prefab が持ち、Spawner は指定しない。
+4. 生成元の MonoBehaviour に `ILifetimeSpawner` を実装し、`[Mold("論理パス")]` を付けた `Factory` フィールドを宣言して、`SpawnConfigure` で `builder.Register().Inject(out factory)`（プールするなら `RegisterPooled(最大保持数)`）する。
 5. `factory.Spawn(引数)` で個体を生成する。
 
 ## プロジェクトの設定
