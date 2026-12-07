@@ -41,6 +41,26 @@ Unity -batchmode -projectPath <このリポジトリ> -runTests -testPlatform Ed
 
 Play Mode ではシーンから Container、続いて Container から Item が作られます。Hierarchy と Console の `Container / UpdateView`、`Item / UpdateView` で生成順と引数の注入を確認できます。
 
+## リリース手順
+
+版は `0.<minor>.<patch>` で付けます。保存形式の変更や互換を壊す変更は minor を上げ、修正や表示の調整は patch を上げます。
+
+1. 作業ブランチで次の4か所を揃えます。
+   - `Packages/com.stonekiln.spels-diecast/package.json` の `version`
+   - `Packages/com.stonekiln.spels-diecast/CHANGELOG.md` の新しい節（保存形式が変わるなら、先頭に「再生成が必要」と書く）
+   - パッケージ README の導入例の `#` 以降のタグ
+   - このファイルの「現状」
+2. PR を作り、`main` へ統合します。
+3. 統合したコミットに、注釈付きタグを打って push します（先頭に `v` は付けず、`package.json` の `version` と同じにします）。クラウドのセッションはタグを push できないので、所有者が PC で行います。
+   ```
+   git fetch origin main && git tag -a <版> -m "SPELs-DIecast <版>" <統合したコミット> && git push origin <版>
+   ```
+4. タグを打つまでの間は、README の導入例のタグが存在しません。統合の直後に打ってください。
+5. 導入を確認します。`git ls-remote --tags origin` でタグが見えることと、別の Unity プロジェクトで `#<版>` の Git URL が解決できることを確かめます。
+6. 利用するプロジェクト（AetherAlmachina など）は、更新手順（パッケージ README の「更新する」）で版を上げます。
+
+公開済みのタグは動かさず、削除もしません。誤りがあったときは、次の版で直します。
+
 ## ゲーム側に残るテスト
 
 次のテストは、利用するゲームの型に依存するため、AetherAlmachina に残ります。
@@ -50,6 +70,8 @@ Play Mode ではシーンから Container、続いて Container から Item が�
 - ゲームのイベント Hub の登録とリンカー設定（`GameEventHubTests`）
 
 ## 現状
+
+最新の版は 0.2.1 です（変更は[変更履歴](Packages/com.stonekiln.spels-diecast/CHANGELOG.md)）。導入・更新の方法は、パッケージの README を参照してください。
 
 0.2.0 では、MoldMetadata の Inspector をツリー表示にし、Mold の事前生成形式を 4 に更新しました。移行手順は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md#mold-の再生成)を参照してください。
 

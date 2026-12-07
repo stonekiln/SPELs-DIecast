@@ -40,13 +40,38 @@ VContainer の DI と R3 のイベントの上に、Unity の個体ごとのス�
 }
 ```
 
-リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#0.2.1` は版のタグです。
+リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#0.2.1` は版のタグです。Unity エディターからは、Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
+
+### 参照先の選び方
+
+URL の `#` 以降が参照先です。利用するプロジェクトでは、**タグ固定（`#0.2.1` のような版）を標準にしてください。**
+
+| 参照先 | 向いている場面 | 更新のしかた |
+|---|---|---|
+| タグ（`#0.2.1`） | 通常の利用。版が変わらないので、再現できる | manifest のタグを書き換える |
+| `#main` | SPELs-DIecast の開発と並行して、最新を試すとき | Package Manager の更新か、ロックの削除（下の「更新する」） |
+| コミット ID（`#4ef070f…`） | 特定のコミットに固定して不具合を再現するとき | manifest の ID を書き換える |
+
+`#main` は「常に最新」ではありません。Unity は Git URL の参照先を、解決した時点のコミット ID にして `Packages/packages-lock.json`（`hash`）に記録します。ロックがある間は、リモートの `main` が進んでも更新されません。ロックはチームで共有するのでコミットしますが、`#main` では更新のたびにそのコミットが要るため、手間の面でもタグ固定と変わりません。
+
+## 更新する
+
+新しい版の内容は、先に [CHANGELOG](CHANGELOG.md) で確認してください。「再生成が必要」と書かれた版を越えるときは、手順の最後の再生成が要ります。
+
+1. **タグ固定の場合**: `Packages/manifest.json` の `#` の後ろを、新しいタグに書き換えます。Unity が再解決して、`Packages/packages-lock.json` の `hash` が更新されます。
+2. **`#main` の場合**: Package Manager の SPELs-DIecast で更新します。更新が出ないときは、`Packages/packages-lock.json` の `com.stonekiln.spels-diecast` のエントリ（`hash` を含むブロック全体）を削除し、Unity に戻って再解決させます。
+3. `manifest.json` と `packages-lock.json` を、まとめてコミットします。
+4. 対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存します（[Mold の再生成](#mold-の再生成)）。
+
+導入できる版の一覧は、リポジトリの Tags で確認できます。公開済みのタグは、動かしたり削除したりしません。修正は新しいタグで出します。
 
 R3 と VContainer を別の方法で入れている場合は、`scopedRegistries` は不要です。アセンブリは `DIecast.Runtime`（実行時）と `DIecast.Editor`（Editor 拡張）に分かれ、どちらも `autoReferenced` なので、`Assembly-CSharp` からそのまま使えます。独自の asmdef からは、`DIecast.Runtime` を参照に足してください。
 
 ## Mold の再生成
 
-0.2.0 では、MoldMetadata の Inspector をツリー表示にし、事前生成の保存形式を 4 に更新しました。0.1.0 から更新したら、対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存してください。設定した Mold フォルダの Prefab と、開いているシーンのメタデータが更新されます。
+更新で事前生成の保存形式が変わる版では、対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存してください。設定した Mold フォルダの Prefab と、開いているシーンのメタデータが更新されます。形式が変わる版は、CHANGELOG に「再生成が必要」と書きます。
+
+0.2.0 で保存形式が 4 に更新されました。0.1.0 から更新するときは、この再生成が必要です。0.2.0 と 0.2.1 の間では、形式は変わっていません。
 
 ## 表示処理を View として定義する
 
@@ -119,6 +144,6 @@ Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同
 
 ## 現状と制限
 
-- 初版（0.1.0）では、新規の Unity プロジェクトで導入・コンパイル・EditMode テストの全通過を確認しました。
+- 新規の Unity プロジェクトでの導入・コンパイル・EditMode テストの全通過は、初版（0.1.0）の時点のものです。
 - テストはパッケージに含めていません。同じリポジトリの開発用 Unity プロジェクト（`Assets/Tests`）にあります。
 - ライセンスは MIT です（[LICENSE.md](LICENSE.md)）。
