@@ -39,7 +39,7 @@ namespace DIecast.Prefabs.Molds
     [DisallowMultipleComponent]
     public sealed class MoldMetadata : MonoBehaviour
     {
-        const int CurrentFormat = 4;
+        const int CurrentFormat = 5;
         [SerializeField, HideInInspector] int format;
         [SerializeField, HideInInspector] MonoBehaviour[] components = Array.Empty<MonoBehaviour>();
         [SerializeField, HideInInspector] MonoBehaviour[] spawners = Array.Empty<MonoBehaviour>();
@@ -48,11 +48,18 @@ namespace DIecast.Prefabs.Molds
         [SerializeField, HideInInspector] MonoBehaviour[] subscribers = Array.Empty<MonoBehaviour>();
         [SerializeField, HideInInspector] MonoBehaviour[] releasables = Array.Empty<MonoBehaviour>();
         [SerializeField, HideInInspector] FactoryBinding[] bindings = Array.Empty<FactoryBinding>();
+        [SerializeField, HideInInspector] string scopeTypeName = string.Empty;
+        [SerializeField, HideInInspector] MoldArgumentSlot[] argumentSlots = Array.Empty<MoldArgumentSlot>();
+        [SerializeField, HideInInspector] MoldPlacement[] placedMolds = Array.Empty<MoldPlacement>();
         LifecycleParticipants participants;
         public IReadOnlyList<MonoBehaviour> Components => components;
         public IReadOnlyList<MonoBehaviour> Spawners => spawners;
         public IReadOnlyList<FactoryBinding> Bindings => bindings;
         public bool IsBaked => format == CurrentFormat;
+        internal string ScopeTypeName => scopeTypeName;
+        internal Type ScopeType => string.IsNullOrEmpty(scopeTypeName) ? null : Type.GetType(scopeTypeName, throwOnError: false);
+        internal IReadOnlyList<MoldArgumentSlot> ArgumentSlots => argumentSlots;
+        internal IReadOnlyList<MoldPlacement> PlacedMolds => placedMolds;
         internal LifecycleParticipants Participants => participants ??= new(
             injectables.Cast<IInjectable>().ToArray(),
             LifecycleParticipants.CreateViews(views), subscribers.Cast<IUsageSubscriber>().ToArray(),
@@ -81,7 +88,8 @@ namespace DIecast.Prefabs.Molds
         public void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings)
             => EditorBake(targets, factoryBindings, viewInputs);
 
-        internal void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings, MoldViewInputs[] previewInputs)
+        internal void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings, MoldViewInputs[] previewInputs,
+            MoldPlacement[] placements = null)
         {
             editorComponents = targets.Select(component => new ComponentInfo(component)).ToArray();
             components = targets;
@@ -92,9 +100,12 @@ namespace DIecast.Prefabs.Molds
             releasables = targets.Where(c => c is IReleasable).ToArray();
             bindings = factoryBindings;
             viewInputs = previewInputs;
+            placedMolds = placements ?? Array.Empty<MoldPlacement>();
             format = CurrentFormat;
             participants = null;
         }
+
+        internal void EditorSetArgumentSlots(MoldArgumentSlot[] slots) => argumentSlots = slots;
 
         [Serializable]
         public sealed class ComponentInfo
@@ -135,5 +146,21 @@ namespace DIecast.Prefabs.Molds
             }
         }
 #endif
+    }
+
+    [Serializable]
+    internal sealed class MoldPlacement
+    {
+        [SerializeField] MoldMetadata metadata;
+        [SerializeField] MoldMetadata parent;
+
+        internal MoldMetadata Metadata => metadata;
+        internal MoldMetadata Parent => parent;
+
+        internal MoldPlacement(MoldMetadata metadata, MoldMetadata parent)
+        {
+            this.metadata = metadata;
+            this.parent = parent;
+        }
     }
 }
