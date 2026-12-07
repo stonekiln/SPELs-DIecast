@@ -1,3 +1,4 @@
+using DIecast.Lifetimes.Pooling;
 using System;
 #if UNITY_EDITOR
 using System.Collections.Generic;
@@ -73,6 +74,7 @@ namespace DIecast.Prefabs.Molds
     internal abstract class MoldViewValue
     {
         internal abstract object Value { get; }
+        internal abstract void AddArgumentTo(LifetimeArguments arguments);
     }
 
     [Serializable]
@@ -81,6 +83,7 @@ namespace DIecast.Prefabs.Molds
         [SerializeField] T value = default;
 
         internal override object Value => value;
+        internal override void AddArgumentTo(LifetimeArguments arguments) => arguments.Add(value);
 
         internal MoldViewValue() { }
         internal MoldViewValue(T value) => this.value = value;
