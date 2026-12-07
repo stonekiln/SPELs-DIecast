@@ -48,6 +48,28 @@ R3 と VContainer を別の方法で入れている場合は、`scopedRegistries
 
 0.2.0 では、MoldMetadata の Inspector をツリー表示にし、事前生成の保存形式を 3 に更新しました。0.1.0 から更新したら、対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存してください。設定した Mold フォルダの Prefab と、開いているシーンのメタデータが更新されます。
 
+## 表示処理を View として定義する
+
+`IViewBindable` を実装し、`ViewBinding.Of` で現在の値を取得する `source` と、値を UI に反映する `update` を登録します。値を2〜3個使う場合は、`source1`、`source2`、`source3` を並べます。
+
+```csharp
+public ViewBinding View => ViewBinding.Of(
+    source: () => owner.Status.Resource.Cost,
+    update: cost => textMeshPro.text = cost.ToString());
+```
+
+`View` の取得時はデリゲートだけを組み立て、DI された値は `source` の中で読みます。`updated` を登録した場合は、同じ使用期間の全部品の表示更新の後に呼ばれます。1つの部品には `IViewBindable` または `IViewUpdatable` のどちらかを実装します。
+
+### Prefab モードで表示を確認する
+
+1. **SPELs-DIecast > Rebuild open scenes** で Mold を再生成し、対象の Prefab を開きます。
+2. `MoldMetadata` の部品ツリーで `IViewBindable` の入力を編集し、**プレビュー**を押します。
+3. Scene ビューに、元の表示の代わりに描画結果が出ます。入力を変えると描き直されます。**元に戻す**、Prefab の保存、Prefab モードを閉じる操作で、元の表示に戻ります。
+
+プレビューはダミーの DI で `Injection` と `Injected` を実行した後、入力欄の値を `update` に渡します。DI で受け取るゲームデータの既定値は `null` または型の既定値です。Scene に出るのは Prefab に保存されない複製で、元の Prefab は Scene ビュー上でだけ隠します。プレビュー対応の初期化や表示更新では、複製内の表示用コンポーネントを操作してください。入力欄で選んだ Sprite などの共有アセットは参照として扱います。
+
+入力値は Mold の Editor 用データに保存され、再生成後も引数の位置・名前・型が一致すれば引き継がれます。
+
 ## 最初の一歩
 
 Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同梱の README の手順に従ってください。スコープ、イベント、Mold を1つずつ使って、Console にあいさつを出せます。

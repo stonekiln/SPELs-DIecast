@@ -45,6 +45,7 @@ namespace DIecast.Editor
 
         [TestCase(1)]
         [TestCase(2)]
+        [TestCase(3)]
         public void OldLifecycleTableIsRejectedUntilRebaked(int oldFormat)
         {
             MoldMetadata metadata = MakeMetadata("scope");

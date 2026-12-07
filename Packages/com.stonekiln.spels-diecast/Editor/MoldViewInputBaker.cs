@@ -1,0 +1,98 @@
+using DIecast.Lifetimes;
+using DIecast.Prefabs.Molds;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEngine;
+
+namespace DIecast.Editor
+{
+    static class MoldViewInputBaker
+    {
+        static readonly Dictionary<Type, bool> editableTypes = new();
+
+        internal static MoldViewInputs[] Build(MoldMetadata metadata, IReadOnlyList<MonoBehaviour> components)
+        {
+            var previous = metadata.ViewInputs.Where(row => row.Owner).ToDictionary(row => row.Owner);
+            var result = new List<MoldViewInputs>();
+            foreach (MonoBehaviour component in components)
+            {
+                if (!component || component is not IViewBindable bindable) continue;
+                previous.Remove(component, out MoldViewInputs prior);
+                result.Add(Collect(component, bindable, prior));
+            }
+            if (metadata.ViewInputs.Any(row => !row.Owner && row.Inputs.Count != 0)
+                || previous.Values.Any(row => row.Inputs.Count != 0))
+                Debug.LogWarning("部品の構成が変わったため、保存済みのプレビュー入力を破棄しました。", metadata);
+            return result.ToArray();
+        }
+
+        static MoldViewInputs Collect(MonoBehaviour component, IViewBindable bindable, MoldViewInputs prior)
+        {
+            ViewBinding binding;
+            try
+            {
+                binding = bindable.View ?? throw new InvalidOperationException("View が null です。");
+            }
+            catch (Exception exception)
+            {
+                string error = component.GetType().Name + ".View を取得できません。 " + exception.Message;
+                if (prior?.Error != error) Debug.LogWarning(error, component);
+                if (prior != null) return new MoldViewInputs(component, prior.Inputs.ToArray(), error);
+                return new MoldViewInputs(component, Array.Empty<MoldViewInput>(), error);
+            }
+
+            var description = binding.Describe();
+            var inputs = new MoldViewInput[description.Length];
+            bool discarded = prior != null && prior.Inputs.Count > description.Length;
+            for (int index = 0; index < description.Length; index++)
+            {
+                ViewBinding.Input input = description[index];
+                var oldInput = prior != null && prior.Inputs.Count > index ? prior.Inputs[index] : null;
+                var slotType = typeof(MoldViewValue<>).MakeGenericType(input.Type);
+                var slot = (MoldViewValue)Activator.CreateInstance(slotType, nonPublic: true);
+                if (!CanEdit(input.Type, slot))
+                    throw new BuildFailedException(component.GetType().Name + "." + input.Name
+                        + " の型 " + input.Type.FullName + " は Unity の Inspector でシリアライズできません。");
+
+                if (oldInput != null && oldInput.Name == input.Name && oldInput.TypeId == input.Type.AssemblyQualifiedName
+                    && oldInput.Slot?.GetType() == slotType)
+                {
+                    inputs[index] = oldInput;
+                }
+                else
+                {
+                    discarded |= oldInput != null;
+                    inputs[index] = new MoldViewInput(input.Name, input.Type, slot);
+                }
+            }
+            if (discarded)
+                Debug.LogWarning("引数の構成が変わったため、" + component.GetType().Name + " の古いプレビュー入力を破棄しました。", component);
+            return new MoldViewInputs(component, inputs);
+        }
+
+        static bool CanEdit(Type type, MoldViewValue slot)
+        {
+            if (editableTypes.TryGetValue(type, out bool editable)) return editable;
+            var probe = ScriptableObject.CreateInstance<MoldViewInputProbe>();
+            try
+            {
+                probe.Value = slot;
+                using var serialized = new SerializedObject(probe);
+                using var value = serialized.FindProperty("Value");
+                using var field = value?.FindPropertyRelative("value");
+                editable = field != null;
+                editableTypes.Add(type, editable);
+                return editable;
+            }
+            finally { UnityEngine.Object.DestroyImmediate(probe); }
+        }
+    }
+
+    sealed class MoldViewInputProbe : ScriptableObject
+    {
+        [SerializeReference] internal MoldViewValue Value;
+    }
+}

@@ -39,7 +39,7 @@ namespace DIecast.Prefabs.Molds
     [DisallowMultipleComponent]
     public sealed class MoldMetadata : MonoBehaviour
     {
-        const int CurrentFormat = 3;
+        const int CurrentFormat = 4;
         [SerializeField, HideInInspector] int format;
         [SerializeField, HideInInspector] MonoBehaviour[] components = Array.Empty<MonoBehaviour>();
         [SerializeField, HideInInspector] MonoBehaviour[] spawners = Array.Empty<MonoBehaviour>();
@@ -55,7 +55,7 @@ namespace DIecast.Prefabs.Molds
         public bool IsBaked => format == CurrentFormat;
         internal LifecycleParticipants Participants => participants ??= new(
             injectables.Cast<IInjectable>().ToArray(),
-            views.Cast<IViewUpdatable>().ToArray(), subscribers.Cast<IUsageSubscriber>().ToArray(),
+            LifecycleParticipants.CreateViews(views), subscribers.Cast<IUsageSubscriber>().ToArray(),
             releasables.Cast<IReleasable>().ToArray());
         internal FactoryBinding Select(MonoBehaviour owner, Type factoryType, string fieldName)
         {
@@ -74,18 +74,24 @@ namespace DIecast.Prefabs.Molds
 #if UNITY_EDITOR
         // 実行時の参照と同じ順序で保存し、参照先のスクリプトを失っても名前を表示する。
         [SerializeField, HideInInspector] ComponentInfo[] editorComponents = Array.Empty<ComponentInfo>();
+        [SerializeField, HideInInspector] MoldViewInputs[] viewInputs = Array.Empty<MoldViewInputs>();
         public IReadOnlyList<ComponentInfo> EditorComponents => editorComponents;
+        internal IReadOnlyList<MoldViewInputs> ViewInputs => viewInputs;
 
         public void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings)
+            => EditorBake(targets, factoryBindings, viewInputs);
+
+        internal void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings, MoldViewInputs[] previewInputs)
         {
             editorComponents = targets.Select(component => new ComponentInfo(component)).ToArray();
             components = targets;
             spawners = targets.Where(c => c is ILifetimeSpawner).ToArray();
             injectables = targets.Where(c => c is IInjectable).ToArray();
-            views = targets.Where(c => c is IViewUpdatable).ToArray();
+            views = targets.Where(c => c is IViewUpdatable || c is IViewBindable).ToArray();
             subscribers = targets.Where(c => c is IUsageSubscriber).ToArray();
             releasables = targets.Where(c => c is IReleasable).ToArray();
             bindings = factoryBindings;
+            viewInputs = previewInputs;
             format = CurrentFormat;
             participants = null;
         }
