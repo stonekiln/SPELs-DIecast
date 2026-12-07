@@ -35,12 +35,12 @@ namespace DIecast.Editor.Inspectors
             foldoutPrefix = "DIecast.MoldMetadata." + (objectId.targetObjectId == 0 ? target.GetInstanceID().ToString() : objectId.ToString());
             inputsPanel = new MoldViewInputsPanel((MoldMetadata)target);
             // 元の変更でプレビューが自動で作り直されたとき、失敗の表示などを最新にする。
-            MoldScenePreview.Changed += Repaint;
+            MoldScenePreview.Changed += OnPreviewChanged;
         }
 
         void OnDisable()
         {
-            MoldScenePreview.Changed -= Repaint;
+            MoldScenePreview.Changed -= OnPreviewChanged;
             foreach (IInterfaceDrawer drawer in drawers.Values) drawer.Dispose();
             drawers.Clear();
         }
@@ -64,6 +64,12 @@ namespace DIecast.Editor.Inspectors
                 if (Foldout("components", $"部品 ({supportedCount})", true)) DrawComponents(metadata);
                 if (Foldout("factories", $"Factory → Mold ({metadata.Bindings.Count})", true)) DrawFactories(metadata.Bindings);
             }
+        }
+
+        void OnPreviewChanged()
+        {
+            inputsPanel.Invalidate();
+            Repaint();
         }
 
         void DrawViewInputs()
