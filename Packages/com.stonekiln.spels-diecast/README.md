@@ -24,7 +24,7 @@ VContainer の DI と R3 のイベントの上に、Unity の個体ごとのス�
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#0.3.1"
+    "com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#0.3.2"
   },
   "scopedRegistries": [
     {
@@ -40,15 +40,15 @@ VContainer の DI と R3 のイベントの上に、Unity の個体ごとのス�
 }
 ```
 
-リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#0.3.1` は版のタグです。Unity エディターからは、Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
+リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#0.3.2` は版のタグです。Unity エディターからは、Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
 
 ### 参照先の選び方
 
-URL の `#` 以降が参照先です。利用するプロジェクトでは、**タグ固定（`#0.3.1` のような版）を標準にしてください。**
+URL の `#` 以降が参照先です。利用するプロジェクトでは、**タグ固定（`#0.3.2` のような版）を標準にしてください。**
 
 | 参照先 | 向いている場面 | 更新のしかた |
 |---|---|---|
-| タグ（`#0.3.1`） | 通常の利用。版が変わらないので、再現できる | manifest のタグを書き換える |
+| タグ（`#0.3.2`） | 通常の利用。版が変わらないので、再現できる | manifest のタグを書き換える |
 | `#main` | SPELs-DIecast の開発と並行して、最新を試すとき | Package Manager の更新か、ロックの削除（下の「更新する」） |
 | コミット ID（`#b1202f9…`） | 特定のコミットに固定して不具合を再現するとき | manifest の ID を書き換える |
 
