@@ -78,7 +78,7 @@ namespace DIecast.Editor
                 catch (ArgumentException exception) { throw new BuildFailedException(location + ": " + exception.Message); }
                 if (!knownPaths.Contains(logicalPath))
                     throw new BuildFailedException(location + ": 対応するPrefabがありません: " + logicalPath + "（Moldを置くフォルダ: " + PrefabRoot
-                        + (AssetDatabase.IsValidFolder(PrefabRoot) ? "）" : "、このフォルダがありません）"));
+                        + (AssetDatabase.IsValidFolder(PrefabRoot) ? "）" : "、このフォルダがありません。Project Settings > SPELs-DIecast で作成できます）"));
                 if (argumentsByPath != null) ValidateFactoryArguments(location, logicalPath, parameters, argumentsByPath[logicalPath]);
             }
         }

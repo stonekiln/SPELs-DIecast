@@ -12,7 +12,7 @@
 ## 手順
 
 1. Package Manager の SPELs-DIecast で、Samples の Basic を Import する。
-2. Mold を置くフォルダ（既定は `Assets/SPELs-DIecast/Prefabs`。変更方法はパッケージの README を参照）に `Samples/Hello.prefab` を作る。
+2. Mold を置くフォルダ（既定は `Assets/DIecastMolds`。変更方法はパッケージの README を参照）に `Samples/Hello.prefab` を作る。
    - 子の GameObject を1つ作り、`HelloGreeter` を付ける。
    - ルートの GameObject に `MoldMetadata` が付く（再生の直前の事前生成でも付く）ので、Inspector のスコープ型で `HelloLifetime` を選ぶ。
 3. シーンに空の GameObject を作り、`HelloSpawner` を付けて保存する。

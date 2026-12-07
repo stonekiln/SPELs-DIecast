@@ -139,7 +139,7 @@ Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同
 
 ### Mold を置くフォルダ
 
-既定は `Assets/SPELs-DIecast/Prefabs` です。変えるには、**Project Settings > SPELs-DIecast** で指定するか、`ProjectSettings/SPELs-DIecast.json` を直接書きます。
+既定は `Assets/DIecastMolds` です。変えるには、**Project Settings > SPELs-DIecast** で指定するか、`ProjectSettings/SPELs-DIecast.json` を直接書きます。
 
 ```json
 {
@@ -147,7 +147,7 @@ Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同
 }
 ```
 
-`Assets` の下のフォルダに限ります。フォルダはパッケージが作らないので、Mold を置くときに自分で作ってください。フォルダが無くても Play やビルドは止まりません（Mold を参照するのにフォルダが無いときだけ、参照ごとにエラーになります）。設定ファイルは、プロジェクトのメンバーで共有するためにコミットしてください。変えたあとは、メニューの **SPELs-DIecast > Rebuild open scenes** で開いているシーンを再生成します。
+`Assets` の下のフォルダに限ります。フォルダが無いときは、Project Settings の「フォルダを作成…」か、設定を「適用」するときのダイアログで、確認のうえ作れます（確認なしには作りません）。フォルダが無くても Play やビルドは止まりません（Mold を参照するのにフォルダが無いときだけ、参照ごとにエラーになります）。設定ファイルは、プロジェクトのメンバーで共有するためにコミットしてください。変えたあとは、メニューの **SPELs-DIecast > Rebuild open scenes** で開いているシーンを再生成します。
 
 ### 生成物
 
