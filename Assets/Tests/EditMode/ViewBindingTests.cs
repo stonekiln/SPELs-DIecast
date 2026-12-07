@@ -211,6 +211,8 @@ namespace DIecast.Editor
                 var failing = root.AddComponent<ThrowingView>();
                 var tint = root.AddComponent<BakedTintView>();
                 MoldMetadata metadata = BakeViews(root, failing, tint);
+                // 入力が初期値のままの部品は実行されないので、失敗する部品にも値を入れる。
+                SetInput(metadata, 0, value => value.intValue = 5);
                 SetInput(metadata, 1, value => value.stringValue = "blue");
 
                 MoldScenePreview.Open(metadata);
@@ -261,65 +263,32 @@ namespace DIecast.Editor
         }
 
         [Test]
-        public void DiffListsChangedValuesAndAppliesOnlyTheSelectedOnesWithOneUndo()
+        public void PreviewLeavesViewsWithInitialInputsUntouched()
         {
-            GameObject root = new("Mold diff");
+            GameObject root = new("Mold preview initial");
             try
             {
-                var child = new GameObject("Child");
-                child.transform.SetParent(root.transform, false);
-                var view = root.AddComponent<DiffView>();
-                MoldMetadata metadata = BakeViews(root, view);
-                SetInput(metadata, 0, value => value.stringValue = "new");
+                var cost = root.AddComponent<BakedPreviewView>();
+                var tint = root.AddComponent<BakedTintView>();
+                MoldMetadata metadata = BakeViews(root, cost, tint);
+                // 入力が初期値（int は 0）のままの部品は、update を実行せず元の見た目のままにする。
+                SetInput(metadata, 1, value => value.stringValue = "red");
+
                 MoldScenePreview.Open(metadata);
 
-                MoldPreviewDiff diff = MoldPreviewDiff.Compute(root, MoldScenePreview.Clone);
-                Assert.That(diff.Changes.Select(change => change.PropertyPath), Is.EquivalentTo(new[] { "label", "count", "pointer" }));
-                // 元はプレビューで書き換わっていない。
-                Assert.That(view.count, Is.Zero);
+                Assert.That(MoldScenePreview.Failures, Is.Empty);
+                Assert.That(MoldScenePreview.Clone.name, Is.EqualTo("Mold preview initial (Preview)"));
+                Assert.That(MoldScenePreview.Clone.GetComponent<BakedTintView>().Applied, Is.EqualTo("red"));
 
-                var selected = new HashSet<string>(diff.Changes.Where(change => change.PropertyPath != "count").Select(change => change.Key));
-                Assert.That(diff.Apply(selected), Is.EqualTo(2));
-                Assert.That(view.label, Is.EqualTo("new"));
-                Assert.That(view.count, Is.Zero);
-                // 複製の中の Transform への参照は、元の対応する Transform へ付け替わる。
-                Assert.That(view.pointer, Is.SameAs(root.transform));
-
-                MoldPreviewDiff remaining = MoldPreviewDiff.Compute(root, MoldScenePreview.Clone);
-                Assert.That(remaining.Changes.Select(change => change.PropertyPath), Is.EqualTo(new[] { "count" }));
-
-                Undo.PerformUndo();
-                Assert.That(view.label, Is.Null.Or.Empty);
-                Assert.That(view.pointer == null, Is.True);
+                // 入力を初期値以外にすると、自動追従でその部品も反映される。
+                SetInput(metadata, 0, value => value.intValue = 37);
+                Assert.That(MoldScenePreview.RebuildIfSourceChanged(), Is.True);
+                Assert.That(MoldScenePreview.Clone.name, Is.EqualTo("Cost 37"));
             }
             finally
             {
                 MoldScenePreview.Close();
                 Object.DestroyImmediate(root);
-            }
-        }
-
-        [Test]
-        public void DiffReportsStructuralAndInstanceChangesInsteadOfApplyingThem()
-        {
-            GameObject root = new("Mold diff skipped");
-            try
-            {
-                var view = root.AddComponent<StructuralView>();
-                MoldMetadata metadata = BakeViews(root, view);
-                MoldScenePreview.Open(metadata);
-
-                MoldPreviewDiff diff = MoldPreviewDiff.Compute(root, MoldScenePreview.Clone);
-                Assert.That(diff.Changes, Is.Empty);
-                Assert.That(diff.Skipped.Any(reason => reason.Contains("子の数")), Is.True);
-                Assert.That(diff.Skipped.Any(reason => reason.Contains("material")), Is.True);
-                Assert.That(root.transform.childCount, Is.Zero);
-            }
-            finally
-            {
-                MoldScenePreview.Close();
-                Object.DestroyImmediate(root);
-                if (StructuralView.LastCreated) Object.DestroyImmediate(StructuralView.LastCreated);
             }
         }
 
@@ -428,32 +397,6 @@ namespace DIecast.Editor
         public sealed class ThrowingView : MonoBehaviour, IViewBindable
         {
             public ViewBinding View => ViewBinding.Of(() => 1, value => throw new InvalidOperationException("boom"));
-        }
-
-        public sealed class DiffView : MonoBehaviour, IViewBindable
-        {
-            public string label;
-            public int count;
-            public Transform pointer;
-
-            public ViewBinding View => ViewBinding.Of(() => "source", value =>
-            {
-                label = value;
-                count = 7;
-                pointer = transform;
-            });
-        }
-
-        public sealed class StructuralView : MonoBehaviour, IViewBindable
-        {
-            public static Material LastCreated;
-            public Material material;
-
-            public ViewBinding View => ViewBinding.Of(() => 1, value =>
-            {
-                new GameObject("Added").transform.SetParent(transform, false);
-                material = LastCreated = new Material(Shader.Find("Sprites/Default"));
-            });
         }
 
         public sealed class UnsupportedView : MonoBehaviour, IViewBindable

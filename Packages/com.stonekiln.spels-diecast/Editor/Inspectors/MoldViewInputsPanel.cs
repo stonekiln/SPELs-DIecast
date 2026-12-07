@@ -1,24 +1,17 @@
 using DIecast.Prefabs.Molds;
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace DIecast.Editor.Inspectors
 {
-    // Mold のルートで、この Mold(DI スコープ)に含まれる IViewBindable の入力を一覧し、全部まとめてプレビューする。
+    // Mold のルートで、この Mold(DI スコープ)に含まれる IViewBindable の入力を一覧し、プレビュー表示を切り替える。
     // 一覧の範囲は MoldMetadata が持つ部品の範囲で、DI 全体のルートから見た一覧ではない。
     sealed class MoldViewInputsPanel
     {
         readonly MoldMetadata metadata;
         string openError;
-        bool showDiagnostics;
-        bool showReflect = true;
-        MoldPreviewDiff diff;
-        // 選ばない項目だけを覚える。差分を計算し直しても、外した項目は外れたままにするため。
-        readonly HashSet<string> deselectedChanges = new(StringComparer.Ordinal);
 
         internal MoldViewInputsPanel(MoldMetadata metadata)
         {
@@ -36,36 +29,23 @@ namespace DIecast.Editor.Inspectors
             bool canPreview = CanPreview();
             bool isPreviewing = MoldScenePreview.IsPreviewing(metadata);
             if (!canPreview)
-                EditorGUILayout.HelpBox("Edit Mode で Mold を Prefab モードで開くと、全部まとめてプレビューできます。", MessageType.Info);
+                EditorGUILayout.HelpBox("Edit Mode で Mold を Prefab モードで開くと、プレビューを切り替えられます。", MessageType.Info);
 
+            // プレビューは切り替えだけをユーザーが行う。入力や元の Prefab を変えたときの描き直しは自動で行う。
             using (new EditorGUI.DisabledScope(!canPreview))
             {
-                using (new EditorGUILayout.HorizontalScope())
+                string caption = isPreviewing ? "プレビュー表示: オン（押すと元の見た目に戻す）" : "プレビュー表示: オフ（押すと入力を反映した見た目にする）";
+                bool wantPreview = GUILayout.Toggle(isPreviewing, caption, "Button");
+                if (wantPreview != isPreviewing)
                 {
-                    if (GUILayout.Button("全部プレビュー"))
-                    {
-                        Open();
-                        GUIUtility.ExitGUI();
-                    }
-                    using (new EditorGUI.DisabledScope(!isPreviewing))
-                    {
-                        if (GUILayout.Button("元に戻す"))
-                        {
-                            openError = null;
-                            MoldScenePreview.Close();
-                            GUIUtility.ExitGUI();
-                        }
-                    }
+                    SwitchPreview(wantPreview);
+                    GUIUtility.ExitGUI();
                 }
             }
 
             DrawStatus(canPreview, isPreviewing);
-            if (canPreview && isPreviewing) DrawReflect();
             DrawRows(canPreview && isPreviewing);
         }
-
-        /// <summary>複製が作り直された・破棄されたとき、古い差分を捨てる。次の描画で計算し直す。</summary>
-        internal void Invalidate() => diff = null;
 
         bool CanPreview()
         {
@@ -74,9 +54,15 @@ namespace DIecast.Editor.Inspectors
                 && stage != null && stage.IsPartOfPrefabContents(metadata.gameObject);
         }
 
-        void Open()
+        void SwitchPreview(bool on)
         {
             openError = null;
+            if (!on)
+            {
+                MoldScenePreview.Close();
+                return;
+            }
+
             try
             {
                 MoldScenePreview.Open(metadata);
@@ -95,88 +81,8 @@ namespace DIecast.Editor.Inspectors
             // 1つの部品が失敗しても残りは反映済み。どの部品が失敗したかを部品ごとに示す。
             foreach (var failure in MoldScenePreview.Failures)
                 EditorGUILayout.HelpBox(failure.Component + ": " + failure.Message, MessageType.Error);
-            DrawDiagnostics();
             if (canPreview)
-                EditorGUILayout.HelpBox("Scene ビューに反映中です。入力や元の Prefab を変えると自動で描き直します。元に戻す、Prefab の保存、モードの終了で元の表示に戻ります。", MessageType.None);
-        }
-
-        // プレビューの複製と元の差分を選んで、元の Prefab へ書き戻す。元ではコードを動かさず、値を写すだけにする。
-        void DrawReflect()
-        {
-            showReflect = EditorGUILayout.Foldout(showReflect, "Prefab へ反映", true);
-            if (!showReflect) return;
-
-            GameObject clone = MoldScenePreview.Clone;
-            if (!clone) return;
-            diff ??= MoldPreviewDiff.Compute(metadata.gameObject, clone);
-
-            using (new EditorGUI.IndentLevelScope())
-            {
-                if (diff.Changes.Count == 0)
-                    EditorGUILayout.HelpBox("元と複製で、反映できる値の差分はありません。", MessageType.None);
-
-                foreach (MoldPreviewDiff.Change change in diff.Changes)
-                {
-                    bool isSelected = !deselectedChanges.Contains(change.Key);
-                    bool nowSelected = EditorGUILayout.ToggleLeft(new GUIContent(change.Summary, change.Summary), isSelected);
-                    if (nowSelected == isSelected) continue;
-                    if (nowSelected) deselectedChanges.Remove(change.Key);
-                    else deselectedChanges.Add(change.Key);
-                }
-
-                int selectedCount = diff.Changes.Count(change => !deselectedChanges.Contains(change.Key));
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    if (GUILayout.Button("全選択")) deselectedChanges.Clear();
-                    if (GUILayout.Button("全解除"))
-                    {
-                        foreach (MoldPreviewDiff.Change change in diff.Changes) deselectedChanges.Add(change.Key);
-                    }
-                    using (new EditorGUI.DisabledScope(selectedCount == 0))
-                    {
-                        if (GUILayout.Button("選んだ項目を反映 (" + selectedCount + ")"))
-                        {
-                            Reflect();
-                            GUIUtility.ExitGUI();
-                        }
-                    }
-                }
-
-                if (diff.Skipped.Count > 0)
-                {
-                    EditorGUILayout.LabelField("反映できない差分 (" + diff.Skipped.Count + ")", EditorStyles.miniBoldLabel);
-                    foreach (string reason in diff.Skipped)
-                        EditorGUILayout.LabelField(reason, EditorStyles.wordWrappedMiniLabel);
-                }
-            }
-        }
-
-        void Reflect()
-        {
-            GameObject clone = MoldScenePreview.Clone;
-            if (!clone) return;
-
-            // 差分の計算から時間が空いていることがあるので、書く直前に計算し直す。
-            var fresh = MoldPreviewDiff.Compute(metadata.gameObject, clone);
-            var selected = new HashSet<string>(fresh.Changes.Select(change => change.Key).Where(key => !deselectedChanges.Contains(key)), StringComparer.Ordinal);
-            if (selected.Count == 0) return;
-            if (!EditorUtility.DisplayDialog("Prefab へ反映", selected.Count + " 個の値を元の Prefab へ書き込みます。Ctrl+Z で元に戻せます。", "反映する", "キャンセル")) return;
-
-            fresh.Apply(selected);
-            diff = null;
-        }
-
-        // Scene ビューに何も出ないときの切り分け用。複製が存在するか、Hierarchy に出すと見えるかを確かめる。
-        void DrawDiagnostics()
-        {
-            showDiagnostics = EditorGUILayout.Foldout(showDiagnostics, "診断", true);
-            if (!showDiagnostics) return;
-            using (new EditorGUI.IndentLevelScope())
-            {
-                EditorGUILayout.LabelField(MoldScenePreview.Describe(), EditorStyles.wordWrappedMiniLabel);
-                bool visible = EditorGUILayout.ToggleLeft("複製を Hierarchy にも表示する", MoldScenePreview.IsCloneVisibleInHierarchy);
-                if (visible != MoldScenePreview.IsCloneVisibleInHierarchy) MoldScenePreview.SetCloneVisibleInHierarchy(visible);
-            }
+                EditorGUILayout.HelpBox("Scene ビューに反映中です。入力や元の Prefab を変えると自動で描き直します。入力が空（None・初期値）の部品は何も変えません。オフにするか、Prefab の保存、モードの終了で元の表示に戻ります。", MessageType.None);
         }
 
         void DrawRows(bool isPreviewing)

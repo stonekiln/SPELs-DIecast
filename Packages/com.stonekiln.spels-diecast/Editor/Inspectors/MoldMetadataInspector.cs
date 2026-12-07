@@ -66,11 +66,7 @@ namespace DIecast.Editor.Inspectors
             }
         }
 
-        void OnPreviewChanged()
-        {
-            inputsPanel.Invalidate();
-            Repaint();
-        }
+        void OnPreviewChanged() => Repaint();
 
         void DrawViewInputs()
         {
