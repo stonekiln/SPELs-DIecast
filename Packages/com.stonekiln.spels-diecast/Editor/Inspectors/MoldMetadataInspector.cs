@@ -21,6 +21,7 @@ namespace DIecast.Editor.Inspectors
         static readonly Dictionary<string, Func<MoldMetadata, IInterfaceDrawer>> drawerFactories = new(StringComparer.Ordinal);
         readonly Dictionary<string, IInterfaceDrawer> drawers = new(StringComparer.Ordinal);
         string foldoutPrefix;
+        MoldViewInputsPanel inputsPanel;
 
         static MoldMetadataInspector()
             => RegisterInterfaceDrawer(typeof(IViewBindable), metadata => new MoldViewPreviewDrawer(metadata));
@@ -32,10 +33,14 @@ namespace DIecast.Editor.Inspectors
         {
             GlobalObjectId objectId = GlobalObjectId.GetGlobalObjectIdSlow(target);
             foldoutPrefix = "DIecast.MoldMetadata." + (objectId.targetObjectId == 0 ? target.GetInstanceID().ToString() : objectId.ToString());
+            inputsPanel = new MoldViewInputsPanel((MoldMetadata)target);
+            // 元の変更でプレビューが自動で作り直されたとき、失敗の表示などを最新にする。
+            MoldScenePreview.Changed += Repaint;
         }
 
         void OnDisable()
         {
+            MoldScenePreview.Changed -= Repaint;
             foreach (IInterfaceDrawer drawer in drawers.Values) drawer.Dispose();
             drawers.Clear();
         }
@@ -53,10 +58,18 @@ namespace DIecast.Editor.Inspectors
             if (!Foldout("mold", "Mold", true)) return;
             using (new EditorGUI.IndentLevelScope())
             {
+                // この Mold(DI スコープ)の可変部分を、部品ツリーをたどらずにルートで見られるようにする。
+                if (Foldout("viewInputs", $"表示入力 ({metadata.ViewInputs.Count})", true)) DrawViewInputs();
                 int supportedCount = Enumerable.Range(0, metadata.EditorComponents.Count).Count(index => IsListed(metadata, index));
                 if (Foldout("components", $"部品 ({supportedCount})", true)) DrawComponents(metadata);
                 if (Foldout("factories", $"Factory → Mold ({metadata.Bindings.Count})", true)) DrawFactories(metadata.Bindings);
             }
+        }
+
+        void DrawViewInputs()
+        {
+            using (new EditorGUI.IndentLevelScope())
+                inputsPanel.Draw();
         }
 
         void DrawComponents(MoldMetadata metadata)
