@@ -165,8 +165,27 @@ namespace DIecast.Editor
                 pair => MoldArgumentBaker.ReadDeclaration(AssetDatabase.LoadAssetAtPath<GameObject>(pair.Value).GetComponent<MoldMetadata>(), pair.Value),
                 StringComparer.Ordinal);
 
+        // 事前生成より先に、全 Mold へ MoldMetadata を付ける。スコープ型が未設定だと検査が止まるが、
+        // 型は MoldMetadata の Inspector で設定するので、止まる前に付いていないと設定する場所が無くなる。
+        internal static void EnsureMetadata(Dictionary<string, string> index)
+        {
+            foreach (string assetPath in index.Values.OrderBy(path => path, StringComparer.Ordinal))
+            {
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(assetPath).TryGetComponent(out MoldMetadata _)) continue;
+                GameObject root = PrefabUtility.LoadPrefabContents(assetPath);
+                try
+                {
+                    if (!root.TryGetComponent(out MoldMetadata _)) root.AddComponent<MoldMetadata>();
+                    WrittenPrefabs.Add(assetPath);
+                    PrefabUtility.SaveAsPrefabAsset(root, assetPath);
+                }
+                finally { PrefabUtility.UnloadPrefabContents(root); }
+            }
+        }
+
         static Dictionary<string, Type[]> BakePrefabs(Dictionary<string, string> index)
         {
+            EnsureMetadata(index);
             Dictionary<string, Type[]> argumentsByPath = ArgumentDeclarations(index);
             ValidateAllTypes(index, argumentsByPath);
             foreach (var pair in index.OrderBy(entry => entry.Value, StringComparer.Ordinal))
