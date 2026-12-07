@@ -153,7 +153,7 @@ namespace DIecast.Editor
                     bool added = !root.TryGetComponent(out MoldMetadata metadata);
                     if (added) metadata = root.AddComponent<MoldMetadata>();
                     string previous = EditorJsonUtility.ToJson(metadata);
-                    metadata.EditorBake(components, bindings);
+                    metadata.EditorBake(components, bindings, MoldViewInputBaker.Build(metadata, components));
                     if (added || previous != EditorJsonUtility.ToJson(metadata))
                     {
                         WrittenPrefabs.Add(assetPath);
@@ -201,7 +201,7 @@ namespace DIecast.Editor
             string previousMetadata = EditorJsonUtility.ToJson(metadata);
             string previousBootstrap = EditorJsonUtility.ToJson(bootstrap);
             MonoBehaviour[] components = SceneComponents(scene);
-            metadata.EditorBake(components, Bindings(components, index));
+            metadata.EditorBake(components, Bindings(components, index), MoldViewInputBaker.Build(metadata, components));
             bootstrap.EditorConfigure(metadata, catalog);
             if (previousMetadata != EditorJsonUtility.ToJson(metadata) || previousBootstrap != EditorJsonUtility.ToJson(bootstrap))
             {

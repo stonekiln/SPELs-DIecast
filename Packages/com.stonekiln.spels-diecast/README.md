@@ -60,6 +60,16 @@ public ViewBinding View => ViewBinding.Of(
 
 `View` の取得時はデリゲートだけを組み立て、DI された値は `source` の中で読みます。`updated` を登録した場合は、同じ使用期間の全部品の表示更新の後に呼ばれます。1つの部品には `IViewBindable` または `IViewUpdatable` のどちらかを実装します。
 
+### Prefab モードで表示を確認する
+
+1. **SPELs-DIecast > Rebuild open scenes** で Mold を再生成し、対象の Prefab を開きます。
+2. `MoldMetadata` の部品ツリーで `IViewBindable` の入力を編集し、**プレビュー**を押します。
+3. Inspector に表示された複製を確認します。**元に戻す**、Prefab の保存、Prefab モードを閉じる操作で、複製が破棄されます。
+
+プレビューはダミーの DI で `Injection` と `Injected` を実行した後、入力欄の値を `update` に渡します。DI で受け取るゲームデータの既定値は `null` または型の既定値です。プレビュー対応の初期化や表示更新では、複製内の表示用コンポーネントを操作してください。入力欄で選んだ Sprite などの共有アセットは参照として扱います。
+
+入力値は Mold の Editor 用データに保存され、再生成後も引数の位置・名前・型が一致すれば引き継がれます。
+
 ## 最初の一歩
 
 Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同梱の README の手順に従ってください。スコープ、イベント、Mold を1つずつ使って、Console にあいさつを出せます。

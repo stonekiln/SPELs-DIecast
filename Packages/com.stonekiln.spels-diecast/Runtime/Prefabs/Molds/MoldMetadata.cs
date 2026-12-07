@@ -74,9 +74,14 @@ namespace DIecast.Prefabs.Molds
 #if UNITY_EDITOR
         // 実行時の参照と同じ順序で保存し、参照先のスクリプトを失っても名前を表示する。
         [SerializeField, HideInInspector] ComponentInfo[] editorComponents = Array.Empty<ComponentInfo>();
+        [SerializeField, HideInInspector] MoldViewInputs[] viewInputs = Array.Empty<MoldViewInputs>();
         public IReadOnlyList<ComponentInfo> EditorComponents => editorComponents;
+        internal IReadOnlyList<MoldViewInputs> ViewInputs => viewInputs;
 
         public void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings)
+            => EditorBake(targets, factoryBindings, viewInputs);
+
+        internal void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings, MoldViewInputs[] previewInputs)
         {
             editorComponents = targets.Select(component => new ComponentInfo(component)).ToArray();
             components = targets;
@@ -86,6 +91,7 @@ namespace DIecast.Prefabs.Molds
             subscribers = targets.Where(c => c is IUsageSubscriber).ToArray();
             releasables = targets.Where(c => c is IReleasable).ToArray();
             bindings = factoryBindings;
+            viewInputs = previewInputs;
             format = CurrentFormat;
             participants = null;
         }

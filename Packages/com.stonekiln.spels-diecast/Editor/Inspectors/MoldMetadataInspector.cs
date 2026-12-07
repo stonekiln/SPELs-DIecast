@@ -1,3 +1,4 @@
+using DIecast.Lifetimes;
 using DIecast.Prefabs.Catalogs;
 using DIecast.Prefabs.Catalogs.Entries;
 using DIecast.Prefabs.Molds;
@@ -11,21 +12,31 @@ namespace DIecast.Editor.Inspectors
     [CustomEditor(typeof(MoldMetadata))]
     sealed class MoldMetadataInspector : UnityEditor.Editor
     {
-        internal interface IInterfaceDrawer
+        internal interface IInterfaceDrawer : IDisposable
         {
             void Draw(MonoBehaviour component, MoldMetadata.InterfaceInfo contract);
         }
 
-        static readonly Dictionary<string, IInterfaceDrawer> interfaceDrawers = new(StringComparer.Ordinal);
+        static readonly Dictionary<string, Func<MoldMetadata, IInterfaceDrawer>> drawerFactories = new(StringComparer.Ordinal);
+        readonly Dictionary<string, IInterfaceDrawer> drawers = new(StringComparer.Ordinal);
         string foldoutPrefix;
 
-        internal static void RegisterInterfaceDrawer(Type contract, IInterfaceDrawer drawer)
-            => interfaceDrawers.Add(contract.AssemblyQualifiedName, drawer);
+        static MoldMetadataInspector()
+            => RegisterInterfaceDrawer(typeof(IViewBindable), metadata => new MoldViewPreviewDrawer(metadata));
+
+        internal static void RegisterInterfaceDrawer(Type contract, Func<MoldMetadata, IInterfaceDrawer> factory)
+            => drawerFactories.Add(contract.AssemblyQualifiedName, factory);
 
         void OnEnable()
         {
             GlobalObjectId objectId = GlobalObjectId.GetGlobalObjectIdSlow(target);
             foldoutPrefix = "DIecast.MoldMetadata." + (objectId.targetObjectId == 0 ? target.GetInstanceID().ToString() : objectId.ToString());
+        }
+
+        void OnDisable()
+        {
+            foreach (IInterfaceDrawer drawer in drawers.Values) drawer.Dispose();
+            drawers.Clear();
         }
 
         public override void OnInspectorGUI()
@@ -59,7 +70,7 @@ namespace DIecast.Editor.Inspectors
             }
         }
 
-        static void DrawComponent(MonoBehaviour component, MoldMetadata.ComponentInfo info)
+        void DrawComponent(MonoBehaviour component, MoldMetadata.ComponentInfo info)
         {
             using (new EditorGUI.IndentLevelScope())
             {
@@ -69,8 +80,13 @@ namespace DIecast.Editor.Inspectors
                 foreach (MoldMetadata.InterfaceInfo contract in info.Interfaces)
                 {
                     EditorGUILayout.LabelField(contract.Name);
-                    if (component && interfaceDrawers.TryGetValue(contract.TypeId, out IInterfaceDrawer drawer))
+                    if (component && drawerFactories.TryGetValue(contract.TypeId, out var factory))
                     {
+                        if (!drawers.TryGetValue(contract.TypeId, out IInterfaceDrawer drawer))
+                        {
+                            drawer = factory((MoldMetadata)target);
+                            drawers.Add(contract.TypeId, drawer);
+                        }
                         using (new EditorGUI.IndentLevelScope())
                             drawer.Draw(component, contract);
                     }

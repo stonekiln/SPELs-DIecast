@@ -1,5 +1,6 @@
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Lifecycle;
+using DIecast.Prefabs.Molds;
 using DIecast.Scopes;
 using NUnit.Framework;
 using System;
@@ -7,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using VContainer;
 using Object = UnityEngine.Object;
@@ -51,7 +53,8 @@ namespace DIecast.Editor
                 runner.Run(resolver);
 
                 string[] order = { "Injection", "Injected", "source", "update:12", "legacy", "updated", "Subscribe" };
-                Assert.That(component.Calls, Is.EqualTo(order.Concat(order)));
+                // プール返却時は引数をクリアした後に再注入される。
+                Assert.That(component.Calls, Is.EqualTo(order.Concat(new[] { "Injection" }).Concat(order)));
                 Assert.That(component.BindingCount, Is.EqualTo(1));
             }
             finally { Object.DestroyImmediate(root); }
@@ -98,23 +101,26 @@ namespace DIecast.Editor
         [Test]
         public void UnityCanInspectAndCloneAClosedGenericInputSlot()
         {
-            InputHost source = ScriptableObject.CreateInstance<InputHost>();
-            InputHost clone = null;
+            MoldViewInputProbe source = ScriptableObject.CreateInstance<MoldViewInputProbe>();
+            MoldViewInputProbe clone = null;
             var texture = new Texture2D(2, 2);
             Sprite sprite = Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.one * 0.5f);
             try
             {
-                source.Store(new PreviewInput { cost = 4, icon = sprite, values = new List<int> { 8, 9 } });
+                source.Value = new MoldViewValue<PreviewInput>(
+                    new PreviewInput { cost = 4, icon = sprite, values = new List<int> { 8, 9 } });
                 using var serialized = new SerializedObject(source);
-                SerializedProperty input = serialized.FindProperty("slot").FindPropertyRelative("value");
+                using var slot = serialized.FindProperty("Value");
+                using var input = slot.FindPropertyRelative("value");
                 Assert.That(input, Is.Not.Null);
                 Assert.That(input.FindPropertyRelative("cost").intValue, Is.EqualTo(4));
                 Assert.That(input.FindPropertyRelative("icon").objectReferenceValue, Is.SameAs(sprite));
 
                 clone = Object.Instantiate(source);
-                Assert.That(clone.Read().cost, Is.EqualTo(4));
-                Assert.That(clone.Read().icon, Is.SameAs(sprite));
-                Assert.That(clone.Read().values, Is.EqualTo(new[] { 8, 9 }));
+                var value = (PreviewInput)clone.Value.Value;
+                Assert.That(value.cost, Is.EqualTo(4));
+                Assert.That(value.icon, Is.SameAs(sprite));
+                Assert.That(value.values, Is.EqualTo(new[] { 8, 9 }));
             }
             finally
             {
@@ -123,6 +129,56 @@ namespace DIecast.Editor
                 Object.DestroyImmediate(sprite);
                 Object.DestroyImmediate(texture);
             }
+        }
+
+        [Test]
+        public void RebuildPreservesInputAndPreviewOnlyUpdatesTheClone()
+        {
+            GameObject root = new("Mold input");
+            var scene = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                var component = root.AddComponent<BakedPreviewView>();
+                var metadata = root.AddComponent<MoldMetadata>();
+                var targets = new MonoBehaviour[] { component };
+                metadata.EditorBake(targets, Array.Empty<FactoryBinding>(), MoldViewInputBaker.Build(metadata, targets));
+
+                using (var serialized = new SerializedObject(metadata))
+                {
+                    using var input = serialized.FindProperty("viewInputs.Array.data[0].inputs.Array.data[0].slot.value");
+                    Assert.That(input, Is.Not.Null);
+                    input.intValue = 37;
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                metadata.EditorBake(targets, Array.Empty<FactoryBinding>(), MoldViewInputBaker.Build(metadata, targets));
+                var clone = Object.Instantiate(metadata, new InstantiateParameters { scene = scene });
+                MoldViewInputs row = clone.ViewInputs.Single();
+                ViewPreviewRunner.Run(row.Owner, row.Inputs.Select(input => input.Slot.Value).ToArray());
+
+                Assert.That((int)metadata.ViewInputs.Single().Inputs.Single().Slot.Value, Is.EqualTo(37));
+                Assert.That(row.Owner.name, Is.EqualTo("Cost 37"));
+                Assert.That(component.name, Is.EqualTo("Mold input"));
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void BakeReportsTheComponentAndTypeOfAnUnsupportedInput()
+        {
+            GameObject root = new("Unsupported view");
+            try
+            {
+                var component = root.AddComponent<UnsupportedView>();
+                var metadata = root.AddComponent<MoldMetadata>();
+                var failure = Assert.Throws<BuildFailedException>(() => MoldViewInputBaker.Build(metadata, new MonoBehaviour[] { component }));
+                Assert.That(failure.Message, Does.Contain(nameof(UnsupportedView)).And.Contain("Dictionary"));
+            }
+            finally { Object.DestroyImmediate(root); }
         }
 
         public sealed class RecordedView : MonoBehaviour, IViewBindable, IInjectable, IUsageSubscriber
@@ -185,20 +241,14 @@ namespace DIecast.Editor
             public List<int> values;
         }
 
-        [Serializable]
-        abstract class Slot { }
-
-        [Serializable]
-        sealed class Slot<T> : Slot
+        public sealed class BakedPreviewView : MonoBehaviour, IViewBindable
         {
-            [SerializeField] internal T value;
+            public ViewBinding View => ViewBinding.Of(() => 12, cost => name = $"Cost {cost}");
         }
 
-        public sealed class InputHost : ScriptableObject
+        public sealed class UnsupportedView : MonoBehaviour, IViewBindable
         {
-            [SerializeReference] Slot slot;
-            public void Store(PreviewInput value) => slot = new Slot<PreviewInput> { value = value };
-            public PreviewInput Read() => ((Slot<PreviewInput>)slot).value;
+            public ViewBinding View => ViewBinding.Of(() => new Dictionary<string, int>(), costs => { });
         }
     }
 }
