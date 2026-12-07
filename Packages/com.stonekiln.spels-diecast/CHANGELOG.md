@@ -1,6 +1,6 @@
 # 変更履歴
 
-## 未リリース
+## 0.3.1
 
 - **破壊的変更:** Mold を置く既定のフォルダを `Assets/SPELs-DIecast/Prefabs` から `Assets/DIecastMolds` に変えた。`ProjectSettings/SPELs-DIecast.json` で場所を決めているプロジェクトは影響を受けない。設定が無く、旧既定のフォルダを使っているプロジェクトは、フォルダを `Assets/DIecastMolds` へ（`.meta` ごと）移すか、Project Settings で旧パスを指定する。生成物の場所 `Assets/SPELs-DIecast/Generated` は変えない。
 - Project Settings で、Mold を置くフォルダが無いときに「フォルダを作成…」（確認ダイアログつき）で作れるようにした。「適用」でフォルダが無いときも、同じ確認を出す。断ると設定は変わらない。
