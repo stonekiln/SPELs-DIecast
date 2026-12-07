@@ -292,6 +292,35 @@ namespace DIecast.Editor
             }
         }
 
+        [Test]
+        public void PreviewStaysOnWhileSavingAndRebuildsAfterwards()
+        {
+            GameObject root = new("Mold preview save");
+            try
+            {
+                var cost = root.AddComponent<BakedPreviewView>();
+                MoldMetadata metadata = BakeViews(root, cost);
+                SetInput(metadata, 0, value => value.intValue = 12);
+                MoldScenePreview.Open(metadata);
+
+                // Prefab の保存（Auto Save を含む）の間は複製だけ取り除くが、プレビューはオンのままにする。
+                MoldScenePreview.SuspendForSave();
+                Assert.That(MoldScenePreview.Clone, Is.Null);
+                Assert.That(MoldScenePreview.IsPreviewing(metadata), Is.True);
+
+                // 保存の後の次の更新で複製が作り直される。
+                MoldScenePreview.Tick();
+                Assert.That(MoldScenePreview.Clone, Is.Not.Null);
+                Assert.That(MoldScenePreview.Clone.name, Is.EqualTo("Cost 12"));
+                Assert.That(MoldScenePreview.IsPreviewing(metadata), Is.True);
+            }
+            finally
+            {
+                MoldScenePreview.Close();
+                Object.DestroyImmediate(root);
+            }
+        }
+
         static MoldMetadata BakeViews(GameObject root, params MonoBehaviour[] targets)
         {
             var metadata = root.AddComponent<MoldMetadata>();

@@ -23,6 +23,8 @@ namespace DIecast.Editor.Inspectors
 
         static MoldMetadata source;
         static GameObject clone;
+        // プレビューがオンの間は true。保存の間は複製だけ一時的に無くなるが、オンのままにする。
+        static bool active;
         static string sourceSignature;
         static bool originalWasHidden;
         static bool checkRequested;
@@ -38,7 +40,7 @@ namespace DIecast.Editor.Inspectors
         // 1つの部品の失敗で他の部品のプレビューまで止めないため、失敗は部品ごとに集めて表示する。
         internal static IReadOnlyList<(string Component, string Message)> Failures => failures;
 
-        internal static bool IsPreviewing(MoldMetadata metadata) => clone && source == metadata;
+        internal static bool IsPreviewing(MoldMetadata metadata) => active && source == metadata;
 
         internal static void Open(MoldMetadata metadata)
         {
@@ -47,6 +49,7 @@ namespace DIecast.Editor.Inspectors
             var found = new List<(string Component, string Message)>();
             GameObject created = Build(metadata, found);
 
+            active = true;
             source = metadata;
             clone = created;
             failures.AddRange(found);
@@ -69,6 +72,7 @@ namespace DIecast.Editor.Inspectors
             if (source && !originalWasHidden) SceneVisibilityManager.instance.Show(source.gameObject, true);
             clone = null;
             source = null;
+            active = false;
             sourceSignature = null;
             originalWasHidden = false;
             checkRequested = false;
@@ -79,7 +83,20 @@ namespace DIecast.Editor.Inspectors
         /// <summary>Inspector の入力を変えたときに、元の変更通知を待たず確認を依頼する。</summary>
         internal static void Refresh()
         {
-            if (clone) RequestCheck();
+            if (active) RequestCheck();
+        }
+
+        /// <summary>
+        /// Prefab の保存（Auto Save を含む）の間だけ複製を取り除く。保存される階層に複製を混ぜないためで、
+        /// プレビューはオンのままにし、保存の後の次の更新で複製を作り直す。入力を変えるたびに Auto Save が
+        /// 走っても、プレビューが切れないようにするため。
+        /// </summary>
+        internal static void SuspendForSave()
+        {
+            if (!active || !clone) return;
+            Object.DestroyImmediate(clone);
+            clone = null;
+            NotifyChanged();
         }
 
         /// <summary>
@@ -203,12 +220,38 @@ namespace DIecast.Editor.Inspectors
             lastChangeTime = EditorApplication.timeSinceStartup;
         }
 
-        static void Tick()
+        // 保存で取り除いた複製を作り直す。元の内容は保存の間に変わらないので、署名も取り直す。
+        static void Resume()
         {
-            if (!clone || !source)
+            var found = new List<(string Component, string Message)>();
+            try
+            {
+                clone = Build(source, found);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                Close();
+                return;
+            }
+            sourceSignature = Signature(source.gameObject);
+            failures.Clear();
+            failures.AddRange(found);
+            NotifyChanged();
+        }
+
+        internal static void Tick()
+        {
+            if (!active) return;
+            if (!source)
             {
                 // 元の Prefab ステージが閉じられるなどで元が消えたときは、複製だけを残さない。
                 Close();
+                return;
+            }
+            if (!clone)
+            {
+                Resume();
                 return;
             }
             if (!checkRequested || EditorApplication.timeSinceStartup - lastChangeTime < SettleSeconds) return;
@@ -226,8 +269,8 @@ namespace DIecast.Editor.Inspectors
         {
             if (lifetimeSubscribed) return;
             lifetimeSubscribed = true;
-            // 保存・ステージの終了・再生・コンパイルのどれでも、複製を残さず元の表示に戻す。
-            PrefabStage.prefabSaving += _ => Close();
+            // 保存の間は複製を取り除いて保存後に作り直す。ステージの終了・再生・コンパイルでは、複製を残さず元の表示に戻す。
+            PrefabStage.prefabSaving += _ => SuspendForSave();
             PrefabStage.prefabStageClosing += _ => Close();
             EditorApplication.playModeStateChanged += _ => Close();
             AssemblyReloadEvents.beforeAssemblyReload += Close;

@@ -11,21 +11,18 @@ namespace DIecast.Editor.Inspectors
     sealed class MoldViewInputsPanel
     {
         readonly MoldMetadata metadata;
+        // 部品ごとの表示・非表示。開閉の状態は Inspector が持つ（キー, 表示名, 初期状態 → 開いているか）。
+        readonly Func<string, string, bool, bool> foldout;
         string openError;
 
-        internal MoldViewInputsPanel(MoldMetadata metadata)
+        internal MoldViewInputsPanel(MoldMetadata metadata, Func<string, string, bool, bool> foldout)
         {
             this.metadata = metadata;
+            this.foldout = foldout;
         }
 
         internal void Draw()
         {
-            if (metadata.ViewInputs.Count == 0)
-            {
-                EditorGUILayout.HelpBox("表示入力を持つ部品（IViewBindable）はありません。", MessageType.None);
-                return;
-            }
-
             bool canPreview = CanPreview();
             bool isPreviewing = MoldScenePreview.IsPreviewing(metadata);
             if (!canPreview)
@@ -90,16 +87,18 @@ namespace DIecast.Editor.Inspectors
             using var serialized = new SerializedObject(metadata);
             using var rows = serialized.FindProperty("viewInputs");
             for (int index = 0; index < metadata.ViewInputs.Count; index++)
+            {
                 DrawRow(index, metadata.ViewInputs[index], rows);
+            }
 
             // 入力を変えたら、元の変更通知を待たずに複製の確認を依頼する。
             if (serialized.ApplyModifiedProperties() && isPreviewing) MoldScenePreview.Refresh();
         }
 
-        static void DrawRow(int index, MoldViewInputs row, SerializedProperty rows)
+        void DrawRow(int index, MoldViewInputs row, SerializedProperty rows)
         {
             string title = row.Owner ? row.Owner.GetType().Name + "  (" + row.Owner.gameObject.name + ")" : "Missing";
-            EditorGUILayout.LabelField(title, EditorStyles.boldLabel);
+            if (!foldout("viewInputs.row." + index, title, true)) return;
             using (new EditorGUI.IndentLevelScope())
             {
                 if (!string.IsNullOrEmpty(row.Error))

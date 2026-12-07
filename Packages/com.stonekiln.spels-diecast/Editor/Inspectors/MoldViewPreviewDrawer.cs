@@ -32,7 +32,6 @@ namespace DIecast.Editor.Inspectors
 
             string names = string.Join(", ", row.Inputs.Select(input => input.Name + " (" + input.TypeName + ")"));
             EditorGUILayout.LabelField("入力", names, EditorStyles.wordWrappedLabel);
-            EditorGUILayout.LabelField("編集とプレビューは「表示入力」で行います。", EditorStyles.miniLabel);
         }
 
         public void Dispose() { }

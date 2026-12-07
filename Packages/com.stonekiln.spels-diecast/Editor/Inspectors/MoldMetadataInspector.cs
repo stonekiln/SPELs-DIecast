@@ -33,7 +33,7 @@ namespace DIecast.Editor.Inspectors
         {
             GlobalObjectId objectId = GlobalObjectId.GetGlobalObjectIdSlow(target);
             foldoutPrefix = "DIecast.MoldMetadata." + (objectId.targetObjectId == 0 ? target.GetInstanceID().ToString() : objectId.ToString());
-            inputsPanel = new MoldViewInputsPanel((MoldMetadata)target);
+            inputsPanel = new MoldViewInputsPanel((MoldMetadata)target, Foldout);
             // 元の変更でプレビューが自動で作り直されたとき、失敗の表示などを最新にする。
             MoldScenePreview.Changed += OnPreviewChanged;
         }
@@ -58,15 +58,27 @@ namespace DIecast.Editor.Inspectors
             if (!Foldout("mold", "Mold", true)) return;
             using (new EditorGUI.IndentLevelScope())
             {
-                // この Mold(DI スコープ)の可変部分を、部品ツリーをたどらずにルートで見られるようにする。
-                if (Foldout("viewInputs", $"表示入力 ({metadata.ViewInputs.Count})", true)) DrawViewInputs();
                 int supportedCount = Enumerable.Range(0, metadata.EditorComponents.Count).Count(index => IsListed(metadata, index));
                 if (Foldout("components", $"部品 ({supportedCount})", true)) DrawComponents(metadata);
+                // この Mold(DI スコープ)の可変部分を、部品ツリーをたどらずにルートで見られるようにする。
+                // 入力が無いときは開く中身が無いので、プルダウンにせず件数だけを部品の見出しに揃えて示す。
+                if (metadata.ViewInputs.Count == 0)
+                    DrawEmptySection("表示入力 (0)");
+                else if (Foldout("viewInputs", $"表示入力 ({metadata.ViewInputs.Count})", true))
+                    DrawViewInputs();
                 if (Foldout("factories", $"Factory → Mold ({metadata.Bindings.Count})", true)) DrawFactories(metadata.Bindings);
             }
         }
 
         void OnPreviewChanged() => Repaint();
+
+        // Foldout の三角の分だけ字下げして、プルダウンの見出しと文字の位置を揃える。
+        static void DrawEmptySection(string label)
+        {
+            Rect rect = EditorGUILayout.GetControlRect();
+            rect.xMin += 15f;
+            EditorGUI.LabelField(rect, label);
+        }
 
         void DrawViewInputs()
         {
