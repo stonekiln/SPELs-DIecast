@@ -31,17 +31,30 @@ namespace DIecast.Editor.Inspectors
             }
             bool isValid = MoldSettings.TryNormalize(editingPrefabRoot, out string normalized, out string error);
             if (!isValid) EditorGUILayout.HelpBox(error, MessageType.Error);
-            else if (!AssetDatabase.IsValidFolder(normalized)) EditorGUILayout.HelpBox("このフォルダはまだありません。作成すると Mold を置けます。", MessageType.Warning);
+            else if (!AssetDatabase.IsValidFolder(normalized))
+            {
+                EditorGUILayout.HelpBox("このフォルダはまだありません。作成すると Mold を置けます。", MessageType.Warning);
+                if (GUILayout.Button("フォルダを作成…")) ConfirmAndCreate(normalized);
+            }
             EditorGUILayout.LabelField("生成物のフォルダ（固定）", MoldBaker.GeneratedRoot);
             using (new EditorGUILayout.HorizontalScope())
             {
                 using (new EditorGUI.DisabledScope(!isValid || normalized == MoldSettings.PrefabRoot))
                 {
-                    if (GUILayout.Button("適用")) MoldSettings.SavePrefabRoot(normalized);
+                    if (GUILayout.Button("適用") && ConfirmAndCreate(normalized)) MoldSettings.SavePrefabRoot(normalized);
                 }
                 if (GUILayout.Button("既定に戻す")) editingPrefabRoot = MoldSettings.DefaultPrefabRoot;
             }
             EditorGUILayout.HelpBox("フォルダを変えたら、メニューの SPELs-DIecast/Rebuild open scenes で開いているシーンを再生成してください。", MessageType.Info);
+        }
+
+        // 設定したのにフォルダが無いと、Mold を置く場所が分からないまま止まる。作るかどうかは利用者に確認し、断られたら何も変えない。
+        static bool ConfirmAndCreate(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return true;
+            if (!EditorUtility.DisplayDialog("Mold を置くフォルダを作成", path + " はまだありません。作成しますか？", "作成", "キャンセル")) return false;
+            MoldSettings.EnsureFolder(path);
+            return true;
         }
 
         static string PickFolder(string current)

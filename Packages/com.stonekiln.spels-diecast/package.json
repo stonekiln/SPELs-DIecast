@@ -1,6 +1,6 @@
 {
   "name": "com.stonekiln.spels-diecast",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "displayName": "SPELs-DIecast",
   "description": "VContainer の DI と R3 のイベントの上に、個体ごとのスコープ（Scopes）、Prefab の事前生成と Factory（Prefabs）、型付きイベント通信（Events）、使用期間とプーリング（Lifetimes）を載せた Unity 用フレームワーク。",
   "unity": "6000.3",

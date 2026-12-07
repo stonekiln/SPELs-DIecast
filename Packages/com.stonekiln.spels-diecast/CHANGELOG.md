@@ -1,5 +1,12 @@
 # 変更履歴
 
+## 0.3.1
+
+- **破壊的変更:** Mold を置く既定のフォルダを `Assets/SPELs-DIecast/Prefabs` から `Assets/DIecastMolds` に変えた。`ProjectSettings/SPELs-DIecast.json` で場所を決めているプロジェクトは影響を受けない。設定が無く、旧既定のフォルダを使っているプロジェクトは、フォルダを `Assets/DIecastMolds` へ（`.meta` ごと）移すか、Project Settings で旧パスを指定する。生成物の場所 `Assets/SPELs-DIecast/Generated` は変えない。
+- Project Settings で、Mold を置くフォルダが無いときに「フォルダを作成…」（確認ダイアログつき）で作れるようにした。「適用」でフォルダが無いときも、同じ確認を出す。断ると設定は変わらない。
+- 置いた Mold の判定から、他の Prefab の入れ子になっている Prefab インスタンス（例: PlayerMock の中の psb）を除いた。これまでは外側の Prefab が Mold の置き場所にあると、入れ子の Prefab を置いた Mold と誤判定し、「スコープ型が未設定」で止まっていた。
+- 置いた Mold の中に、Mold が Prefab の入れ子として入っているときは、移動先を示して止めるようにした。`MoldMetadata` が無いときのエラーを、スコープ型の未設定とは別のメッセージにした。
+
 ## 0.3.0
 
 破壊的変更を含みます。移行手順は README の「0.2.x から 0.3.0 への移行」を参照してください。

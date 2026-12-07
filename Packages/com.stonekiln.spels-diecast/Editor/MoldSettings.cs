@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using UnityEditor;
 using UnityEngine;
 
 namespace DIecast.Editor
@@ -10,8 +11,8 @@ namespace DIecast.Editor
     /// </summary>
     public static class MoldSettings
     {
-        /// <summary>設定ファイルが無いときの Mold の置き場所。</summary>
-        public const string DefaultPrefabRoot = "Assets/SPELs-DIecast/Prefabs";
+        /// <summary>設定ファイルが無いときの Mold の置き場所。新規プロジェクトでも Assets の直下に置けるよう、短く固有の名前にしている。</summary>
+        public const string DefaultPrefabRoot = "Assets/DIecastMolds";
         public const string FilePath = "ProjectSettings/SPELs-DIecast.json";
 
         [Serializable]
@@ -65,6 +66,19 @@ namespace DIecast.Editor
             normalized = path;
             error = null;
             return true;
+        }
+
+        /// <summary>Assets 起点のフォルダを、無ければ親から順に作る。作る前の確認は呼び出し側（ダイアログ）で行う。</summary>
+        internal static void EnsureFolder(string path)
+        {
+            string[] segments = path.Split('/');
+            string parent = segments[0];
+            for (int index = 1; index < segments.Length; index++)
+            {
+                string current = parent + "/" + segments[index];
+                if (!AssetDatabase.IsValidFolder(current)) AssetDatabase.CreateFolder(parent, segments[index]);
+                parent = current;
+            }
         }
 
         /// <summary>既定値と同じ指定ならファイルを消し、設定が無い状態に戻す。</summary>

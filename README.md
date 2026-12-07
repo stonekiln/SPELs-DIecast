@@ -28,14 +28,14 @@ Unity -batchmode -projectPath <このリポジトリ> -runTests -testPlatform Ed
 
 1. このリポジトリを Unity 6000.3.5f2 で開き、[`MoldInspectorDemo.unity`](Assets/Tests/Fixtures/MoldInspector/MoldInspectorDemo.unity) を開きます。
 2. Edit Mode で **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存します。このときシーンと Prefab の `MoldMetadata`、シーン用カタログが生成されます。
-3. Project ウィンドウで [`Container.prefab`](Assets/SPELs-DIecast/Prefabs/InspectorDemo/Container.prefab) を開き、ルートの `MoldMetadata` を展開します。
+3. Project ウィンドウで [`Container.prefab`](Assets/DIecastMolds/InspectorDemo/Container.prefab) を開き、ルートの `MoldMetadata` を展開します。
 
 | 確認箇所 | 期待する表示 |
 |---|---|
 | 部品 → `MoldInspectorDemoSpawner` | `ILifetimeSpawner` |
 | 部品 → `MoldInspectorDemoView` | `IInjectable`、`IViewUpdatable`、`IViewUpdater` |
 | Factory → Mold | `MoldInspectorDemoSpawner.itemFactory` → `InspectorDemo/Item` |
-| [`Item.prefab`](Assets/SPELs-DIecast/Prefabs/InspectorDemo/Item.prefab) の `MoldMetadata` | ビュー部品が1件、Factory が0件 |
+| [`Item.prefab`](Assets/DIecastMolds/InspectorDemo/Item.prefab) の `MoldMetadata` | ビュー部品が1件、Factory が0件 |
 
 項目を展開してから別のアセットを選び、同じ Prefab に戻って展開状態が保持されていることも確認できます。シーンに生成された `[SPELs-DIecast] Scene Data` には、起点の `containerFactory` → `InspectorDemo/Container` が表示されます。
 

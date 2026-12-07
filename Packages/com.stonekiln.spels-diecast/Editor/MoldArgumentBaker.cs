@@ -51,8 +51,11 @@ namespace DIecast.Editor
             metadata.EditorSetArgumentSlots(slots);
         }
 
-        internal static void ValidatePlaced(MoldMetadata metadata, string location)
+        internal static void ValidatePlaced(MoldMetadata metadata, string location, string moldAssetPath)
         {
+            // PrefabRoot 配下の Prefab には MoldMetadata が自動で付く。無いのは Bake 前の状態で、スコープ型の未設定とは別の原因。
+            if (!metadata)
+                throw new BuildFailedException(location + ": " + moldAssetPath + " に MoldMetadata が付いていません。Mold の事前生成を Editor で実行してください。");
             Type[] declaration = ReadDeclaration(metadata, location);
             if (declaration == null)
                 throw new BuildFailedException(location + ": 配置した Mold のスコープ型が未設定です。");

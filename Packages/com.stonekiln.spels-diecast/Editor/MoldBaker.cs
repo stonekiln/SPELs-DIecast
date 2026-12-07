@@ -78,7 +78,7 @@ namespace DIecast.Editor
                 catch (ArgumentException exception) { throw new BuildFailedException(location + ": " + exception.Message); }
                 if (!knownPaths.Contains(logicalPath))
                     throw new BuildFailedException(location + ": 対応するPrefabがありません: " + logicalPath + "（Moldを置くフォルダ: " + PrefabRoot
-                        + (AssetDatabase.IsValidFolder(PrefabRoot) ? "）" : "、このフォルダがありません）"));
+                        + (AssetDatabase.IsValidFolder(PrefabRoot) ? "）" : "、このフォルダがありません。Project Settings > SPELs-DIecast で作成できます）"));
                 if (argumentsByPath != null) ValidateFactoryArguments(location, logicalPath, parameters, argumentsByPath[logicalPath]);
             }
         }
@@ -249,11 +249,17 @@ namespace DIecast.Editor
             {
                 GameObject instance = node.gameObject;
                 if (IsDontSave(instance)) return;
+                // 置いた Mold の中で、Prefab の入れ子として入っている Mold は、親の部品として平坦化できず、
+                // 子スコープにもならない。曖昧に動かすより、Mold を PrefabRoot の外へ出すよう止める。
+                string nestedMoldPath = parent ? NestedMoldAssetPath(instance, prefabFolder) : null;
+                if (nestedMoldPath != null)
+                    throw new BuildFailedException(scene.path + ": " + HierarchyPath(node) + ": 配置した Mold の中に Mold（" + nestedMoldPath
+                        + "）が Prefab の入れ子として入っています。入れ子にする Prefab は " + PrefabRoot + " の外へ移すか、シーンに独立して置いてください。");
                 string moldAssetPath = PlacedMoldAssetPath(instance, prefabFolder);
                 if (moldAssetPath != null)
                 {
                     var metadata = instance.GetComponent<MoldMetadata>();
-                    MoldArgumentBaker.ValidatePlaced(metadata, scene.path + ": " + HierarchyPath(node));
+                    MoldArgumentBaker.ValidatePlaced(metadata, scene.path + ": " + HierarchyPath(node), moldAssetPath);
                     placements.Add(new MoldPlacement(metadata, parent));
                     parent = metadata;
                     parentAssetPath = moldAssetPath;
@@ -275,11 +281,30 @@ namespace DIecast.Editor
         static bool IsDontSave(UnityEngine.Object item)
             => (item.hideFlags & (HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild)) != 0;
 
+        // 置いた Mold とは、シーンへ直接置いた Prefab インスタンスの根で、元が PrefabRoot 配下のもの。
+        // 別の Prefab の中に入れ子で入っているインスタンス（例: PlayerMock の中の psb）は、
+        // GetCorrespondingObjectFromSource が外側の Prefab を返すので、元の資産パスだけでは Mold と区別できない。
+        // 元の根が別の Prefab の子（親を持つ）なら入れ子とみなし、置いた Mold からは除く。
         static string PlacedMoldAssetPath(GameObject instance, string prefabFolder)
         {
             if (!PrefabUtility.IsAnyPrefabInstanceRoot(instance)) return null;
             GameObject source = PrefabUtility.GetCorrespondingObjectFromSource(instance);
-            if (!source) return null;
+            if (!source || source.transform.parent) return null;
+            return MoldAssetPath(source, prefabFolder);
+        }
+
+        // 入れ子の Prefab インスタンスの根のうち、入れ子にした側の元が PrefabRoot 配下（Mold）のものの資産パス。
+        static string NestedMoldAssetPath(GameObject instance, string prefabFolder)
+        {
+            if (!PrefabUtility.IsAnyPrefabInstanceRoot(instance)) return null;
+            GameObject outerSource = PrefabUtility.GetCorrespondingObjectFromSource(instance);
+            if (!outerSource || !outerSource.transform.parent) return null;
+            GameObject nestedSource = PrefabUtility.GetCorrespondingObjectFromSource(outerSource);
+            return nestedSource ? MoldAssetPath(nestedSource, prefabFolder) : null;
+        }
+
+        static string MoldAssetPath(GameObject source, string prefabFolder)
+        {
             string path = AssetDatabase.GetAssetPath(source);
             return path.StartsWith(prefabFolder, StringComparison.OrdinalIgnoreCase) && path.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)
                 ? path : null;
