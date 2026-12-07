@@ -39,7 +39,10 @@ namespace DIecast.Editor
         // Factory で生成するだけの Mold は、Entity のような実行時の型を引数にできるので、宣言には制限をかけない。
         internal static bool CanHoldValue(Type type) => MoldViewInputBaker.CreateValue(type) != null;
 
-        internal static void BakeSlots(MoldMetadata metadata, Type[] declaration)
+        // 引数を入力できるのは、シーンに置いた Mold だけ。Factory で生成する Mold は Spawn の引数だけを使うので、
+        // Prefab の資産側（clearAssigned）は型の宣言だけを持たせ、入力済みの印は付けない。
+        // 印が残っていると、置いた Mold が Prefab の値を引き継いで入力済みに見えてしまう。
+        internal static void BakeSlots(MoldMetadata metadata, Type[] declaration, bool clearAssigned = false)
         {
             var previous = metadata.ArgumentSlots;
             MoldArgumentSlot[] slots = (declaration ?? Array.Empty<Type>()).Where(CanHoldValue).Select(type =>
@@ -48,6 +51,11 @@ namespace DIecast.Editor
                 return previous.FirstOrDefault(slot => slot?.TypeId == type.AssemblyQualifiedName && slot.Slot?.GetType() == slotType)
                     ?? new MoldArgumentSlot(type, MoldViewInputBaker.CreateValue(type));
             }).ToArray();
+            if (clearAssigned)
+            {
+                foreach (MoldArgumentSlot slot in slots)
+                    slot.EditorClearAssigned();
+            }
             metadata.EditorSetArgumentSlots(slots);
         }
 
