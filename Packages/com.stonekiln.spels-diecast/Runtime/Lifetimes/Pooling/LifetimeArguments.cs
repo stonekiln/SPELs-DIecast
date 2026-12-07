@@ -14,7 +14,7 @@ namespace DIecast.Lifetimes.Pooling
         public static LifetimeArguments Create<T1, T2>(T1 first, T2 second) => new LifetimeArguments().Add(first).Add(second);
         public static LifetimeArguments Create<T1, T2, T3>(T1 first, T2 second, T3 third) => new LifetimeArguments().Add(first).Add(second).Add(third);
 
-        LifetimeArguments Add<T>(T value)
+        internal LifetimeArguments Add<T>(T value)
         {
             Type argumentType = typeof(T);
             if (argumentType == typeof(LifetimeArguments) || argumentType == typeof(LifecycleEventHub))

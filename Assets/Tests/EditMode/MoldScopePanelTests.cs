@@ -79,7 +79,7 @@ namespace DIecast.Editor
         }
 
         [Test]
-        public void UnsupportedDeclarationKeepsTheTypeAndShowsTheError()
+        public void RuntimeOnlyArgumentHasNoSlotAndIsNotAnError()
         {
             MoldMetadata metadata = Mold();
             var panel = new MoldScopePanel(metadata);
@@ -88,7 +88,7 @@ namespace DIecast.Editor
 
             Assert.That(metadata.ScopeType, Is.EqualTo(typeof(UnsupportedScope)));
             Assert.That(metadata.ArgumentSlots, Is.Empty);
-            Assert.That(panel.Error, Does.Contain("シリアライズできません"));
+            Assert.That(panel.Error, Is.Null);
         }
 
         [Test]

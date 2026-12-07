@@ -121,12 +121,23 @@ namespace DIecast.Editor
         }
 
         [Test]
-        public void UnitySerializationIsRequiredForDeclaredArguments()
+        public void RuntimeOnlyArgumentsCanBeDeclaredButHaveNoSlot()
         {
-            var metadata = MakeObject("Invalid").AddComponent<MoldMetadata>();
+            var metadata = MakeObject("RuntimeOnly").AddComponent<MoldMetadata>();
             SetScopeType(metadata, typeof(UnsupportedArgumentScope));
-            Assert.That(Assert.Throws<BuildFailedException>(() => MoldArgumentBaker.ReadDeclaration(metadata, "Invalid")).Message,
-                Does.Contain("シリアライズできません"));
+            Type[] declaration = MoldArgumentBaker.ReadDeclaration(metadata, "RuntimeOnly");
+            Assert.That(declaration, Is.EqualTo(new[] { typeof(Dictionary<int, string>) }));
+            MoldArgumentBaker.BakeSlots(metadata, declaration);
+            Assert.That(metadata.ArgumentSlots, Is.Empty);
+        }
+
+        [Test]
+        public void RuntimeOnlyArgumentsMakeThePlacementAnError()
+        {
+            GameObject mold = MakePrefab(prefabFolder, "RuntimeOnlyMold", typeof(UnsupportedArgumentScope));
+            Instantiate(mold);
+            Assert.That(Assert.Throws<BuildFailedException>(() => MoldBaker.SceneComponents(scene, out _)).Message,
+                Does.Contain("シーンに置けません"));
         }
 
         [Test]

@@ -1,7 +1,6 @@
 using DIecast.Prefabs.Molds;
 using System;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace DIecast.Editor.Inspectors
@@ -26,7 +25,7 @@ namespace DIecast.Editor.Inspectors
             bool canPreview = CanPreview();
             bool isPreviewing = MoldScenePreview.IsPreviewing(metadata);
             if (!canPreview)
-                EditorGUILayout.HelpBox("Edit Mode で Mold を Prefab モードで開くと、プレビューを切り替えられます。", MessageType.Info);
+                EditorGUILayout.HelpBox("Edit Mode で、Prefab モードで開いた Mold か、シーンに置いた Mold を選ぶと、プレビューを切り替えられます。", MessageType.Info);
 
             // プレビューは切り替えだけをユーザーが行う。入力や元の Prefab を変えたときの描き直しは自動で行う。
             using (new EditorGUI.DisabledScope(!canPreview))
@@ -44,19 +43,14 @@ namespace DIecast.Editor.Inspectors
             DrawRows(canPreview && isPreviewing);
         }
 
-        bool CanPreview()
-        {
-            PrefabStage stage = PrefabStageUtility.GetCurrentPrefabStage();
-            return !EditorApplication.isPlayingOrWillChangePlaymode
-                && stage != null && stage.IsPartOfPrefabContents(metadata.gameObject);
-        }
+        bool CanPreview() => MoldScenePreview.CanPreview(metadata);
 
         void SwitchPreview(bool on)
         {
             openError = null;
             if (!on)
             {
-                MoldScenePreview.Close();
+                MoldScenePreview.Close(metadata);
                 return;
             }
 
@@ -76,10 +70,10 @@ namespace DIecast.Editor.Inspectors
             if (!isPreviewing) return;
 
             // 1つの部品が失敗しても残りは反映済み。どの部品が失敗したかを部品ごとに示す。
-            foreach (var failure in MoldScenePreview.Failures)
+            foreach (var failure in MoldScenePreview.FailuresOf(metadata))
                 EditorGUILayout.HelpBox(failure.Component + ": " + failure.Message, MessageType.Error);
             if (canPreview)
-                EditorGUILayout.HelpBox("Scene ビューに反映中です。入力や元の Prefab を変えると自動で描き直します。入力が空（None・初期値）の部品は何も変えません。オフにするか、Prefab の保存、モードの終了で元の表示に戻ります。", MessageType.None);
+                EditorGUILayout.HelpBox("Scene ビューに反映中です。入力や元を変えると自動で描き直します。置いた Mold では、引数だけで描ける部品は引数の値で、それ以外の部品は表示入力で描きます。入力が空（None・初期値）の部品は何も変えません。オフにするか、再生・シーンや Prefab のモードの終了で元の表示に戻ります（保存の間は一時的に外れます）。", MessageType.None);
         }
 
         void DrawRows(bool isPreviewing)

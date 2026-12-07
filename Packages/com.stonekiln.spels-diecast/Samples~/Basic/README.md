@@ -5,7 +5,7 @@
 | ファイル | 役割 |
 |---|---|
 | `HelloSpawner` | シーンに置く。Hello Mold から個体を生成する（`Factory`） |
-| `HelloLifetime` | Hello Mold のスコープ型（`MoldMetadata` で選ぶ DI スコープ） |
+| `HelloLifetime` | Hello Mold のスコープ型（`MoldMetadata` で選ぶ DI スコープ）。受け取る引数の型を `[MoldArgument]` で宣言する |
 | `HelloEvents` | イベントメッセージ（`GreetEvent`）とその DI 登録 |
 | `HelloGreeter` | スコープ内でイベントを購読・発行する。生成時の引数（`Greeting`）を受け取る |
 
