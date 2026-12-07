@@ -58,6 +58,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: DIecast.Runtime::DIecast.Prefabs.Molds.MoldMetadata
   format: 4
+  scopeTypeName: DIecast.Tests.Fixtures.MoldInspector.MoldInspectorDemoScope, DIecast.Tests.Fixtures,
+    Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
   components:
   - {fileID: 1003}
   spawners: []
