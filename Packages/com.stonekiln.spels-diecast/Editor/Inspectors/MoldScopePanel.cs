@@ -86,7 +86,17 @@ namespace DIecast.Editor.Inspectors
             if (metadata.ArgumentSlots.Count == 0) return;
 
             bool placed = PrefabUtility.IsPartOfPrefabInstance(metadata);
-            EditorGUILayout.LabelField(placed ? "引数（置いた Mold の入力）" : "引数（既定値）", EditorStyles.boldLabel);
+            if (!placed)
+            {
+                // Factory で生成する Mold は Spawn の引数だけを使うので、Prefab 側には値を入力させず、宣言された型だけを示す。
+                EditorGUILayout.LabelField("引数（置いた Mold で入力）", EditorStyles.boldLabel);
+                foreach (MoldArgumentSlot slot in metadata.ArgumentSlots)
+                    EditorGUILayout.LabelField(Type.GetType(slot.TypeId, throwOnError: false)?.Name ?? slot.TypeId);
+                EditorGUILayout.HelpBox("値はシーンに置いた Mold の Inspector で入力します。Factory で生成するときは Spawn の引数が使われ、ここには値を入れません。", MessageType.None);
+                return;
+            }
+
+            EditorGUILayout.LabelField("引数（置いた Mold の入力）", EditorStyles.boldLabel);
             using var serialized = new SerializedObject(metadata);
             using var slots = serialized.FindProperty("argumentSlots");
             bool missing = false;
@@ -94,7 +104,7 @@ namespace DIecast.Editor.Inspectors
                 missing |= !DrawSlot(metadata.ArgumentSlots[index], slots.GetArrayElementAtIndex(index));
             serialized.ApplyModifiedProperties();
 
-            if (placed && !metadata.ArgumentSlots.All(slot => slot.IsAssigned))
+            if (!metadata.ArgumentSlots.All(slot => slot.IsAssigned))
                 EditorGUILayout.HelpBox("未入力の引数があります。置いた Mold は、全部の引数の入力が必要です（左のチェックが入力済みの印です）。", MessageType.Warning);
             if (missing)
                 EditorGUILayout.HelpBox("引数の入力が見つかりません。Mold を再生成してください。", MessageType.Warning);

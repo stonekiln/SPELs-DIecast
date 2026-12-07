@@ -201,7 +201,7 @@ namespace DIecast.Editor
                     bool added = !root.TryGetComponent(out MoldMetadata metadata);
                     if (added) metadata = root.AddComponent<MoldMetadata>();
                     string previous = EditorJsonUtility.ToJson(metadata);
-                    MoldArgumentBaker.BakeSlots(metadata, argumentsByPath[pair.Key]);
+                    MoldArgumentBaker.BakeSlots(metadata, argumentsByPath[pair.Key], clearAssigned: true);
                     metadata.EditorBake(components, bindings, MoldViewInputBaker.Build(metadata, components));
                     if (added || previous != EditorJsonUtility.ToJson(metadata))
                     {

@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 未リリース
+
+- 引数を入力できるのを、シーンに置いた Mold だけにした。Prefab の資産側の Inspector は引数の型の一覧だけを示し、値は入力できない。事前生成のたびに、資産側のスロットの「入力済み」の印を外すので、置いた Mold が Prefab の値を引き継いで入力済みに見えることはない。Factory で生成するときは、これまでどおり `Spawn` の引数だけが使われる。既に Prefab 側へ入力していた既定値は、次の事前生成で外れる。
+
 ## 0.3.1
 
 - **破壊的変更:** Mold を置く既定のフォルダを `Assets/SPELs-DIecast/Prefabs` から `Assets/DIecastMolds` に変えた。`ProjectSettings/SPELs-DIecast.json` で場所を決めているプロジェクトは影響を受けない。設定が無く、旧既定のフォルダを使っているプロジェクトは、フォルダを `Assets/DIecastMolds` へ（`.meta` ごと）移すか、Project Settings で旧パスを指定する。生成物の場所 `Assets/SPELs-DIecast/Generated` は変えない。

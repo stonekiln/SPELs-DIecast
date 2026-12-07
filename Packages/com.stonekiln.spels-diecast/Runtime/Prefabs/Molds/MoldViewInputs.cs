@@ -68,6 +68,9 @@ namespace DIecast.Prefabs.Molds
             typeId = type.AssemblyQualifiedName;
             this.slot = slot;
         }
+
+        // Prefab の資産側では入力済みにしない。置いた Mold が Prefab の値を引き継いで入力済みになるのを防ぐ。
+        internal void EditorClearAssigned() => assigned = false;
     }
 
     [Serializable]
