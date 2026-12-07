@@ -1,3 +1,4 @@
+using DIecast.Editor.Inspectors;
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Lifecycle;
 using DIecast.Prefabs.Molds;
@@ -168,6 +169,176 @@ namespace DIecast.Editor
         }
 
         [Test]
+        public void PreviewAppliesEveryViewComponentOfTheMoldToOneClone()
+        {
+            GameObject root = new("Mold preview");
+            try
+            {
+                var cost = root.AddComponent<BakedPreviewView>();
+                var tint = root.AddComponent<BakedTintView>();
+                MoldMetadata metadata = BakeViews(root, cost, tint);
+                SetInput(metadata, 0, value => value.intValue = 37);
+                SetInput(metadata, 1, value => value.stringValue = "red");
+
+                MoldScenePreview.Open(metadata);
+
+                GameObject clone = MoldScenePreview.Clone;
+                Assert.That(MoldScenePreview.IsPreviewing(metadata), Is.True);
+                Assert.That(MoldScenePreview.Failures, Is.Empty);
+                Assert.That(clone.name, Is.EqualTo("Cost 37"));
+                Assert.That(clone.GetComponent<BakedTintView>().Applied, Is.EqualTo("red"));
+                // 元には何も書き込まない。
+                Assert.That(root.name, Is.EqualTo("Mold preview"));
+                Assert.That(tint.Applied, Is.Null);
+
+                MoldScenePreview.Close();
+                Assert.That(MoldScenePreview.IsPreviewing(metadata), Is.False);
+                Assert.That(MoldScenePreview.Clone == null, Is.True);
+            }
+            finally
+            {
+                MoldScenePreview.Close();
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void OneFailingViewDoesNotStopTheOtherViewsFromPreviewing()
+        {
+            GameObject root = new("Mold preview failure");
+            try
+            {
+                var failing = root.AddComponent<ThrowingView>();
+                var tint = root.AddComponent<BakedTintView>();
+                MoldMetadata metadata = BakeViews(root, failing, tint);
+                // 入力が初期値のままの部品は実行されないので、失敗する部品にも値を入れる。
+                SetInput(metadata, 0, value => value.intValue = 5);
+                SetInput(metadata, 1, value => value.stringValue = "blue");
+
+                MoldScenePreview.Open(metadata);
+
+                Assert.That(MoldScenePreview.Failures.Count, Is.EqualTo(1));
+                Assert.That(MoldScenePreview.Failures[0].Component, Does.Contain(nameof(ThrowingView)));
+                Assert.That(MoldScenePreview.Failures[0].Message, Does.Contain("boom"));
+                Assert.That(MoldScenePreview.Clone.GetComponent<BakedTintView>().Applied, Is.EqualTo("blue"));
+            }
+            finally
+            {
+                MoldScenePreview.Close();
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void PreviewFollowsChangesOfTheOriginalAndIgnoresUnchangedOnes()
+        {
+            GameObject root = new("Mold preview follow");
+            try
+            {
+                var tint = root.AddComponent<BakedTintView>();
+                MoldMetadata metadata = BakeViews(root, tint);
+                SetInput(metadata, 0, value => value.stringValue = "red");
+                MoldScenePreview.Open(metadata);
+                GameObject first = MoldScenePreview.Clone;
+
+                // 元が変わっていなければ作り直さない。複製自身の更新が元の変更と見なされないことも確かめる。
+                Assert.That(MoldScenePreview.RebuildIfSourceChanged(), Is.False);
+                Assert.That(MoldScenePreview.Clone == first, Is.True);
+
+                root.transform.localScale = new Vector3(2f, 2f, 2f);
+                SetInput(metadata, 0, value => value.stringValue = "green");
+                Assert.That(MoldScenePreview.RebuildIfSourceChanged(), Is.True);
+
+                GameObject second = MoldScenePreview.Clone;
+                Assert.That(first == null, Is.True);
+                Assert.That(second.transform.localScale, Is.EqualTo(new Vector3(2f, 2f, 2f)));
+                Assert.That(second.GetComponent<BakedTintView>().Applied, Is.EqualTo("green"));
+                Assert.That(MoldScenePreview.RebuildIfSourceChanged(), Is.False);
+            }
+            finally
+            {
+                MoldScenePreview.Close();
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void PreviewLeavesViewsWithInitialInputsUntouched()
+        {
+            GameObject root = new("Mold preview initial");
+            try
+            {
+                var cost = root.AddComponent<BakedPreviewView>();
+                var tint = root.AddComponent<BakedTintView>();
+                MoldMetadata metadata = BakeViews(root, cost, tint);
+                // 入力が初期値（int は 0）のままの部品は、update を実行せず元の見た目のままにする。
+                SetInput(metadata, 1, value => value.stringValue = "red");
+
+                MoldScenePreview.Open(metadata);
+
+                Assert.That(MoldScenePreview.Failures, Is.Empty);
+                Assert.That(MoldScenePreview.Clone.name, Is.EqualTo("Mold preview initial (Preview)"));
+                Assert.That(MoldScenePreview.Clone.GetComponent<BakedTintView>().Applied, Is.EqualTo("red"));
+
+                // 入力を初期値以外にすると、自動追従でその部品も反映される。
+                SetInput(metadata, 0, value => value.intValue = 37);
+                Assert.That(MoldScenePreview.RebuildIfSourceChanged(), Is.True);
+                Assert.That(MoldScenePreview.Clone.name, Is.EqualTo("Cost 37"));
+            }
+            finally
+            {
+                MoldScenePreview.Close();
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void PreviewStaysOnWhileSavingAndRebuildsAfterwards()
+        {
+            GameObject root = new("Mold preview save");
+            try
+            {
+                var cost = root.AddComponent<BakedPreviewView>();
+                MoldMetadata metadata = BakeViews(root, cost);
+                SetInput(metadata, 0, value => value.intValue = 12);
+                MoldScenePreview.Open(metadata);
+
+                // Prefab の保存（Auto Save を含む）の間は複製だけ取り除くが、プレビューはオンのままにする。
+                MoldScenePreview.SuspendForSave();
+                Assert.That(MoldScenePreview.Clone, Is.Null);
+                Assert.That(MoldScenePreview.IsPreviewing(metadata), Is.True);
+
+                // 保存の後の次の更新で複製が作り直される。
+                MoldScenePreview.Tick();
+                Assert.That(MoldScenePreview.Clone, Is.Not.Null);
+                Assert.That(MoldScenePreview.Clone.name, Is.EqualTo("Cost 12"));
+                Assert.That(MoldScenePreview.IsPreviewing(metadata), Is.True);
+            }
+            finally
+            {
+                MoldScenePreview.Close();
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        static MoldMetadata BakeViews(GameObject root, params MonoBehaviour[] targets)
+        {
+            var metadata = root.AddComponent<MoldMetadata>();
+            metadata.EditorBake(targets, Array.Empty<FactoryBinding>(), MoldViewInputBaker.Build(metadata, targets));
+            return metadata;
+        }
+
+        // 行番号は MoldViewInputBaker.Build に渡した部品の並びと同じ。
+        static void SetInput(MoldMetadata metadata, int row, Action<SerializedProperty> assign)
+        {
+            using var serialized = new SerializedObject(metadata);
+            using var value = serialized.FindProperty($"viewInputs.Array.data[{row}].inputs.Array.data[0].slot.value");
+            Assert.That(value, Is.Not.Null);
+            assign(value);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        [Test]
         public void BakeReportsTheComponentAndTypeOfAnUnsupportedInput()
         {
             GameObject root = new("Unsupported view");
@@ -244,6 +415,17 @@ namespace DIecast.Editor
         public sealed class BakedPreviewView : MonoBehaviour, IViewBindable
         {
             public ViewBinding View => ViewBinding.Of(() => 12, cost => name = $"Cost {cost}");
+        }
+
+        public sealed class BakedTintView : MonoBehaviour, IViewBindable
+        {
+            public string Applied { get; private set; }
+            public ViewBinding View => ViewBinding.Of(() => "tint", label => Applied = label);
+        }
+
+        public sealed class ThrowingView : MonoBehaviour, IViewBindable
+        {
+            public ViewBinding View => ViewBinding.Of(() => 1, value => throw new InvalidOperationException("boom"));
         }
 
         public sealed class UnsupportedView : MonoBehaviour, IViewBindable
