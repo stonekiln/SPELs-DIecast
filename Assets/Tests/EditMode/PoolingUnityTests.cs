@@ -44,27 +44,27 @@ namespace DIecast.Editor
             MoldTestTools.Call(owner, "Prepare", null, ownerMetadata, null, initialArguments, null, null, false);
             MoldTestTools.Call(owner, "BuildPrepared");
             MoldTestTools.Call(owner, "BeginUse", initialArguments);
-            PooledView first = spawner.Factory(new Payload("first"));
+            PooledView first = spawner.Factory.Spawn(new Payload("first"));
             GameObject firstObject = first.gameObject;
             PoolingTests.FixedService fixedService = first.Fixed;
             LifecycleEventHub oldEvents = first.Events;
-            first.Events.Release.OnNext(new());
+            first.Events.End.OnNext(new());
             Assert.That(firstObject.activeSelf, Is.False);
             Assert.That(first.ReleasedWithClosedUsage, Is.True);
             Assert.That(first.Argument, Is.Null);
-            PooledView reused = spawner.Factory(new Payload("second"));
+            PooledView reused = spawner.Factory.Spawn(new Payload("second"));
             Assert.That(reused, Is.SameAs(first));
             Assert.That(reused.Fixed, Is.SameAs(fixedService));
             Assert.That(reused.Argument.Name, Is.EqualTo("second"));
             Assert.That(PooledScope.BuildCount, Is.EqualTo(1));
-            oldEvents.Release.OnNext(new());
+            oldEvents.End.OnNext(new());
             Assert.That(firstObject.activeSelf, Is.True);
             model.SetActive(false);
-            PooledView active = spawner.Factory(new Payload("active"));
+            PooledView active = spawner.Factory.Spawn(new Payload("active"));
             Assert.That(active.Argument.Name, Is.EqualTo("active"));
             model.SetActive(true);
             GameObject activeObject = active.gameObject;
-            reused.Events.Release.OnNext(new());
+            reused.Events.End.OnNext(new());
             LifetimePool pool = model.GetComponent<LifetimePool>();
             Assert.That((pool.ActiveCount, pool.InactiveCount), Is.EqualTo((1, 1)));
             owner.Container.Resolve<LifecycleEventHub>().Destroy.OnNext(new());
@@ -109,8 +109,8 @@ namespace DIecast.Editor
         public class PoolSpawner : MonoBehaviour, ILifetimeSpawner
         {
             public GameObject Template;
-            public System.Func<Payload, PooledView> Factory;
-            public void SpawnConfigure(SpawnerBuilder builder) => builder.RegisterPooled(Template, 1).Inject(out Factory);
+            public PooledFactory<System.Func<Payload, PooledView>> Factory;
+            public void SpawnConfigure(SpawnerBuilder builder) => builder.Register(Template).Inject(out Factory, maxRetained: 1);
         }
         public class PooledView : MonoBehaviour, ISubscriberComponent, IReleasable
         {

@@ -29,7 +29,7 @@ namespace DIecast.Tests.InputSample
             }).AddTo(context.Lifetime);
 
             input.Find("Menu/Close").OnPerformed()
-                .Subscribe(_ => lifecycle.Release.OnNext(new()))
+                .Subscribe(_ => lifecycle.End.OnNext(new()))
                 .AddTo(context.Lifetime);
 
             input.Borrow("Menu").AddTo(context.Lifetime);

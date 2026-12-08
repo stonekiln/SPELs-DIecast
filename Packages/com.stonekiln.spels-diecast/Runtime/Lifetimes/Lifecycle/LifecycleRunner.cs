@@ -51,7 +51,7 @@ namespace DIecast.Lifetimes.Lifecycle
             this.clearArguments = clearArguments;
             if (events == null) throw new ArgumentNullException(nameof(events));
             // Containerから直接取得するHubは物理個体の管理用。通常のInjectionには期間専用Hubを渡す。
-            events.Release.Subscribe(_ => RequestEnd(false)).AddTo(management);
+            events.End.Subscribe(_ => RequestEnd(false)).AddTo(management);
             events.Destroy.Subscribe(_ => RequestEnd(true)).AddTo(management);
             events.Spawn.Subscribe(Spawn).AddTo(management);
         }
@@ -117,7 +117,7 @@ namespace DIecast.Lifetimes.Lifecycle
         LifecycleEventHub CreateUsageEvents(UsageLifetime current)
         {
             LifecycleEventHub events = new(new(), new(), new());
-            events.Release.Subscribe(_ => { if (ReferenceEquals(usage, current) && !current.IsDisposed) RequestEnd(false); }).AddTo(current);
+            events.End.Subscribe(_ => { if (ReferenceEquals(usage, current) && !current.IsDisposed) RequestEnd(false); }).AddTo(current);
             events.Destroy.Subscribe(_ => { if (ReferenceEquals(usage, current) && !current.IsDisposed) RequestEnd(true); }).AddTo(current);
             events.Spawn.Subscribe(request => { if (ReferenceEquals(usage, current) && !current.IsDisposed) Spawn(request); }).AddTo(current);
             return events;
@@ -203,7 +203,7 @@ namespace DIecast.Lifetimes.Lifecycle
                 Attempt(participants.Releasables[index].Release, failures);
             Attempt(hide, failures);
             // 完了したHubはDisposeせず完了状態に保つ。遅延した古いOnNextを安全に無視する。
-            Attempt(() => usageEvents.Release.OnCompleted(), failures);
+            Attempt(() => usageEvents.End.OnCompleted(), failures);
             Attempt(() => usageEvents.Destroy.OnCompleted(), failures);
             Attempt(() => usageEvents.Spawn.OnCompleted(), failures);
             Attempt(clearArguments, failures);

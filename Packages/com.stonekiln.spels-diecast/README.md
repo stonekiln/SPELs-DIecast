@@ -85,7 +85,7 @@ R3 と VContainer を別の方法で入れている場合は、`scopedRegistries
 
 1. スコープ型のクラスに、受け取る引数の型を `[MoldArgument(typeof(T))]`（複数可）で宣言します。`[Mold("パス")]` を付けた `Factory` の引数（戻り値の型を除く）と集合で一致させてください。過不足は事前生成のエラーになります。引数の型は Unity がシリアライズできない型（実行時に作るデータなど）でも宣言できます。
 2. 生成される Mold の Prefab を開き、ルートの `MoldMetadata` で、そのスコープ型をプルダウンから選びます。未設定の Mold を `Factory` で生成するとエラーになります。
-3. `SpawnConfigure` の `builder.Register<MyScope>()` を `builder.Register()`、`builder.RegisterPooled<MyScope>(max)` を `builder.RegisterPooled(max)` に書き換えます。
+3. `SpawnConfigure` の `builder.Register<MyScope>()` を `builder.Register()`、`builder.RegisterPooled<MyScope>(max)` を `builder.RegisterPooled(max)` に書き換えます（0.5.0 で `RegisterPooled` も廃止し、`PooledFactory` の `Inject` に変わりました。`CHANGELOG.md` を参照）。
 4. **SPELs-DIecast > Rebuild open scenes** で Mold とシーンを再生成し、差分をコミットします。
 
 ### Mold をシーンに置く
@@ -134,8 +134,8 @@ Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同
 1. `LifetimeObject` を継承したクラスを作り、`Install` でイベントなどの DI を、`Register` でスコープ内の Component を登録する。
 2. スコープ内の Component は `ISubscriberComponent` などを実装し、`Injection(InjectableResolver)` で依存を受け取り、`Subscribe(SubscriptionContext)` で購読する。購読は `.AddTo(context.Lifetime)` に登録する。
 3. スコープのルートとなる Prefab を、Mold を置くフォルダに入れ、`MoldMetadata` の Inspector で、その Mold のスコープ型（`LifetimeObject` の派生型）を選ぶ。スコープ型は Prefab が持ち、Spawner は指定しない。
-4. 生成元の MonoBehaviour に `ILifetimeSpawner` を実装し、`[Mold("論理パス")]` を付けたフィールドを宣言して、`SpawnConfigure` で `builder.Register().Inject(out factory)` する。フィールドの型は `Factory<TDelegate>`、プールするなら `PooledFactory<TDelegate>` にして `builder.RegisterPooled(最大保持数).Inject(out factory)` する。`TDelegate` は `Action` / `Func<…>` の引数0〜3個で、結果が要らなければ `Action<引数…>`、要るなら `Func<引数…, 結果>` にする（例: `Factory<Func<SkillData, CardBase>>`）。型を取り違えると、`Inject` の呼び出しがコンパイルエラーになる。
-5. `factory.Spawn(引数)` で個体を生成する。どちらの型も呼び出しは `Spawn` で、プールした個体は使用終了で自分でプールへ戻る（呼び出し側は返却しない）。
+4. 生成元の MonoBehaviour に `ILifetimeSpawner` を実装し、`[Mold("論理パス")]` を付けたフィールドを宣言して、`SpawnConfigure` で `builder.Register().Inject(out factory)` する。フィールドの型は `Factory<TDelegate>`、プールするなら `PooledFactory<TDelegate>` にして `builder.Register().Inject(out factory, maxRetained: 最大保持数)` する（プールの有無は型で決まる）。`TDelegate` は `Action` / `Func<…>` の引数0〜3個で、結果が要らなければ `Action<引数…>`、要るなら `Func<引数…, 結果>` にする（例: `Factory<Func<SkillData, CardBase>>`）。型を取り違えると、`Inject` の呼び出しがコンパイルエラーになる。
+5. `factory.Spawn(引数)` で個体を生成する。どちらの型も呼び出しは `Spawn` で、プールした個体は使用終了（`EndRequest`）で自分でプールへ戻る（呼び出し側は返却しない）。親がプール対象のときは、親の返却で子が先に終了し、`PooledFactory` の子は子のプールへ戻り、`Factory` の子は破棄される。親は使用のたびに `Spawn` を呼び直す。
 
 ## プロジェクトの設定
 

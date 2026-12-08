@@ -2,14 +2,21 @@
 
 ## 0.5.0
 
-破壊的変更を含みます。
+破壊的変更を含みます。書き換えの一覧は下の表のとおりです。
 
-- **破壊的変更:** Factory の型を、デリゲートを包む2型にそろえた。`Factory<TDelegate>`（生成のたびに個体を作る）と `PooledFactory<TDelegate>`（プールした個体を再利用する）で、`TDelegate` は `Action` 系列か `Func` 系列（引数0〜3個）。呼び出しはどちらも `factory.Spawn(引数)` のまま。旧型は次のように書き換える。
-  - `ActionFactory` → `Factory<Action>`、`ActionFactory<T1>` → `Factory<Action<T1>>`（引数2・3個も同様）
-  - `Factory<TResult>` → `Factory<Func<TResult>>`、`Factory<T1, TResult>` → `Factory<Func<T1, TResult>>`（引数2・3個も同様）
-  - `RegisterPooled` で取得するフィールドは、`Factory<…>` でなく `PooledFactory<…>` にする。
-- **破壊的変更:** `RegisterPooled()` は、新しい `PooledSpawnerInjector` を返す。`Factory<…>` を受け取る `SpawnerInjector`（`Register()`）と型が分かれるので、プールの有無と Factory の型の取り違えはコンパイルエラーになる。素のデリゲート（`Inject(out Func<…>)`、`Inject(out Action<…>)`）の受け取りは、両方の Injector で従来どおり使える。
-- Baker は、Factory の型引数が `Action` / `Func`（引数0〜3個）でないときと、独自のデリゲート型のとき、エラーにする。`[MoldArgument]` との照合は、デリゲートの引数（`Func` の戻り値の型を除く）で行う。
+- **破壊的変更:** Factory の型を、デリゲートを包む2型にそろえた。`Factory<TDelegate>`（生成のたびに個体を作る。使用終了で破棄）と `PooledFactory<TDelegate>`（プールした個体を再利用する。使用終了でプールへ戻る）で、`TDelegate` は `Action` 系列か `Func` 系列（引数0〜3個）。呼び出しはどちらも `factory.Spawn(引数)` のまま（`Spawn` はデリゲート型のプロパティ）。
+- **破壊的変更:** `RegisterPooled` を廃止し、`Register()` だけにした。プールの有無はフィールドの型で決まり、プール固有の設定は `PooledFactory` の `Inject` の引数（`maxRetained`、既定 64）で渡す。`Register(GameObject prefab)`（移行用）も同じ。素のデリゲートで受け取る `Inject(out Func<…>)` / `Inject(out Action<…>)` は、プールしない。
+- **破壊的変更:** `ReleaseRequest` を `EndRequest` に、`LifecycleEventHub.Release` を `LifecycleEventHub.End` に改名した。使用を終える要求で、返却か破棄かは生成側の宣言で決まる（`PooledFactory` はプールへ返却、`Factory` と置いた Mold は破棄）。個体は自分の生成方法を知らなくてよい。`DestroyRequest` は、プールせず必ず破棄する要求のまま。`IReleasable.Release`（後始末）とは別のもの。
+- Baker は、Factory の型引数が `Action` / `Func`（引数0〜3個）でないとき、独自のデリゲート型のときにエラーにする。`[MoldArgument]` との照合は、デリゲートの引数（`Func` の戻り値の型を除く）で行う。
+- 親がプール対象のときの子の扱いを、契約にした（テストを追加）。親の返却で全ての子が先に終了し、`PooledFactory` の子は自分のプールへ戻り、`Factory` の子は破棄される。親は使用のたびに `Spawn` を呼び直す（再開は手動）。子を残して自動で再開する機能は無い。
+
+| 旧 | 新 |
+|---|---|
+| `ActionFactory` / `ActionFactory<T1>` / `<T1,T2>` / `<T1,T2,T3>` | `Factory<Action>` / `Factory<Action<T1>>` / `Factory<Action<T1,T2>>` / `Factory<Action<T1,T2,T3>>` |
+| `Factory<TResult>` / `<T1,TResult>` / `<T1,T2,TResult>` / `<T1,T2,T3,TResult>` | `Factory<Func<TResult>>` / `Factory<Func<T1,TResult>>` / `Factory<Func<T1,T2,TResult>>` / `Factory<Func<T1,T2,T3,TResult>>` |
+| `RegisterPooled(n)` で受け取る `Factory<…>` | `PooledFactory<…>`、`Register().Inject(out factory, maxRetained: n)` |
+| `RegisterPooled()` | `Register()` と `PooledFactory<…>` |
+| `ReleaseRequest` / `hub.Release` | `EndRequest` / `hub.End` |
 
 ## 0.4.0
 

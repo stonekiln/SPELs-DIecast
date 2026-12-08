@@ -44,7 +44,7 @@ namespace DIecast.Editor
             foreach (LeafScope child in firstOwner.GetComponentsInChildren<LeafScope>(true))
                 Assert.That(child.Parent, Is.SameAs(firstOwner));
             Assert.That(firstMold.Components[0].gameObject, Is.SameAs(firstMold.gameObject));
-            a.Events.Release.OnNext(new());
+            a.Events.End.OnNext(new());
             LeafView reused = first.First.Spawn(new Payload("reused"));
             Assert.That(reused, Is.SameAs(a));
             Assert.That(reused.Argument.Name, Is.EqualTo("reused"));
@@ -129,8 +129,8 @@ namespace DIecast.Editor
             public PooledFactory<Func<Payload, LeafView>> Second => second;
             public void SpawnConfigure(SpawnerBuilder builder)
             {
-                builder.RegisterPooled().Inject(out first, nameof(first));
-                builder.RegisterPooled().Inject(out second, nameof(second));
+                builder.Register().Inject(out first, nameof(first));
+                builder.Register().Inject(out second, nameof(second));
             }
         }
     }

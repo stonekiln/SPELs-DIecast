@@ -1,5 +1,6 @@
 using DIecast.Lifetimes;
 using DIecast.Prefabs;
+using System;
 using DIecast.Scopes;
 using R3;
 using UnityEngine;
@@ -11,7 +12,7 @@ namespace DIecast.Tests.InputSample
     public sealed class InputDemoPlayer : MonoBehaviour, ISubscriberComponent, ILifetimeSpawner
     {
         [Mold("InputDemo/Menu")]
-        Factory<InputDemoMenu> menuFactory;
+        Factory<Func<InputDemoMenu>> menuFactory;
 
         InputMapLender input;
         InputDemoMenu menu;
