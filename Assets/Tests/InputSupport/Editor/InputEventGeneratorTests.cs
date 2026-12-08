@@ -52,9 +52,16 @@ namespace DIecast.Tests.InputSupport.Editor
         public void PassThroughAndUntypedValueAreSkippedWithWarnings()
         {
             InputEventGenerator.Result result = InputEventGenerator.Build(asset, "Sample", "Game.Input");
-            Assert.That(result.Warnings.Count, Is.EqualTo(2));
             Assert.That(result.Warnings.Any(warning => warning.StartsWith("Gameplay/Raw")), Is.True);
             Assert.That(result.Warnings.Any(warning => warning.StartsWith("Gameplay/Untyped")), Is.True);
+        }
+
+        [Test]
+        public void GeneratorReportsBindingsSharedByTwoMaps()
+        {
+            var warnings = InputEventGenerator.Build(asset, "Sample", "Game.Input").Warnings;
+            Assert.That(warnings.Count(warning =>
+                warning.Contains("Gameplay") && warning.Contains("main-menu") && warning.Contains("<Keyboard>/enter")), Is.EqualTo(1));
         }
 
         [Test]

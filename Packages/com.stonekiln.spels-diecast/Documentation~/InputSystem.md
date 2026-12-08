@@ -35,10 +35,10 @@
 
 1. `.inputactions` を作り、Assets > SPELs-DIecast > **Generate Input Events** を実行する（`<名前>InputEvents.cs`・`<名前>InputBridge.cs`・`<名前>InputLifetime.cs` ができる。MonoBehaviour は Prefab に保存するので、型ごとに別ファイル。名前空間は資産ごとに `<ルート>.<名前>Input` となり、別の資産に同名の Map・Action があってもぶつからない。`.inputactions` を直すと自動で作り直される）。
 2. Mold の Prefab を作り、`MoldMetadata` のスコープ型で、生成された `<名前>InputLifetime` を選ぶ。
-3. 子の GameObject に `InputSystemHost`（資産を設定）、生成された `<名前>InputBridge`、`InputMapRequester`（借りる Map 名）を付ける。
+3. 子の GameObject に `InputSystemHost`（資産を設定）、生成された `<名前>InputBridge`、`InputMapRequester` を付ける。Requester の Action Reference に Host と同じ資産を指定すると、借りる Map 名を一覧から選べる。
 4. 入力を使うスコープ（Stage など）を、この Mold の子に置く。そこから `EventPort<GameplayConfirmInputEvent>` などを注入して購読する。
 
-生成の対象は、Button 型（位相だけ）と、Value 型で `expectedControlType` が Axis・Integer・Vector2・Vector3 のもの。PassThrough と型の決まらない Value は生成せず、警告を出します（手書きの橋渡しで扱う）。
+生成の対象は、Button 型（位相だけ）と、Value 型で `expectedControlType` が Axis・Integer・Vector2・Vector3 のもの。PassThrough と型の決まらない Value は生成せず、警告を出します（手書きの橋渡しで扱う）。複数の Map で同じバインドパスが見つかると、生成時に Map 名とパスを Console に表示します。
 
 ## 規則
 
@@ -92,7 +92,19 @@ confirmEvents
 
 ### 6. R3 で合成する
 
-イベントは R3 の Observable なので、受け取った後は R3 の演算子が使えます。例: 移動の Started と Canceled から「動いているか」の状態を作る、決定キーを一定時間のあいだ無視する（`ThrottleFirst`）。入力の時間に依存する処理（長押し・ダブルタップ・連続値のなめらかさ）は Input System の Interaction・Processor に任せます。
+`using System;` と `using R3;` を指定します。たとえば、別々の入力ストリームが同じ型の決定イベントを出す場合は、`Observable.Merge` でまとめられます。`canConfirm` は決定が可能かを表す初期値付きの `BehaviorSubject<bool>` です。R3 1.3.1 で次のように合成できます。
+
+```csharp
+Observable.Merge(keyboardConfirmEvents, gamepadConfirmEvents)
+    .Where(input => input.Phase == InputPhase.Performed)
+    .WithLatestFrom(canConfirm, (_, allowed) => allowed)
+    .Where(allowed => allowed)
+    .ThrottleFirst(TimeSpan.FromMilliseconds(200))
+    .Subscribe(_ => cardInvokeEvents.OnNext(new CardInvokeEvent()))
+    .AddTo(context.Lifetime);
+```
+
+許可された最初の決定を即時に流し、続く 200 ms の決定を抑えます。1 つの Action にキーボードとゲームパッドを両方 bind する場合は、その Action のイベントをそのまま使えます。長押しやダブルタップの認識は Input System の Interaction で設定します。
 
 ## 自分で橋渡しを書く
 

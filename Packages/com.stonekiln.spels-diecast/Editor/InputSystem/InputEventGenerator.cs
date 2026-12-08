@@ -33,6 +33,12 @@ namespace DIecast.Editor.InputSystem
         public static Result Build(InputActionAsset asset, string baseName, string namespaceName)
         {
             var result = new Result();
+            foreach (InputBindingOverlap overlap in InputBindingOverlap.Find(asset, null))
+            {
+                result.Warnings.Add(overlap.HigherMap + " / " + overlap.LowerMap + ": " + overlap.Path
+                    + " が重複しています。同時に有効にする場合は InputMapPriority で順位を設定してください。");
+            }
+
             var events = new List<(string type, string field, string path, string valueType)>();
             foreach (InputActionMap map in asset.actionMaps)
             {

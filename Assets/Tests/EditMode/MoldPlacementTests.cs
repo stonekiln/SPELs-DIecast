@@ -84,7 +84,7 @@ namespace DIecast.Editor
         {
             GameObject unbaked = Instantiate(MakePrefab(prefabFolder, "Unbaked", null));
             Assert.That(Assert.Throws<BuildFailedException>(() => MoldBaker.SceneComponents(scene, out _)).Message,
-                Does.Contain("スコープ型が未設定"));
+                Does.Contain("MoldMetadata が付いていません"));
             Object.DestroyImmediate(unbaked);
 
             GameObject placed = Instantiate(MakePrefab(prefabFolder, "Mold", typeof(NoArgumentsScope)));
