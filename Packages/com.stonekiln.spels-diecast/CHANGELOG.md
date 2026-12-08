@@ -1,5 +1,14 @@
 # 変更履歴
 
+## 0.4.0
+
+- **Input System 連携を追加した（実験的）。** `com.unity.inputsystem` があるときだけコンパイルされる（`DIECAST_INPUT_SYSTEM`）。詳細は `Documentation~/InputSystem.md`。
+  - 核（`Runtime/InputSystem`）: Map の貸出（参照カウント、排他、資産の複製）、Action → `EventPort` の橋渡し、Map の優先順位（`InputMapPriority`、並び順）、押下フィルター（`IInputPressFilter`）、Enable 直後の初期通知の除去、スコープ部品（`InputSystemHost`・`InputSystemLifetime`・`InputMapRequester`）。
+  - UI ゲート（`Runtime/InputSystem.UI`、uGUI が必要）: UI の上で始まったクリックを Map の Action へ通さない。
+  - Editor（`Editor/InputSystem`）: 優先順位の Inspector、Map 名のプルダウン、同じキーを bind した Map の表示と生成時の警告、`.inputactions` からのイベント生成（Assets > SPELs-DIecast > Generate Input Events）。
+  - コア・保存形式の変更はない。Unity での確認は仮想デバイスの範囲。
+- InputSystem サンプルを追加した。上の機能を使う最小の例。
+
 ## 0.3.2
 
 - 引数を入力できるのを、シーンに置いた Mold だけにした。Prefab の資産側の Inspector は引数の型の一覧だけを示し、値は入力できない。事前生成のたびに、資産側のスロットの「入力済み」の印を外すので、置いた Mold が Prefab の値を引き継いで入力済みに見えることはない。Factory で生成するときは、これまでどおり `Spawn` の引数だけが使われる。既に Prefab 側へ入力していた既定値は、次の事前生成で外れる。

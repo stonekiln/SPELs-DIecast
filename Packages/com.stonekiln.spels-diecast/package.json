@@ -1,6 +1,6 @@
 {
   "name": "com.stonekiln.spels-diecast",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "displayName": "SPELs-DIecast",
   "description": "VContainer の DI と R3 のイベントの上に、個体ごとのスコープ（Scopes）、Prefab の事前生成と Factory（Prefabs）、型付きイベント通信（Events）、使用期間とプーリング（Lifetimes）を載せた Unity 用フレームワーク。",
   "unity": "6000.3",
@@ -27,6 +27,11 @@
       "displayName": "Basic",
       "description": "スコープ・イベント・Mold を1つずつ使う最小の例",
       "path": "Samples~/Basic"
+    },
+    {
+      "displayName": "InputSystem",
+      "description": "新 Input System の Action を、Map の貸出とイベントへつなぐ最小の例（Input System が必要）",
+      "path": "Samples~/InputSystem"
     }
   ]
 }
