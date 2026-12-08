@@ -235,7 +235,10 @@ namespace DIecast.Editor
             return GeneratedRoot + "/Catalog_" + AssetDatabase.AssetPathToGUID(scene.path) + ".asset";
         }
 
-        internal static MonoBehaviour[] SceneComponents(Scene scene, out MoldPlacement[] placedMolds)
+        // forBuild はビルドに残らないものを除く。builtRoots は、ビルドが渡す Prefab の情報が無いシーンを調べるときの、
+        // 置いた Mold の根と元の資産パス（保存したシーンを調べた結果）。
+        internal static MonoBehaviour[] SceneComponents(Scene scene, out MoldPlacement[] placedMolds,
+            bool forBuild = false, IReadOnlyDictionary<GameObject, string> builtRoots = null)
         {
             var components = new List<MonoBehaviour>();
             var placements = new List<MoldPlacement>();
@@ -248,14 +251,18 @@ namespace DIecast.Editor
             void Visit(Transform node, MoldMetadata parent, string parentAssetPath)
             {
                 GameObject instance = node.gameObject;
-                if (IsDontSave(instance)) return;
+                if (IsDontSave(instance) || (forBuild && IsEditorOnly(instance))) return;
                 // 置いた Mold の中で、Prefab の入れ子として入っている Mold は、親の部品として平坦化できず、
                 // 子スコープにもならない。曖昧に動かすより、Mold を PrefabRoot の外へ出すよう止める。
                 string nestedMoldPath = parent ? NestedMoldAssetPath(instance, prefabFolder) : null;
                 if (nestedMoldPath != null)
                     throw new BuildFailedException(scene.path + ": " + HierarchyPath(node) + ": 配置した Mold の中に Mold（" + nestedMoldPath
                         + "）が Prefab の入れ子として入っています。入れ子にする Prefab は " + PrefabRoot + " の外へ移すか、シーンに独立して置いてください。");
-                string moldAssetPath = PlacedMoldAssetPath(instance, prefabFolder);
+                string moldAssetPath;
+                if (builtRoots == null)
+                    moldAssetPath = PlacedMoldAssetPath(instance, prefabFolder);
+                else
+                    builtRoots.TryGetValue(instance, out moldAssetPath);
                 if (moldAssetPath != null)
                 {
                     var metadata = instance.GetComponent<MoldMetadata>();
@@ -270,7 +277,7 @@ namespace DIecast.Editor
                     if (component is MoldMetadata || component is MoldSceneBootstrap || (component && IsDontSave(component))) continue;
                     if (!parent)
                         components.Add(component);
-                    else if (!component || !PrefabUtility.GetCorrespondingObjectFromSourceAtPath(component, parentAssetPath))
+                    else if (builtRoots == null && (!component || !PrefabUtility.GetCorrespondingObjectFromSourceAtPath(component, parentAssetPath)))
                         throw new BuildFailedException(scene.path + ": " + HierarchyPath(node) + ": 配置した Mold の部品は元の Prefab に追加してください。");
                 }
                 foreach (Transform child in node)
@@ -280,6 +287,42 @@ namespace DIecast.Editor
 
         static bool IsDontSave(UnityEngine.Object item)
             => (item.hideFlags & (HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild)) != 0;
+
+        static bool IsEditorOnly(GameObject instance) => instance.CompareTag("EditorOnly");
+
+        // ビルド中に渡されるシーンは Prefab の情報が外れていて、置いた Mold を見分けられない。
+        // 保存したシーンをプレビューで開いて調べ（Prefab の検査もここで行う）、渡されたシーンの同じ位置に対応させる。
+        static Dictionary<GameObject, string> BuiltPlacedMolds(Scene built)
+        {
+            Scene source = EditorSceneManager.OpenPreviewScene(built.path);
+            try
+            {
+                SceneComponents(source, out MoldPlacement[] placements, forBuild: true);
+                return placements.ToDictionary(placement => Counterpart(placement.Metadata.transform, built),
+                    placement => PlacedMoldAssetPath(placement.Metadata.gameObject, PrefabRoot + "/"));
+            }
+            finally { EditorSceneManager.ClosePreviewScene(source); }
+        }
+
+        // ビルドは EditorOnly などのオブジェクトを取り除くので、両方のシーンとも、残るものだけを数えて位置を合わせる。
+        static GameObject Counterpart(Transform source, Scene built)
+        {
+            IEnumerable<GameObject> sourceSiblings = source.parent
+                ? source.parent.Cast<Transform>().Select(child => child.gameObject)
+                : source.gameObject.scene.GetRootGameObjects();
+            IEnumerable<GameObject> builtSiblings = source.parent
+                ? Counterpart(source.parent, built).transform.Cast<Transform>().Select(child => child.gameObject)
+                : built.GetRootGameObjects();
+            int position = sourceSiblings.Where(IsBuilt).ToList().IndexOf(source.gameObject);
+            GameObject found = builtSiblings.Where(IsBuilt).ElementAtOrDefault(position);
+            if (!found || found.name != source.name)
+                throw new BuildFailedException(built.path + ": " + HierarchyPath(source)
+                    + ": ビルド中のシーンと保存したシーンの階層が一致しないため、置いた Mold を特定できません。"
+                    + "SPELs-DIecast より先にシーンの階層を変えるビルド処理がないか確認してください。");
+            return found;
+
+            static bool IsBuilt(GameObject instance) => !IsDontSave(instance) && !IsEditorOnly(instance);
+        }
 
         // 置いた Mold とは、シーンへ直接置いた Prefab インスタンスの根で、元が PrefabRoot 配下のもの。
         // 別の Prefab の中に入れ子で入っているインスタンス（例: PlayerMock の中の psb）は、
@@ -335,7 +378,8 @@ namespace DIecast.Editor
 
         static void BakeScene(Scene scene, Dictionary<string, string> index, IReadOnlyDictionary<string, Type[]> argumentsByPath, bool stamp = true)
         {
-            MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements);
+            // stamp しないのは PrepareBuild だけ。カタログをビルドに残るものと揃える。
+            MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements, forBuild: !stamp);
             FactoryBinding[] bindings = Bindings(components, argumentsByPath);
             FactoryBinding[] sceneBindings = bindings.Concat(placements.SelectMany(placement => placement.Metadata.Bindings)).ToArray();
             Dictionary<string, MoldMetadata> prefabs = index.ToDictionary(pair => pair.Key,
@@ -432,7 +476,8 @@ namespace DIecast.Editor
             PrefabCatalog catalog = AssetDatabase.LoadAssetAtPath<PrefabCatalog>(CatalogPath(scene));
             if (!catalog) throw new BuildFailedException("先にMoldBaker.PrepareBuild(options.scenes)を実行してください: " + scene.path);
             Dictionary<string, string> index = Index();
-            MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements);
+            MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements,
+                forBuild: true, builtRoots: BuiltPlacedMolds(scene));
             FactoryBinding[] roots = Bindings(components, ArgumentDeclarations(index));
             Dictionary<string, MoldMetadata> prefabs = index.ToDictionary(pair => pair.Key,
                 pair => AssetDatabase.LoadAssetAtPath<GameObject>(pair.Value).GetComponent<MoldMetadata>(), StringComparer.Ordinal);

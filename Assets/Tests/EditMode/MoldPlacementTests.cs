@@ -80,6 +80,40 @@ namespace DIecast.Editor
         }
 
         [Test]
+        public void BuildKeepsPlacementsAfterPrefabLinksAndEditorOnlyObjectsAreStripped()
+        {
+            GameObject mold = MakePrefab(prefabFolder, "Mold", typeof(NoArgumentsScope));
+            GameObject removedRoot = MakeObject("Editor only");
+            removedRoot.tag = "EditorOnly";
+            GameObject holder = MakeObject("Holder");
+            GameObject removedSibling = Instantiate(mold, holder.transform);
+            removedSibling.tag = "EditorOnly";
+            GameObject plain = MakeObject("Mold");
+            plain.transform.SetParent(holder.transform);
+            plain.AddComponent<MoldInspectorDemoView>();
+            GameObject parent = Instantiate(mold, holder.transform);
+            GameObject child = Instantiate(mold, parent.transform);
+            string scenePath = sceneFolder + "/Stripped.unity";
+            Assert.That(EditorSceneManager.SaveScene(scene, scenePath), Is.True);
+            catalogPath = MoldBaker.GeneratedRoot + "/Catalog_" + AssetDatabase.AssetPathToGUID(scenePath) + ".asset";
+            MoldBaker.PrepareBuild(new[] { scenePath });
+
+            // ビルドが渡すシーンと同じく、EditorOnly を取り除き、Prefab のつながりを外す。
+            Object.DestroyImmediate(removedRoot);
+            Object.DestroyImmediate(removedSibling);
+            PrefabUtility.UnpackPrefabInstance(parent, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            if (PrefabUtility.IsAnyPrefabInstanceRoot(child))
+                PrefabUtility.UnpackPrefabInstance(child, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            Assert.That(PrefabUtility.IsPartOfPrefabInstance(parent) || PrefabUtility.IsPartOfPrefabInstance(child), Is.False);
+
+            MoldBaker.ProcessScene(scene);
+            var metadata = scene.GetRootGameObjects().Single(instance => instance.GetComponent<MoldSceneBootstrap>()).GetComponent<MoldMetadata>();
+            Assert.That(metadata.PlacedMolds.Select(placement => placement.Metadata.gameObject), Is.EqualTo(new[] { parent, child }));
+            Assert.That(metadata.PlacedMolds[1].Parent, Is.SameAs(parent.GetComponent<MoldMetadata>()));
+            Assert.That(metadata.Components, Is.EqualTo(new MonoBehaviour[] { plain.GetComponent<MoldInspectorDemoView>() }));
+        }
+
+        [Test]
         public void PlacedMoldsAreRecognizedWithoutMetadataAndRejectSceneAddedComponents()
         {
             GameObject unbaked = Instantiate(MakePrefab(prefabFolder, "Unbaked", null));
