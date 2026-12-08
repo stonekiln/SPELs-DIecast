@@ -6,8 +6,13 @@ using UnityEngine.InputSystem;
 namespace DIecast.Events
 {
     /// <summary>
-    /// Map の有効化を「貸出」で管理する。借りた側が使用期間の終わりに返し、貸出の台帳（<see cref="InputLeaseTable"/>）が有効にする Map を決める。
-    /// 資産は複製して持つ。元の資産を直接 Enable すると、同じ資産を参照する別の場所（EventSystem の入力モジュールなど）と有効状態が共有される。
+    /// Map の有効化を「貸出」で管理し、Action の通知を購読者へ配る。
+    /// - 借りた側が使用期間の終わりに返し、貸出の台帳（<see cref="InputLeaseTable"/>）が有効にする Map を決める。
+    /// - 各 Action は、この型が1回だけ購読する。押下の持ち主（通すか）を最初の通知で1回決め、購読者へ同じ結果を配る。
+    ///   購読者ごとに判定が割れたり、後から購読した側にだけ canceled が届いたりしない。
+    /// - 資産は複製して持つ。元の資産を直接 Enable すると、同じ資産を参照する別の場所（EventSystem の入力モジュールなど）と有効状態が共有される。
+    /// - Map の Enable/Disable は、Input System の更新（Update）の最中なら、その更新の後まで待つ。
+    ///   更新の途中で有効な Map の集合が変わると、同じ押下を受ける Action の間で判定が食い違うため。
     /// </summary>
     public sealed class InputMapLeases : IDisposable
     {
@@ -19,9 +24,11 @@ namespace DIecast.Events
         readonly HashSet<(string map, InputControl control)> heldAtEnable = new();
         // 押下ごとの判定。最初の通知で通すかを決め、その Action の canceled まで保つ。
         readonly Dictionary<InputAction, bool> blocked = new();
+        readonly Dictionary<InputAction, ActionHub> hubs = new();
         readonly List<IInputPressFilter> filters = new();
         InputMapPriority priority;
-        bool waitingForUpdate;
+        bool inUpdate;
+        bool applyPending;
         bool disposed;
 
         public InputMapLeases(InputActionAsset source, InputMapPriority priority = null)
@@ -30,6 +37,8 @@ namespace DIecast.Events
             asset = UnityEngine.Object.Instantiate(source);
             this.priority = priority;
             table.Changed += Apply;
+            InputSystem.onBeforeUpdate += BeforeUpdate;
+            InputSystem.onAfterUpdate += AfterUpdate;
         }
 
         public InputMapPriority Priority { get => priority; set => priority = value; }
@@ -63,16 +72,37 @@ namespace DIecast.Events
         {
             if (filter == null) throw new ArgumentNullException(nameof(filter));
             filters.Add(filter);
-            return new FilterHandle(this, filter);
+            return new Handle(() => filters.Remove(filter));
         }
 
         /// <summary>
-        /// Action の通知をゲームへ流してよいか。橋渡しがコールバックの中で呼ぶ。
-        /// 押下の最初の通知で通すかを決め、その押下の離し（canceled）まで同じ結果にする。
-        /// 通さない理由: Enable 時点で押されていたコントロールの初期通知 / 優先する Map が同じコントロールを受けている / フィルターが止めた。
+        /// Action の通知を購読する。通すかの判定（初期通知・優先順位・フィルター）を通った通知だけが届く。
+        /// 同じ Action を何か所で購読してもよく、判定は1回で共有される。canceled は、その購読者に押下が届いていたときだけ届く。
         /// </summary>
-        public bool Allows(InputAction action, InputPhase phase, InputAction.CallbackContext context)
+        public IDisposable Subscribe(InputAction action, Action<InputPhase, InputAction.CallbackContext> handler)
         {
+            if (disposed) throw new ObjectDisposedException(nameof(InputMapLeases));
+            if (action == null) throw new ArgumentNullException(nameof(action));
+            if (handler == null) throw new ArgumentNullException(nameof(handler));
+            if (!hubs.TryGetValue(action, out ActionHub hub))
+            {
+                hub = new ActionHub(this, action);
+                hubs[action] = hub;
+            }
+            return hub.Add(handler);
+        }
+
+        void Dispatch(ActionHub hub, InputPhase phase, InputAction.CallbackContext context)
+        {
+            if (!Allows(hub.Action, phase, context)) return;
+            hub.Deliver(phase, context);
+        }
+
+        // 押下の最初の通知で通すかを決め、その押下の離し（canceled）まで同じ結果にする。
+        // PassThrough は離しの通知が無いので、通知ごとに決める（決めた結果を持ち越さない）。
+        bool Allows(InputAction action, InputPhase phase, InputAction.CallbackContext context)
+        {
+            if (action.type == InputActionType.PassThrough) return !Decide(action, context);
             if (!blocked.TryGetValue(action, out bool isBlocked))
             {
                 isBlocked = Decide(action, context);
@@ -82,6 +112,7 @@ namespace DIecast.Events
             return !isBlocked;
         }
 
+        // 通さない理由: Enable 時点で押されていたコントロールの初期通知 / 優先する Map が同じコントロールを受けている / フィルターが止めた。
         bool Decide(InputAction action, InputAction.CallbackContext context)
         {
             string mapName = action.actionMap?.name;
@@ -127,7 +158,30 @@ namespace DIecast.Events
             asset.FindActionMap(mapName, throwIfNotFound: true);
         }
 
+        void BeforeUpdate() => inUpdate = true;
+
+        void AfterUpdate()
+        {
+            inUpdate = false;
+            // 初期通知は Enable の次の Update に届くので、その Update の後で記憶を捨てる。更新の後に Enable する分は、この後に記憶する。
+            heldAtEnable.Clear();
+            if (!applyPending) return;
+            applyPending = false;
+            ApplyNow();
+        }
+
         void Apply()
+        {
+            if (disposed) return;
+            if (inUpdate)
+            {
+                applyPending = true;
+                return;
+            }
+            ApplyNow();
+        }
+
+        void ApplyNow()
         {
             if (disposed) return;
             var wanted = new HashSet<string>(table.ActiveMaps());
@@ -138,7 +192,7 @@ namespace DIecast.Events
                 enabledMaps.Remove(mapName);
                 InputActionMap map = asset.FindActionMap(mapName, throwIfNotFound: true);
                 map.Disable();
-                // Disable は canceled を同期で出すが、購読が先に外れていると橋渡しは呼ばれない。残った判定を捨てる。
+                // Disable は canceled を同期で出すが、購読が先に外れていると配られない。残った判定を捨てる。
                 foreach (InputAction action in map.actions) blocked.Remove(action);
                 heldAtEnable.RemoveWhere(held => held.map == mapName);
             }
@@ -161,17 +215,6 @@ namespace DIecast.Events
                     if (controls[index].IsActuated()) heldAtEnable.Add((mapName, controls[index]));
                 }
             }
-            if (heldAtEnable.Count == 0 || waitingForUpdate) return;
-            waitingForUpdate = true;
-            InputSystem.onAfterUpdate += Settle;
-        }
-
-        // 初期通知は Enable の次の Update に届くので、その Update の後で記憶を捨てる。
-        void Settle()
-        {
-            InputSystem.onAfterUpdate -= Settle;
-            waitingForUpdate = false;
-            heldAtEnable.Clear();
         }
 
         public void Dispose()
@@ -179,8 +222,10 @@ namespace DIecast.Events
             if (disposed) return;
             disposed = true;
             table.Changed -= Apply;
-            if (waitingForUpdate) InputSystem.onAfterUpdate -= Settle;
-            waitingForUpdate = false;
+            InputSystem.onBeforeUpdate -= BeforeUpdate;
+            InputSystem.onAfterUpdate -= AfterUpdate;
+            foreach (ActionHub hub in new List<ActionHub>(hubs.Values)) hub.Close();
+            hubs.Clear();
             if (!asset) return;
             asset.Disable();
             // EditMode の試験でも呼べるよう、再生中でなければ即時に破棄する。
@@ -188,23 +233,92 @@ namespace DIecast.Events
             else UnityEngine.Object.DestroyImmediate(asset);
         }
 
-        sealed class FilterHandle : IDisposable
+        sealed class Handle : IDisposable
         {
-            InputMapLeases owner;
-            readonly IInputPressFilter filter;
-
-            public FilterHandle(InputMapLeases owner, IInputPressFilter filter)
-            {
-                this.owner = owner;
-                this.filter = filter;
-            }
+            Action release;
+            public Handle(Action release) => this.release = release;
 
             public void Dispose()
             {
-                InputMapLeases current = owner;
-                if (current == null) return;
-                owner = null;
-                current.filters.Remove(filter);
+                Action current = release;
+                release = null;
+                current?.Invoke();
+            }
+        }
+
+        /// <summary>1つの Action の購読を1回にまとめ、購読者へ配る。</summary>
+        sealed class ActionHub
+        {
+            sealed class Entry
+            {
+                public Action<InputPhase, InputAction.CallbackContext> Handler;
+                public bool ReceivedPress;
+                public bool Removed;
+            }
+
+            readonly InputMapLeases owner;
+            readonly List<Entry> entries = new();
+            readonly Action<InputAction.CallbackContext> started;
+            readonly Action<InputAction.CallbackContext> performed;
+            readonly Action<InputAction.CallbackContext> canceled;
+            bool closed;
+
+            public InputAction Action { get; }
+
+            public ActionHub(InputMapLeases owner, InputAction action)
+            {
+                this.owner = owner;
+                Action = action;
+                started = context => owner.Dispatch(this, InputPhase.Started, context);
+                performed = context => owner.Dispatch(this, InputPhase.Performed, context);
+                canceled = context => owner.Dispatch(this, InputPhase.Canceled, context);
+                action.started += started;
+                action.performed += performed;
+                action.canceled += canceled;
+            }
+
+            public IDisposable Add(Action<InputPhase, InputAction.CallbackContext> handler)
+            {
+                var entry = new Entry { Handler = handler };
+                entries.Add(entry);
+                return new Handle(() => Remove(entry));
+            }
+
+            void Remove(Entry entry)
+            {
+                entry.Removed = true;
+                entries.Remove(entry);
+                if (entries.Count == 0) Close();
+            }
+
+            public void Deliver(InputPhase phase, InputAction.CallbackContext context)
+            {
+                // 配っている途中で購読が増減してもよいよう、写しを回す。
+                foreach (Entry entry in entries.ToArray())
+                {
+                    if (entry.Removed) continue;
+                    if (phase == InputPhase.Canceled)
+                    {
+                        if (!entry.ReceivedPress) continue;
+                        entry.ReceivedPress = false;
+                    }
+                    else
+                    {
+                        entry.ReceivedPress = true;
+                    }
+                    entry.Handler(phase, context);
+                }
+            }
+
+            public void Close()
+            {
+                if (closed) return;
+                closed = true;
+                Action.started -= started;
+                Action.performed -= performed;
+                Action.canceled -= canceled;
+                owner.blocked.Remove(Action);
+                owner.hubs.Remove(Action);
             }
         }
     }

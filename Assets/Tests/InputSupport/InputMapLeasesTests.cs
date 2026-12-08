@@ -1,6 +1,7 @@
 using DIecast.Events;
 using DIecast.Lifetimes;
 using NUnit.Framework;
+using R3;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -257,6 +258,93 @@ namespace DIecast.Tests.InputSupport
 
             usage.Dispose();
             Assert.That(log, Is.Empty);
+        }
+
+        [Test]
+        public void TwoSubscribersOfTheSameActionSeeTheSameStream()
+        {
+            var second = new List<string>();
+            Publish("Gameplay/Confirm", "first");
+            leases.Subscribe(leases.Find("Gameplay/Confirm"), (phase, _) => second.Add("second " + phase));
+            leases.Acquire(InputSupportAsset.Gameplay).AddTo(usage);
+            InputSystem.Update();
+
+            PressAndUpdate(keyboard.enterKey);
+            ReleaseAndUpdate(keyboard.enterKey);
+            Assert.That(second, Is.EqualTo(new[] { "second Started", "second Performed", "second Canceled" }));
+            Assert.That(log, Is.EqualTo(new[] { "first Started", "first Performed", "first Canceled" }));
+        }
+
+        [Test]
+        public void LateSubscriberDoesNotReceiveCanceledWithoutAPress()
+        {
+            Publish("Gameplay/Confirm", "first");
+            leases.Acquire(InputSupportAsset.Gameplay).AddTo(usage);
+            InputSystem.Update();
+            PressAndUpdate(keyboard.enterKey);
+
+            var late = new List<string>();
+            leases.Subscribe(leases.Find("Gameplay/Confirm"), (phase, _) => late.Add(phase.ToString()));
+            ReleaseAndUpdate(keyboard.enterKey);
+            Assert.That(late, Is.Empty, "押下を受けていない購読者に、離しだけは届けない");
+        }
+
+        [Test]
+        public void ReleasingTheHigherMapInsideItsOwnCallbackDoesNotLeakToTheLowerMap()
+        {
+            // 下位の Map を後から借りる（Action の購読順で下位が後になる）。上位が自分のコールバックで貸出を返しても、同じ押下は下位へ流れない。
+            IDisposable menuLease = null;
+            leases.Subscribe(leases.Find("Menu/Confirm"), (phase, _) =>
+            {
+                if (phase == InputPhase.Started) menuLease.Dispose();
+            });
+            Publish("Gameplay/Confirm", "gameplay");
+            menuLease = leases.Acquire(InputSupportAsset.Menu);
+            leases.Acquire(InputSupportAsset.Gameplay).AddTo(usage);
+            InputSystem.Update();
+
+            PressAndUpdate(keyboard.enterKey);
+            ReleaseAndUpdate(keyboard.enterKey);
+            Assert.That(log, Is.Empty);
+            Assert.That(leases.IsActive(InputSupportAsset.Menu), Is.False, "返却は更新の後に反映される");
+        }
+
+        [Test]
+        public void PassThroughPressBlockedOnceIsNotBlockedForever()
+        {
+            var filter = new SwitchFilter { Block = true };
+            leases.AddFilter(filter).AddTo(usage);
+            Publish("Gameplay/Raw", "raw");
+            leases.Acquire(InputSupportAsset.Gameplay).AddTo(usage);
+            InputSystem.Update();
+
+            PressAndUpdate(keyboard.f1Key);
+            ReleaseAndUpdate(keyboard.f1Key);
+            Assert.That(log, Is.Empty);
+
+            filter.Block = false;
+            PressAndUpdate(keyboard.f1Key);
+            Assert.That(log, Does.Contain("raw Performed"), "PassThrough は通知ごとに判定する");
+        }
+
+        [Test]
+        public void ResumeRequestedInsideACallbackStillDropsTheHeldKey()
+        {
+            Publish("Gameplay/Fire", "fire");
+            Publish("Menu/Cancel", "cancel");
+            leases.Acquire(InputSupportAsset.Gameplay).AddTo(usage);
+            IDisposable menu = leases.AcquireExclusive(InputSupportAsset.Menu);
+            InputSystem.Update();
+            Press(keyboard.spaceKey);
+            // 押している間に、入力のコールバックの中で排他を返す。
+            leases.Subscribe(leases.Find("Menu/Cancel"), (phase, _) =>
+            {
+                if (phase == InputPhase.Started) menu.Dispose();
+            });
+            PressAndUpdate(keyboard.escapeKey);
+            InputSystem.Update();
+
+            Assert.That(log, Does.Not.Contain("fire Started"), "再開時に押しっぱなしだったキーは初期状態として捨てる");
         }
 
         [Test]

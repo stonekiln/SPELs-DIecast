@@ -18,6 +18,7 @@ namespace DIecast.Tests.InputSupport
             gameplay.AddAction("Confirm", InputActionType.Button, "<Keyboard>/enter");
             gameplay.AddAction("Fire", InputActionType.Button, "<Keyboard>/space");
             gameplay.AddAction("Charge", InputActionType.Value, "<Keyboard>/space", expectedControlLayout: "Axis");
+            gameplay.AddAction("Raw", InputActionType.PassThrough, "<Keyboard>/f1");
             gameplay.AddAction("Move", InputActionType.Value, expectedControlLayout: "Vector2").AddBinding("<Gamepad>/leftStick");
             InputActionMap menu = asset.AddActionMap(Menu);
             menu.AddAction("Confirm", InputActionType.Button, "<Keyboard>/enter");

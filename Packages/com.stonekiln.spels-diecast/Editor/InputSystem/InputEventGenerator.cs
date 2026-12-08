@@ -8,13 +8,16 @@ namespace DIecast.Editor.InputSystem
     /// .inputactions から、Action ごとの record イベント・イベントの登録・橋渡しの部品・スコープ型を書き出す。
     /// 対応: Button 型（位相だけ）、Value 型で expectedControlType が Axis（float）・Integer（int）・Vector2・Vector3。
     /// 対象外: PassThrough（位相が定まらないので、手書きの橋渡しで扱う）と、型の決まらない Value。警告を返してスキップする。
-    /// 生成物は文字列として返すだけで、書き込みは呼び出し側（メニュー）が行う。
+    /// 生成物は文字列として返すだけで、書き込みは呼び出し側（メニュー）が行う。出力は型ごとに別ファイル（MonoBehaviour を Prefab に保存できるように）。
     /// </summary>
     public static class InputEventGenerator
     {
         public sealed class Result
         {
-            public string Source;
+            /// <summary>ファイル名の接尾辞（InputEvents.cs など）→ 内容。MonoBehaviour は Prefab に保存するので、型名と同じファイル名で別ファイルにする。</summary>
+            public readonly Dictionary<string, string> Files = new();
+            /// <summary>全ファイルを連結した内容（確認用）。</summary>
+            public string Source => string.Join("\n", Files.Values);
             public readonly List<string> Warnings = new();
             public readonly List<string> EventTypes = new();
         }
@@ -45,7 +48,7 @@ namespace DIecast.Editor.InputSystem
                 }
             }
             foreach (var entry in events) result.EventTypes.Add(entry.type);
-            result.Source = Write(baseName, namespaceName, events);
+            Write(result, baseName, namespaceName, events);
             return result;
         }
 
@@ -65,13 +68,85 @@ namespace DIecast.Editor.InputSystem
             return false;
         }
 
-        static string Write(string baseName, string namespaceName, List<(string type, string field, string path, string valueType)> events)
+        static void Write(Result result, string baseName, string namespaceName,
+            List<(string type, string field, string path, string valueType)> events)
         {
-            var code = new StringBuilder();
-            bool hasNamespace = !string.IsNullOrEmpty(namespaceName);
-            string indent = hasNamespace ? "    " : string.Empty;
-            void Line(string text) => code.AppendLine(text.Length == 0 ? text : indent + text);
+            result.Files["InputEvents.cs"] = Wrap(namespaceName, indent =>
+            {
+                var code = new StringBuilder();
+                foreach (var entry in events)
+                {
+                    string parameters = entry.valueType == null ? "InputPhase Phase" : "InputPhase Phase, " + entry.valueType + " Value";
+                    code.AppendLine(indent + "public record " + entry.type + "(" + parameters + ") : EventObject;");
+                }
+                code.AppendLine();
+                code.AppendLine(indent + "/// <summary>生成したイベントを DI に登録する。</summary>");
+                code.AppendLine(indent + "public class " + baseName + "InputEventInstaller : IInstaller");
+                code.AppendLine(indent + "{");
+                code.AppendLine(indent + "    public void Install(IContainerBuilder builder)");
+                code.AppendLine(indent + "    {");
+                foreach (var entry in events) code.AppendLine(indent + "        builder.RegisterEvent<" + entry.type + ">();");
+                code.AppendLine(indent + "    }");
+                code.AppendLine(indent + "}");
+                return code.ToString();
+            });
 
+            result.Files["InputBridge.cs"] = Wrap(namespaceName, indent =>
+            {
+                var code = new StringBuilder();
+                code.AppendLine(indent + "/// <summary>Action の通知をイベントへ橋渡しする部品。貸出（InputMapRequester など）とは別に置き、どの Map を有効にするかは貸出側で決める。</summary>");
+                code.AppendLine(indent + "public sealed class " + baseName + "InputBridge : MonoBehaviour, ISubscriberComponent");
+                code.AppendLine(indent + "{");
+                code.AppendLine(indent + "    InputMapLeases leases;");
+                foreach (var entry in events) code.AppendLine(indent + "    EventPort<" + entry.type + "> " + entry.field + ";");
+                code.AppendLine();
+                code.AppendLine(indent + "    public void Injection(InjectableResolver resolver)");
+                code.AppendLine(indent + "    {");
+                code.AppendLine(indent + "        resolver.Inject(out leases);");
+                foreach (var entry in events) code.AppendLine(indent + "        resolver.Inject(out " + entry.field + ");");
+                code.AppendLine(indent + "    }");
+                code.AppendLine();
+                code.AppendLine(indent + "    public void Subscribe(SubscriptionContext context)");
+                code.AppendLine(indent + "    {");
+                foreach (var entry in events)
+                {
+                    string create = entry.valueType == null
+                        ? "(phase, _) => new " + entry.type + "(phase)"
+                        : "(phase, input) => new " + entry.type + "(phase, input.ReadValue<" + entry.valueType + ">())";
+                    code.AppendLine(indent + "        InputActionBridge.Publish(leases, leases.Find(\"" + entry.path + "\"), " + entry.field + ",");
+                    code.AppendLine(indent + "            " + create + ").AddTo(context.Lifetime);");
+                }
+                code.AppendLine(indent + "    }");
+                code.AppendLine(indent + "}");
+                return code.ToString();
+            });
+
+            result.Files["InputLifetime.cs"] = Wrap(namespaceName, indent =>
+            {
+                var code = new StringBuilder();
+                code.AppendLine(indent + "/// <summary>この資産用のスコープ型。Mold の Inspector でスコープ型に選び、子に InputSystemHost と " + baseName + "InputBridge を付ける。</summary>");
+                code.AppendLine(indent + "public class " + baseName + "InputLifetime : InputSystemLifetime");
+                code.AppendLine(indent + "{");
+                code.AppendLine(indent + "    protected override void Install(ContainerInstaller installer)");
+                code.AppendLine(indent + "    {");
+                code.AppendLine(indent + "        base.Install(installer);");
+                code.AppendLine(indent + "        installer.Install<" + baseName + "InputEventInstaller>();");
+                code.AppendLine(indent + "    }");
+                code.AppendLine();
+                code.AppendLine(indent + "    protected override void Register(ComponentRegister register)");
+                code.AppendLine(indent + "    {");
+                code.AppendLine(indent + "        base.Register(register);");
+                code.AppendLine(indent + "        register.ComponentInChild<" + baseName + "InputBridge>();");
+                code.AppendLine(indent + "    }");
+                code.AppendLine(indent + "}");
+                return code.ToString();
+            });
+        }
+
+        static string Wrap(string namespaceName, System.Func<string, string> body)
+        {
+            bool hasNamespace = !string.IsNullOrEmpty(namespaceName);
+            var code = new StringBuilder();
             code.AppendLine("// <auto-generated>");
             code.AppendLine("// SPELs-DIecast の Input System 連携が .inputactions から生成した。直接編集せず、Project ウィンドウの");
             code.AppendLine("// 「Assets > SPELs-DIecast > Generate Input Events」で作り直す。");
@@ -88,65 +163,7 @@ namespace DIecast.Editor.InputSystem
                 code.AppendLine("namespace " + namespaceName);
                 code.AppendLine("{");
             }
-
-            foreach (var entry in events)
-            {
-                string parameters = entry.valueType == null ? "InputPhase Phase" : "InputPhase Phase, " + entry.valueType + " Value";
-                Line("public record " + entry.type + "(" + parameters + ") : EventObject;");
-            }
-            Line(string.Empty);
-
-            Line("/// <summary>生成したイベントを DI に登録する。</summary>");
-            Line("public class " + baseName + "InputEventInstaller : IInstaller");
-            Line("{");
-            Line("    public void Install(IContainerBuilder builder)");
-            Line("    {");
-            foreach (var entry in events) Line("        builder.RegisterEvent<" + entry.type + ">();");
-            Line("    }");
-            Line("}");
-            Line(string.Empty);
-
-            Line("/// <summary>Action の通知をイベントへ橋渡しする部品。貸出（InputMapRequester など）とは別に置き、どの Map を有効にするかは貸出側で決める。</summary>");
-            Line("public sealed class " + baseName + "InputBridge : MonoBehaviour, ISubscriberComponent");
-            Line("{");
-            Line("    InputMapLeases leases;");
-            foreach (var entry in events) Line("    EventPort<" + entry.type + "> " + entry.field + ";");
-            Line(string.Empty);
-            Line("    public void Injection(InjectableResolver resolver)");
-            Line("    {");
-            Line("        resolver.Inject(out leases);");
-            foreach (var entry in events) Line("        resolver.Inject(out " + entry.field + ");");
-            Line("    }");
-            Line(string.Empty);
-            Line("    public void Subscribe(SubscriptionContext context)");
-            Line("    {");
-            foreach (var entry in events)
-            {
-                string create = entry.valueType == null
-                    ? "(phase, _) => new " + entry.type + "(phase)"
-                    : "(phase, input) => new " + entry.type + "(phase, input.ReadValue<" + entry.valueType + ">())";
-                Line("        InputActionBridge.Publish(leases, leases.Find(\"" + entry.path + "\"), " + entry.field + ",");
-                Line("            " + create + ").AddTo(context.Lifetime);");
-            }
-            Line("    }");
-            Line("}");
-            Line(string.Empty);
-
-            Line("/// <summary>この資産用のスコープ型。Mold の Inspector でスコープ型に選び、子に InputSystemHost と " + baseName + "InputBridge を付ける。</summary>");
-            Line("public class " + baseName + "InputLifetime : InputSystemLifetime");
-            Line("{");
-            Line("    protected override void Install(ContainerInstaller installer)");
-            Line("    {");
-            Line("        base.Install(installer);");
-            Line("        installer.Install<" + baseName + "InputEventInstaller>();");
-            Line("    }");
-            Line(string.Empty);
-            Line("    protected override void Register(ComponentRegister register)");
-            Line("    {");
-            Line("        base.Register(register);");
-            Line("        register.ComponentInChild<" + baseName + "InputBridge>();");
-            Line("    }");
-            Line("}");
+            code.Append(body(hasNamespace ? "    " : string.Empty));
             if (hasNamespace) code.AppendLine("}");
             return code.ToString();
         }

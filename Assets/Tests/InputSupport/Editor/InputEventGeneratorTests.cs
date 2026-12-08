@@ -70,6 +70,15 @@ namespace DIecast.Tests.InputSupport.Editor
         }
 
         [Test]
+        public void MonoBehavioursAndScopeTypeAreInSeparateFilesNamedAfterTheType()
+        {
+            var files = InputEventGenerator.Build(asset, "Sample", "Game.Input").Files;
+            Assert.That(files.Keys, Is.EquivalentTo(new[] { "InputEvents.cs", "InputBridge.cs", "InputLifetime.cs" }));
+            Assert.That(files["InputBridge.cs"], Does.Contain("class SampleInputBridge").And.Not.Contain("class SampleInputLifetime"));
+            Assert.That(files["InputLifetime.cs"], Does.Contain("class SampleInputLifetime").And.Not.Contain("class SampleInputBridge"));
+        }
+
+        [Test]
         public void EmptyNamespaceGeneratesGlobalTypes()
         {
             string source = InputEventGenerator.Build(asset, "Sample", string.Empty).Source;

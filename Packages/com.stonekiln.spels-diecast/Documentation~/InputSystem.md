@@ -24,7 +24,7 @@
 | `InputSystemHost` | Inspector で **Action 資産**と**優先順位**を設定する部品（Mold の子に付ける） |
 | `InputSystemLifetime` | すぐ使えるスコープ型。貸出と Host を DI に登録する |
 | `InputMapRequester` | Inspector に書いた Map を、使用期間のあいだ借りる部品（排他かどうかの印つき） |
-| `InputActionBridge.Publish` | Action の started / performed / canceled を `EventPort` へ流す |
+| `InputActionBridge.Publish` | Action の started / performed / canceled を `EventPort` へ流す（`InputMapLeases.Subscribe` の薄い包み。EventPort を使わない購読は `Subscribe` を直接使う） |
 | `InputPhase` | `Started` / `Performed` / `Canceled`。Hold などの Interaction で意味が変わるので潰さない |
 | `InputMapPriority` | Map の優先順位の一覧（ScriptableObject）。**数値でなく並び順**で表す |
 | `IInputPressFilter` | 押下の開始時に、その押下を通さないかを決める口 |
@@ -33,7 +33,7 @@
 
 ## はじめかた
 
-1. `.inputactions` を作り、Assets > SPELs-DIecast > **Generate Input Events** を実行する（`<名前>InputEvents.cs` ができる。`.inputactions` を直すと自動で作り直される）。
+1. `.inputactions` を作り、Assets > SPELs-DIecast > **Generate Input Events** を実行する（`<名前>InputEvents.cs`・`<名前>InputBridge.cs`・`<名前>InputLifetime.cs` ができる。MonoBehaviour は Prefab に保存するので、型ごとに別ファイル。名前空間は資産ごとに `<ルート>.<名前>Input` となり、別の資産に同名の Map・Action があってもぶつからない。`.inputactions` を直すと自動で作り直される）。
 2. Mold の Prefab を作り、`MoldMetadata` のスコープ型で、生成された `<名前>InputLifetime` を選ぶ。
 3. 子の GameObject に `InputSystemHost`（資産を設定）、生成された `<名前>InputBridge`、`InputMapRequester`（借りる Map 名）を付ける。
 4. 入力を使うスコープ（Stage など）を、この Mold の子に置く。そこから `EventPort<GameplayConfirmInputEvent>` などを注入して購読する。
@@ -48,6 +48,9 @@
 - **押下の持ち主は、押した瞬間に決まり、離すまで変わらない。** 途中で上位の Map が外れても、その押下は下位へ流れません。**貸出が変わったあとは、押し直す必要があります**（ゲーム側で、貸出が変わる契機を押し直しの合図にする）。
 - **貸出より前から押していたキーの初期通知は流さない。** Enable の次の Update に出る「押しっぱなしの初期状態」の通知を、コントロール単位で捨てます。
 - **終了の順序。** 橋渡しの購読を先に、貸出を最後に登録します（`InputMapRequester` は、使用の全購読が済んだ後に貸出するので自動でそうなります）。解除は登録順なので、購読の解除 → Disable の順になり、終了処理中の購読者へ canceled が届きません。
+- **各 Action は1回だけ購読して配る。** 押下の持ち主の判定は Action ごとに1回で、同じ Action を何か所で購読しても同じ結果が届きます。canceled は、押下を受けた購読者にだけ届きます。PassThrough は離しの通知が無いので、通知ごとに判定します。
+- **Map の Enable/Disable は、Input System の更新の最中なら更新の後まで待つ。** コールバックの中で貸出を返しても、同じ押下の間は有効な Map の集合が変わらないので、下位の Map へ漏れません。
+- **MonoBehaviour は1クラス1ファイル。** Prefab に保存するための Unity の制約です（生成物も、サンプルも、この形です）。
 - **資産は複製して持つ。** 元の資産を直接 Enable すると、EventSystem の入力モジュールなどと有効状態が共有されます。
 - **Interaction と連続値は Input System に任せる。** ここで渡すのは位相と、通知時点の値のコピーだけです。R3 は、受け取った後の合成・絞り込みに使います。
 
@@ -108,7 +111,5 @@ public void Subscribe(SubscriptionContext context)
 ## 未確認・制限
 
 - Unity での確認は、仮想デバイス（`InputTestFixture`）と PlayMode の範囲です。実機のマウス・タッチ・パッド、IL2CPP のビルドは未検証です。
-- 優先順位の判定は、押下の最初の通知の時点で、上位の Map が有効かを見ます。上位の Map が同じ入力イベントの処理中に外れると、下位へ漏れる可能性があります。
-- Enable を Input System の更新の最中（コールバック内）で行うと、初期通知の記憶を捨てる時期が早すぎる可能性があります。
 - UI ゲートは、同じフレームの「移動と押下」でも使えるよう `EventSystem.RaycastAll` で判定します。入力欄にフォーカスがある間のホットキーの扱いは、ゲーム側で決めてください（この機能は扱いません）。
 - ポインターの位置が絡む入力（ホバー・ドラッグ）は、EventSystem（`ObservableEventTrigger`）に任せ、Map には入れない方針です。

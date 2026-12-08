@@ -1,10 +1,13 @@
 using DIecast.Events;
 using DIecast.Lifetimes;
 using NUnit.Framework;
+using R3;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.TestTools;
 using UnityEngine.UI;
 
 namespace DIecast.Tests.InputSupport
@@ -64,55 +67,59 @@ namespace DIecast.Tests.InputSupport
             return panel;
         }
 
-        void Click()
+        // 作った直後の Canvas は当たり判定に出ないので、フレームを進めてから押す。
+        IEnumerator Click()
         {
+            yield return null;
             Set(mouse.position, new Vector2(Mathf.Max(1, Screen.width) / 2f, Mathf.Max(1, Screen.height) / 2f));
             Press(mouse.leftButton);
             InputSystem.Update();
+            yield return null;
             Release(mouse.leftButton);
             InputSystem.Update();
+            yield return null;
         }
 
-        [Test]
-        public void WithoutFilterTheClickReachesTheActionThroughUi()
+        [UnityTest]
+        public IEnumerator WithoutFilterTheClickReachesTheActionThroughUi()
         {
             AddFullScreenPanel(interactive: true);
-            Click();
+            yield return Click();
             Assert.That(log, Does.Contain("click Started"), "貫通の再現（フィルターなし）");
         }
 
-        [Test]
-        public void ClickStartedOnInteractiveUiIsBlocked()
+        [UnityTest]
+        public IEnumerator ClickStartedOnInteractiveUiIsBlocked()
         {
             AddFullScreenPanel(interactive: true);
             leases.AddFilter(new UiPressFilter()).AddTo(usage);
-            Click();
+            yield return Click();
             Assert.That(log, Is.Empty);
         }
 
-        [Test]
-        public void PassiveBackgroundIsIgnoredWhenOnlyInteractive()
+        [UnityTest]
+        public IEnumerator PassiveBackgroundIsIgnoredWhenOnlyInteractive()
         {
             AddFullScreenPanel(interactive: false);
             leases.AddFilter(new UiPressFilter(onlyInteractive: true)).AddTo(usage);
-            Click();
+            yield return Click();
             Assert.That(log, Does.Contain("click Started"));
         }
 
-        [Test]
-        public void PassiveBackgroundBlocksWhenNotOnlyInteractive()
+        [UnityTest]
+        public IEnumerator PassiveBackgroundBlocksWhenNotOnlyInteractive()
         {
             AddFullScreenPanel(interactive: false);
             leases.AddFilter(new UiPressFilter(onlyInteractive: false)).AddTo(usage);
-            Click();
+            yield return Click();
             Assert.That(log, Is.Empty);
         }
 
-        [Test]
-        public void ClickOnEmptyScreenPasses()
+        [UnityTest]
+        public IEnumerator ClickOnEmptyScreenPasses()
         {
             leases.AddFilter(new UiPressFilter()).AddTo(usage);
-            Click();
+            yield return Click();
             Assert.That(log, Does.Contain("click Started"));
         }
     }

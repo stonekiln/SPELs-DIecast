@@ -8,7 +8,7 @@
 |---|---|
 | `SampleInput.inputactions` | Gameplay Map（Confirm: Button、Move: Value・Vector2）の定義 |
 | `InputEvents` | イベントの record と DI への登録（生成される内容と同じ形を手で書いたもの） |
-| `InputSampleComponents` | スコープ型（`InputSampleLifetime`）、橋渡し（`InputSampleBridge`）、受け取る側（`InputSampleConsumer`） |
+| `InputSampleLifetime` `InputSampleBridge` `InputSampleConsumer` | スコープ型、橋渡し、受け取る側（MonoBehaviour は Prefab に保存するので、1クラス1ファイル） |
 
 ## 手順
 
