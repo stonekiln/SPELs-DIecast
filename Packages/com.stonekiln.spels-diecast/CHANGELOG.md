@@ -1,5 +1,11 @@
 # 変更履歴
 
+## 未リリース
+
+- **破壊的変更: Mold（Mold を置くフォルダ配下の Prefab）の中に、別の Mold を Prefab の入れ子で入れると、事前生成が `BuildFailedException` で止まるようにした。** Mold は単一のスコープで、これまでは子の Mold の部品が親の部品として平坦化され、子のスコープが作られないまま静かに誤動作していた。メッセージに、入れ子の位置と入れ子にした Mold のパスを示す。
+  - 判定は、入れ子インスタンスの元アセットが Mold を置くフォルダ配下かで行う（事前生成の順序に左右されない）。普通の Prefab（フォルダの外）を経由して入っている Mold も対象。
+  - 対象外: Mold を置くフォルダの外にある普通の Prefab の入れ子、Mold のルート自身が Variant であること。
+  - 移行: 入れ子にしていた Prefab を Mold を置くフォルダの外へ（`.meta` ごと）移すか、独立した Mold としてシーンに置く。
 ## 0.4.0
 
 - **Input System 連携を追加した（実験的）。** `com.unity.inputsystem` があるときだけコンパイルされる（`DIECAST_INPUT_SYSTEM`）。詳細は `Documentation~/InputSystem.md`。

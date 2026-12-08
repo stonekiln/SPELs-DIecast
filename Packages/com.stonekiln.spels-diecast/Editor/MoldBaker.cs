@@ -151,6 +151,34 @@ namespace DIecast.Editor
             return bindings.ToArray();
         }
 
+        // Mold は単一のスコープで、部品は Components が子孫を全部集めて親の Mold のものとして注入する。
+        // 別の Mold を Prefab の入れ子で入れると、境界が無いまま平坦化され、子のスコープが作られず静かに誤動作する。
+        // 判定は入れ子インスタンスの元アセットが PrefabRoot 配下かで行い、Bake の順序（MoldMetadata が付く前後）に左右されない。
+        // ルート自身の元（Variant の親 Mold）は入れ子ではないので対象外。
+        internal static void ValidateNoNestedMold(GameObject root, string assetPath)
+        {
+            string prefabFolder = PrefabRoot + "/";
+            foreach (Transform node in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (node == root.transform || !PrefabUtility.IsAnyPrefabInstanceRoot(node.gameObject)) continue;
+                string nestedMoldPath = NestedMoldInSourceChain(node.gameObject, prefabFolder);
+                if (nestedMoldPath != null)
+                    throw new BuildFailedException(assetPath + ": " + HierarchyPath(node) + ": Mold の中に別の Mold（" + nestedMoldPath
+                        + "）が Prefab の入れ子として入っています。入れ子にする Prefab は " + PrefabRoot + " の外へ移すか、独立した Mold としてシーンに置いてください。");
+            }
+        }
+
+        // 普通の Prefab を経由して入っている Mold も見つけるため、元をたどって、根の Prefab が PrefabRoot 配下のものを探す。
+        static string NestedMoldInSourceChain(GameObject instance, string prefabFolder)
+        {
+            for (GameObject source = PrefabUtility.GetCorrespondingObjectFromSource(instance); source; source = PrefabUtility.GetCorrespondingObjectFromSource(source))
+            {
+                string moldPath = source.transform.parent ? null : MoldAssetPath(source, prefabFolder);
+                if (moldPath != null) return moldPath;
+            }
+            return null;
+        }
+
         static MonoBehaviour[] Components(GameObject root)
             => root.GetComponentsInChildren<MonoBehaviour>(true)
                 .Where(component => component is not MoldMetadata && component is not MoldSceneBootstrap).ToArray();
@@ -194,6 +222,7 @@ namespace DIecast.Editor
                 GameObject root = PrefabUtility.LoadPrefabContents(assetPath);
                 try
                 {
+                    ValidateNoNestedMold(root, assetPath);
                     MonoBehaviour[] components = Components(root);
                     if (components.Any(component => component is global::DIecast.Scopes.LifetimeObject))
                         throw new BuildFailedException(assetPath + ": Mold内にLifetimeObjectを直接配置しないでください。");
