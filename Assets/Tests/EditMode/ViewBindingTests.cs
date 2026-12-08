@@ -50,7 +50,7 @@ namespace DIecast.Editor
                 var resolver = new InjectableResolver(container);
                 component.SkipValueInjection = true;
                 runner.Run(resolver);
-                events.Release.OnNext(new ReleaseRequest());
+                events.End.OnNext(new EndRequest());
                 runner.Run(resolver);
 
                 string[] order = { "Injection", "Injected", "source", "update:12", "legacy", "updated", "Subscribe" };

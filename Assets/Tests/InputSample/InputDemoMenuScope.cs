@@ -8,7 +8,7 @@ namespace DIecast.Tests.InputSample
 
         protected override void Register(ComponentRegister register)
         {
-            // Factory<InputDemoMenu> の戻り値として解決できるようにする。
+            // Factory<Func<InputDemoMenu>> の戻り値として解決できるようにする。
             register.ComponentInChild<InputDemoMenu>();
         }
     }

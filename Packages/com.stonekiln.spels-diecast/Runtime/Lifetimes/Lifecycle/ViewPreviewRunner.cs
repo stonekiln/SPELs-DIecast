@@ -54,7 +54,7 @@ namespace DIecast.Lifetimes.Lifecycle
             if (!component || component is not IViewBindable bindable)
                 throw new ArgumentException("IViewBindable を実装した部品が必要です。", nameof(component));
 
-            using var release = new EventPort<ReleaseRequest>();
+            using var release = new EventPort<EndRequest>();
             using var destroy = new EventPort<DestroyRequest>();
             using var spawn = new EventPort<SpawnRequest>();
             var events = new LifecycleEventHub(release, destroy, spawn);

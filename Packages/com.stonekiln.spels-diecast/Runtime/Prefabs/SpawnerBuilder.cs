@@ -19,20 +19,18 @@ namespace DIecast.Prefabs
         internal SpawnerBuilder(MonoBehaviour spawner, LifetimeObject parent, MoldMetadata metadata)
         { this.spawner = spawner; spawnerTransform = spawner.transform; this.parent = parent; this.metadata = metadata; }
         // 生成するスコープの型は Mold(MoldMetadata)が持つ。Spawner は、どの Mold を、プールするかどうかだけを決める。
-        public SpawnerInjector Register() => Declared(false, 0);
-        public SpawnerInjector RegisterPooled(int maxRetained = 64) => Declared(true, maxRetained);
+        // プールの有無はフィールドの型(Factory<TDelegate> か PooledFactory<TDelegate>)で決まり、保持数は PooledFactory の Inject に渡す。
+        public SpawnerInjector Register() => new(Declared());
         // 明示Prefab版は移行用。通常のゲームコードは属性版を使う。
         public SpawnerInjector Register(GameObject prefab)
-            => new((_, _) => Bind(RequireMetadata(prefab), false, 0));
-        public SpawnerInjector RegisterPooled(GameObject prefab, int maxRetained = 64)
-            => new((_, _) => Bind(RequireMetadata(prefab), true, maxRetained));
-        SpawnerInjector Declared(bool pooled, int maxRetained)
-            => new((factoryType, fieldName) =>
+            => new((_, _, maxRetained) => Bind(RequireMetadata(prefab), maxRetained > 0, maxRetained));
+        Func<Type, string, int, Func<LifetimeArguments, IObjectResolver>> Declared()
+            => (factoryType, fieldName, maxRetained) =>
             {
                 if (!spawner || !metadata || !parent) throw new InvalidOperationException("Spawnerの所有者・対応表・親Lifetimeがありません。");
                 FactoryBinding binding = metadata.Select(spawner, factoryType, fieldName);
-                return Bind(parent.Catalog.Get(binding.Path), pooled, maxRetained);
-            });
+                return Bind(parent.Catalog.Get(binding.Path), maxRetained > 0, maxRetained);
+            };
         Func<LifetimeArguments, IObjectResolver> Bind(MoldMetadata prefab, bool pooled, int maxRetained)
         {
             if (!spawnerTransform || !prefab || !prefab.IsBaked) throw new InvalidOperationException("生成先またはMoldの事前生成情報がありません。");

@@ -29,7 +29,7 @@ namespace DIecast.Editor
             SpawnerBuilder builder = new(spawner.transform, null);
             GameObject untyped = Mold(null);
 
-            var exception = Assert.Throws<InvalidOperationException>(() => builder.Register(untyped).Inject(out ActionFactory _));
+            var exception = Assert.Throws<InvalidOperationException>(() => builder.Register(untyped).Inject(out Factory<Action> _));
             Assert.That(exception.Message, Does.Contain("未設定"));
         }
 
@@ -39,7 +39,7 @@ namespace DIecast.Editor
             SpawnerBuilder builder = new(spawner.transform, null);
             GameObject wrong = Mold(typeof(NotAScope));
 
-            var exception = Assert.Throws<InvalidOperationException>(() => builder.Register(wrong).Inject(out ActionFactory _));
+            var exception = Assert.Throws<InvalidOperationException>(() => builder.Register(wrong).Inject(out Factory<Action> _));
             Assert.That(exception.Message, Does.Contain("LifetimeObject"));
         }
 
@@ -55,7 +55,7 @@ namespace DIecast.Editor
                 serialized.ApplyModifiedPropertiesWithoutUndo();
             }
 
-            var exception = Assert.Throws<InvalidOperationException>(() => builder.Register(renamed).Inject(out ActionFactory _));
+            var exception = Assert.Throws<InvalidOperationException>(() => builder.Register(renamed).Inject(out Factory<Action> _));
             Assert.That(exception.Message, Does.Contain("RenamedScope"));
         }
 
@@ -65,7 +65,7 @@ namespace DIecast.Editor
             SpawnerBuilder builder = new(spawner.transform, null);
             GameObject valid = Mold(typeof(ValidScope));
 
-            Assert.DoesNotThrow(() => builder.Register(valid).Inject(out ActionFactory _));
+            Assert.DoesNotThrow(() => builder.Register(valid).Inject(out Factory<Action> _));
         }
 
         GameObject Mold(Type scope)

@@ -44,7 +44,7 @@ namespace DIecast.Editor
             foreach (LeafScope child in firstOwner.GetComponentsInChildren<LeafScope>(true))
                 Assert.That(child.Parent, Is.SameAs(firstOwner));
             Assert.That(firstMold.Components[0].gameObject, Is.SameAs(firstMold.gameObject));
-            a.Events.Release.OnNext(new());
+            a.Events.End.OnNext(new());
             LeafView reused = first.First.Spawn(new Payload("reused"));
             Assert.That(reused, Is.SameAs(a));
             Assert.That(reused.Argument.Name, Is.EqualTo("reused"));
@@ -74,8 +74,8 @@ namespace DIecast.Editor
             MoldMetadata metadata = root.AddComponent<MoldMetadata>();
             metadata.EditorBake(new MonoBehaviour[] { spawner }, new[]
             {
-                new FactoryBinding(spawner, "first", typeof(Factory<Payload, LeafView>).AssemblyQualifiedName, "LeafA"),
-                new FactoryBinding(spawner, "second", typeof(Factory<Payload, LeafView>).AssemblyQualifiedName, "LeafB")
+                new FactoryBinding(spawner, "first", typeof(PooledFactory<Func<Payload, LeafView>>).AssemblyQualifiedName, "LeafA"),
+                new FactoryBinding(spawner, "second", typeof(PooledFactory<Func<Payload, LeafView>>).AssemblyQualifiedName, "LeafB")
             });
             OwnerScope scope = root.AddComponent<OwnerScope>();
             Assert.That(scope.Container, Is.Null, "AddComponent直後に自動Buildしない");
@@ -123,14 +123,14 @@ namespace DIecast.Editor
         }
         public class DualSpawner : MonoBehaviour, ILifetimeSpawner
         {
-            [Mold("LeafA")] Factory<Payload, LeafView> first;
-            [Mold("LeafB")] Factory<Payload, LeafView> second;
-            public Factory<Payload, LeafView> First => first;
-            public Factory<Payload, LeafView> Second => second;
+            [Mold("LeafA")] PooledFactory<Func<Payload, LeafView>> first;
+            [Mold("LeafB")] PooledFactory<Func<Payload, LeafView>> second;
+            public PooledFactory<Func<Payload, LeafView>> First => first;
+            public PooledFactory<Func<Payload, LeafView>> Second => second;
             public void SpawnConfigure(SpawnerBuilder builder)
             {
-                builder.RegisterPooled().Inject(out first, nameof(first));
-                builder.RegisterPooled().Inject(out second, nameof(second));
+                builder.Register().Inject(out first, nameof(first));
+                builder.Register().Inject(out second, nameof(second));
             }
         }
     }
