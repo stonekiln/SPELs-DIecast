@@ -243,8 +243,22 @@ namespace DIecast.Events
                 for (int index = 0; index < controls.Count; index++)
                 {
                     InputControl control = controls[index];
-                    if (control != null && control.IsActuated()) heldAtEnable.Add((mapName, control));
+                    if (control != null && IsHeld(control)) heldAtEnable.Add((mapName, control));
                 }
+            }
+        }
+
+        // InputTestFixture の中でシーンを読み込む間など、デバイスの状態バッファがまだ無いと、状態を読めずに例外になる。
+        // その間は押しっぱなしかを判定できないだけなので、押されていない扱いにする。
+        static bool IsHeld(InputControl control)
+        {
+            try
+            {
+                return control.IsActuated();
+            }
+            catch (ArgumentNullException)
+            {
+                return false;
             }
         }
 

@@ -369,15 +369,18 @@ namespace DIecast.Tests.InputSupport
         public void LeasesCreatedInsideAnInputCallbackWaitForTheUpdateToEnd()
         {
             InputMapLeases inner = null;
+            bool activeInsideCallback = true;
             leases.Acquire(InputSupportAsset.Gameplay);
             leases.Find("Gameplay/Fire").started += _ =>
             {
                 inner = new InputMapLeases(source);
                 inner.Acquire(InputSupportAsset.Gameplay);
+                activeInsideCallback = inner.IsActive(InputSupportAsset.Gameplay);
             };
             Press(keyboard.spaceKey);
             Assert.That(inner, Is.Not.Null);
-            Assert.That(inner.IsActive(InputSupportAsset.Gameplay), Is.False, "更新の途中では有効にしない");
+            Assert.That(activeInsideCallback, Is.False, "更新の途中では有効にしない");
+            Assert.That(inner.IsActive(InputSupportAsset.Gameplay), Is.True, "更新が終わったら有効になる");
             inner.Dispose();
         }
 
