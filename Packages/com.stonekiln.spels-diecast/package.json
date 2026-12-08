@@ -27,6 +27,11 @@
       "displayName": "Basic",
       "description": "スコープ・イベント・Mold を1つずつ使う最小の例",
       "path": "Samples~/Basic"
+    },
+    {
+      "displayName": "InputSystem",
+      "description": "新 Input System の Action を、Map の貸出とイベントへつなぐ最小の例（Input System が必要）",
+      "path": "Samples~/InputSystem"
     }
   ]
 }

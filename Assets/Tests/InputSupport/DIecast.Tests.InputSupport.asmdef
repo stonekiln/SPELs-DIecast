@@ -1,0 +1,41 @@
+{
+    "name": "DIecast.Tests.InputSupport",
+    "rootNamespace": "DIecast.Tests.InputSupport",
+    "references": [
+        "DIecast.Runtime",
+        "DIecast.Runtime.InputSystem",
+        "DIecast.Runtime.InputSystem.UI",
+        "VContainer",
+        "UnityEngine.TestRunner",
+        "Unity.InputSystem",
+        "Unity.InputSystem.TestFramework",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "R3.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "DIECAST_INPUT_SYSTEM",
+        "DIECAST_UGUI"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "DIECAST_INPUT_SYSTEM"
+        },
+        {
+            "name": "com.unity.ugui",
+            "expression": "1.0.0",
+            "define": "DIECAST_UGUI"
+        }
+    ],
+    "noEngineReferences": false
+}

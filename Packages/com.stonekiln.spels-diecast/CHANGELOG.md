@@ -11,6 +11,16 @@
 - **破壊的変更:** `RegisterPooled()` は、新しい `PooledSpawnerInjector` を返す。`Factory<…>` を受け取る `SpawnerInjector`（`Register()`）と型が分かれるので、プールの有無と Factory の型の取り違えはコンパイルエラーになる。素のデリゲート（`Inject(out Func<…>)`、`Inject(out Action<…>)`）の受け取りは、両方の Injector で従来どおり使える。
 - Baker は、Factory の型引数が `Action` / `Func`（引数0〜3個）でないときと、独自のデリゲート型のとき、エラーにする。`[MoldArgument]` との照合は、デリゲートの引数（`Func` の戻り値の型を除く）で行う。
 
+## 0.4.0
+
+- **Input System 連携を追加した（実験的）。** `com.unity.inputsystem` があるときだけコンパイルされる（`DIECAST_INPUT_SYSTEM`）。詳細は `Documentation~/InputSystem.md`。
+  - 核（`Runtime/InputSystem`）: Map の貸出（参照カウント、排他、資産の複製）、Action → `EventPort` の橋渡し、Map の優先順位（`InputMapPriority`、並び順）、押下フィルター（`IInputPressFilter`）、Enable 直後の初期通知の除去、スコープ部品（`InputSystemHost`・`InputSystemLifetime`・`InputMapRequester`）。
+  - UI ゲート（`Runtime/InputSystem.UI`、uGUI が必要）: UI の上で始まったクリックを Map の Action へ通さない。
+  - Editor（`Editor/InputSystem`）: 優先順位の Inspector、Map 名のプルダウン、同じキーを bind した Map の表示と生成時の警告、`.inputactions` からのイベント生成（Assets > SPELs-DIecast > Generate Input Events）。
+  - コア・保存形式の変更はない。Unity での確認は仮想デバイスの範囲。
+- InputSystem サンプルを追加した。上の機能を使う最小の例。
+- **修正: Player ビルドで、シーンに置いた Mold が起動しなかった。** ビルド中のシーンは Prefab の情報が外れているため、置いた Mold を通常の部品として扱っていた。ビルド時は保存したシーンを調べて置いた Mold を特定する。あわせて、EditorOnly のオブジェクトはビルド用カタログに含めない。
+
 ## 0.3.2
 
 - 引数を入力できるのを、シーンに置いた Mold だけにした。Prefab の資産側の Inspector は引数の型の一覧だけを示し、値は入力できない。事前生成のたびに、資産側のスロットの「入力済み」の印を外すので、置いた Mold が Prefab の値を引き継いで入力済みに見えることはない。Factory で生成するときは、これまでどおり `Spawn` の引数だけが使われる。既に Prefab 側へ入力していた既定値は、次の事前生成で外れる。

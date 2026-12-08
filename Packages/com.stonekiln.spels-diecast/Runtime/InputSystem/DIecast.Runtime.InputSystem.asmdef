@@ -1,0 +1,28 @@
+{
+    "name": "DIecast.Runtime.InputSystem",
+    "rootNamespace": "DIecast.Events",
+    "references": [
+        "DIecast.Runtime",
+        "VContainer",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "R3.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "DIECAST_INPUT_SYSTEM"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "DIECAST_INPUT_SYSTEM"
+        }
+    ],
+    "noEngineReferences": false
+}
