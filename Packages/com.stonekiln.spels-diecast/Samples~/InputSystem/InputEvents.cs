@@ -5,11 +5,7 @@ using VContainer.Unity;
 
 namespace DIecast.Samples.InputSample
 {
-    /// <summary>
-    /// 入力の位相。Input System の InputActionPhase をそのまま持ち込まず、ゲーム側が Input System の型を知らなくて済むようにする。
-    /// Hold などの Interaction を付けた Action では performed の意味が変わるので、位相は「押した」に潰さず渡す。
-    /// </summary>
-    public enum InputPhase { Started, Performed, Canceled }
+    // 手で書くとこうなる、という例。実際は .inputactions から生成できる（Assets > SPELs-DIecast > Generate Input Events）。
 
     /// <summary>決定操作（Button 型の Action）。押す・離すの位相だけを持つ。</summary>
     public record ConfirmInputEvent(InputPhase Phase) : EventObject;
@@ -24,8 +20,6 @@ namespace DIecast.Samples.InputSample
         {
             builder.RegisterEvent<ConfirmInputEvent>();
             builder.RegisterEvent<MoveInputEvent>();
-            // 貸出は、この Mold の資産の複製を持つ。複製するので、EventSystem の入力モジュールが使う資産と有効状態が混ざらない。
-            builder.Register<InputMapLeases>(VContainer.Lifetime.Singleton);
         }
     }
 }

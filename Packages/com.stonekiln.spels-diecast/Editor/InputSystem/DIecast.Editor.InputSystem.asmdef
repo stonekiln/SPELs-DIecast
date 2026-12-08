@@ -1,25 +1,23 @@
 {
-    "name": "DIecast.Samples.InputSystem.Tests",
-    "rootNamespace": "DIecast.Samples.InputSample.Tests",
+    "name": "DIecast.Editor.InputSystem",
+    "rootNamespace": "DIecast.Editor.InputSystem",
     "references": [
         "DIecast.Runtime",
-        "DIecast.Samples.InputSystem",
+        "DIecast.Runtime.InputSystem",
         "VContainer",
-        "UnityEngine.TestRunner",
-        "Unity.InputSystem",
-        "Unity.InputSystem.TestFramework"
+        "Unity.InputSystem"
     ],
-    "includePlatforms": [],
+    "includePlatforms": [
+        "Editor"
+    ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": true,
     "precompiledReferences": [
-        "nunit.framework.dll",
         "R3.dll"
     ],
-    "autoReferenced": false,
+    "autoReferenced": true,
     "defineConstraints": [
-        "UNITY_INCLUDE_TESTS",
         "DIECAST_INPUT_SYSTEM"
     ],
     "versionDefines": [

@@ -3,6 +3,7 @@
     "rootNamespace": "DIecast.Samples.InputSample",
     "references": [
         "DIecast.Runtime",
+        "DIecast.Runtime.InputSystem",
         "VContainer",
         "Unity.InputSystem"
     ],

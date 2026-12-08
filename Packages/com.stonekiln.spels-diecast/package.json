@@ -30,7 +30,7 @@
     },
     {
       "displayName": "InputSystem",
-      "description": "新 Input System の Action を、貸出つきの Map の有効化とイベントへつなぐ実験的な例（Input System が必要）",
+      "description": "新 Input System の Action を、Map の貸出とイベントへつなぐ最小の例（Input System が必要）",
       "path": "Samples~/InputSystem"
     }
   ]

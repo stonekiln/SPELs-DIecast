@@ -1,38 +1,36 @@
 using DIecast.Events;
 using DIecast.Lifetimes;
-using DIecast.Prefabs;
 using DIecast.Scopes;
-using R3;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace DIecast.Samples.InputSample
 {
     /// <summary>
     /// 入力 Mold のスコープ型。Mold の MoldMetadata で選ぶ。
-    /// 引数の InputActionAsset は、シーンに置いた Mold の Inspector で入力する（Prefab の資産側では入力できない）。
+    /// InputSystemLifetime が、貸出（InputMapLeases）の登録と、Inspector に置いた InputSystemHost の登録を済ませている。
     /// </summary>
-    [MoldArgument(typeof(InputActionAsset))]
-    public class InputSampleLifetime : LifetimeObject
+    public class InputSampleLifetime : InputSystemLifetime
     {
         protected override void Install(ContainerInstaller installer)
         {
+            base.Install(installer);
             installer.Install<InputEventInstaller>();
         }
 
         protected override void Register(ComponentRegister register)
         {
+            base.Register(register);
             register.ComponentInChild<InputSampleBridge>();
             register.ComponentInChild<InputSampleConsumer>();
         }
     }
 
     /// <summary>
-    /// Gameplay Map を借りて、Action をイベントへ橋渡しする。使用期間の終わりに、購読の解除 → 貸出の返却の順で後始末される。
+    /// Action をイベントへ橋渡しする。どの Map を有効にするかは、同じ Mold に付けた InputMapRequester（Inspector で Gameplay を指定）が決める。
+    /// 橋渡しの購読が先、貸出が後に登録されるので、使用が終わると購読の解除 → Disable の順で後始末される。
     /// </summary>
     public class InputSampleBridge : MonoBehaviour, ISubscriberComponent
     {
-        const string GameplayMap = "Gameplay";
         InputMapLeases leases;
         EventPort<ConfirmInputEvent> confirmEvents;
         EventPort<MoveInputEvent> moveEvents;
@@ -46,12 +44,10 @@ namespace DIecast.Samples.InputSample
 
         public void Subscribe(SubscriptionContext context)
         {
-            // 購読を先に登録し、貸出を最後に登録する。UsageLifetime は登録順に解除する。
-            InputActionBridge.Publish(leases.Find("Gameplay/Confirm"), confirmEvents,
-                (phase, _) => new ConfirmInputEvent(phase), () => leases.IsSettled(GameplayMap)).AddTo(context.Lifetime);
-            InputActionBridge.Publish(leases.Find("Gameplay/Move"), moveEvents,
-                (phase, input) => new MoveInputEvent(phase, input.ReadValue<Vector2>()), () => leases.IsSettled(GameplayMap)).AddTo(context.Lifetime);
-            leases.Acquire(GameplayMap).AddTo(context.Lifetime);
+            InputActionBridge.Publish(leases, leases.Find("Gameplay/Confirm"), confirmEvents,
+                (phase, _) => new ConfirmInputEvent(phase)).AddTo(context.Lifetime);
+            InputActionBridge.Publish(leases, leases.Find("Gameplay/Move"), moveEvents,
+                (phase, input) => new MoveInputEvent(phase, input.ReadValue<Vector2>())).AddTo(context.Lifetime);
         }
     }
 

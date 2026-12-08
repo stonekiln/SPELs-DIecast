@@ -127,6 +127,8 @@ public ViewBinding View => ViewBinding.Of(
 
 Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同梱の README の手順に従ってください。スコープ、イベント、Mold を1つずつ使って、Console にあいさつを出せます。
 
+新 Input System を使うプロジェクトでは、Action をイベントへつなぐ連携（Map の貸出・排他・優先順位・UI の貫通対策・イベント生成）も使えます（実験的）。[Documentation~/InputSystem.md](Documentation~/InputSystem.md) と、Samples の **InputSystem** を参照してください。
+
 基本の流れは次のとおりです。
 
 1. `LifetimeObject` を継承したクラスを作り、`Install` でイベントなどの DI を、`Register` でスコープ内の Component を登録する。
