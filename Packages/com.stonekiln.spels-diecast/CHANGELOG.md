@@ -8,6 +8,7 @@
 - **破壊的変更:** `RegisterPooled` を廃止し、`Register()` だけにした。プールの有無はフィールドの型で決まり、プール固有の設定は `PooledFactory` の `Inject` の引数（`maxRetained`、既定 64）で渡す。`Register(GameObject prefab)`（移行用）も同じ。素のデリゲートで受け取る `Inject(out Func<…>)` / `Inject(out Action<…>)` は、プールしない。
 - **破壊的変更:** `ReleaseRequest` を `EndRequest` に、`LifecycleEventHub.Release` を `LifecycleEventHub.End` に改名した。使用を終える要求で、返却か破棄かは生成側の宣言で決まる（`PooledFactory` はプールへ返却、`Factory` と置いた Mold は破棄）。個体は自分の生成方法を知らなくてよい。`DestroyRequest` は、プールせず必ず破棄する要求のまま。`IReleasable.Release`（後始末）とは別のもの。
 - Baker は、Factory の型引数が `Action` / `Func`（引数0〜3個）でないとき、独自のデリゲート型のときにエラーにする。`[MoldArgument]` との照合は、デリゲートの引数（`Func` の戻り値の型を除く）で行う。
+- **再ベイクが必要:** 保存済みの Mold メタデータは `FactoryType` を型名の文字列で持つため、0.5.0 に上げたら事前生成をやり直す（メニューの Rebuild open scenes。Play 直前とビルド直前にも自動で走る）。
 - 親がプール対象のときの子の扱いを、契約にした（テストを追加）。親の返却で全ての子が先に終了し、`PooledFactory` の子は自分のプールへ戻り、`Factory` の子は破棄される。親は使用のたびに `Spawn` を呼び直す（再開は手動）。子を残して自動で再開する機能は無い。
 
 | 旧 | 新 |
