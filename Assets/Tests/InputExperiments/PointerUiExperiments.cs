@@ -27,12 +27,18 @@ namespace DIecast.Tests.InputExperiments
         ClickProbe probe;
         readonly List<string> overUiAtCallback = new();
         readonly List<string> raycastAtCallback = new();
+        readonly List<string> raycastAllAtCallback = new();
         int gameplayClicks;
         InputSettings.BackgroundBehavior previousBackground;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
+            // NUnit は同じインスタンスを全テストで使い回すので、前のテストの回数を持ち越さない。
+            gameplayClicks = 0;
+            overUiAtCallback.Clear();
+            raycastAtCallback.Clear();
+            raycastAllAtCallback.Clear();
             previousBackground = InputSystem.settings.backgroundBehavior;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
 #if UNITY_EDITOR
@@ -65,6 +71,7 @@ namespace DIecast.Tests.InputExperiments
                 gameplayClicks++;
                 overUiAtCallback.Add(EventSystem.current.IsPointerOverGameObject().ToString());
                 raycastAtCallback.Add(DescribeLastRaycast());
+                raycastAllAtCallback.Add(DescribeRaycastAll());
             };
             map.Enable();
             yield return null;
@@ -106,6 +113,15 @@ namespace DIecast.Tests.InputExperiments
             return string.Join(" ", parts);
         }
 
+        // callback 内の「いま」の位置で UI を直接判定する。IsPointerOverGameObject と違い、前フレームの状態に頼らない。
+        string DescribeRaycastAll()
+        {
+            var results = new List<RaycastResult>();
+            var pointer = new PointerEventData(EventSystem.current) { position = mouse.position.ReadValue() };
+            EventSystem.current.RaycastAll(pointer, results);
+            return results.Count == 0 ? "なし" : results[0].gameObject.name;
+        }
+
         Vector2 Center => new(Mathf.Max(1, Screen.width) / 2f, Mathf.Max(1, Screen.height) / 2f);
 
         IEnumerator Click(Vector2 position, bool hoverFirst)
@@ -133,6 +149,7 @@ namespace DIecast.Tests.InputExperiments
             Observations.Write("E7 Gameplay Action（<Mouse>/leftButton）の回数", gameplayClicks);
             Observations.Write("E7 callback 内の IsPointerOverGameObject()", string.Join(",", overUiAtCallback));
             Observations.Write("E7 callback 内の GetLastRaycastResult", string.Join(" | ", raycastAtCallback));
+            Observations.Write("E7 callback 内の RaycastAll（先頭）", string.Join(",", raycastAllAtCallback));
             Observations.Write("E7 callback 後（落ち着いた後）の IsPointerOverGameObject()", EventSystem.current.IsPointerOverGameObject());
         }
 
@@ -145,6 +162,7 @@ namespace DIecast.Tests.InputExperiments
             Observations.Write("E8 Gameplay Action の回数", gameplayClicks);
             Observations.Write("E8 callback 内の IsPointerOverGameObject()（false なら前フレームの状態）", string.Join(",", overUiAtCallback));
             Observations.Write("E8 callback 内の GetLastRaycastResult", string.Join(" | ", raycastAtCallback));
+            Observations.Write("E8 callback 内の RaycastAll（先頭）", string.Join(",", raycastAllAtCallback));
         }
 
         // E9: UI が無い場所では UI 側が反応せず、Gameplay だけが反応する（基準値）。
@@ -156,6 +174,7 @@ namespace DIecast.Tests.InputExperiments
             yield return Click(Center, hoverFirst: true);
             Observations.Write("E9 UI の受け手の回数", probe.Clicks);
             Observations.Write("E9 Gameplay Action の回数", gameplayClicks);
+            Observations.Write("E9 callback 内の RaycastAll（先頭）", string.Join(",", raycastAllAtCallback));
         }
 
         // E10: 公開 API の存在確認。GetLastRaycastResult など、ガード演算子の候補が実在するか。

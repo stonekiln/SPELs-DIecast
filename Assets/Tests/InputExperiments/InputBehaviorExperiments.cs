@@ -30,42 +30,69 @@ namespace DIecast.Tests.InputExperiments
             Observations.Write("E1 action.enabled after Enable x2 then Disable x1", confirm.enabled);
         }
 
-        // E2: 初期状態チェック。Value だけが、押しっぱなしの有効化で通知を出すか。出るなら Enable と同時か、次の Update か。
-        [Test]
-        public void E2_InitialStateCheckAndReacquireWhileHeld()
+        // E2: 初期状態チェック。種類ごとに別の Map で測り、押しっぱなしの有効化と取り直しで通知が出るかを見る。
+        // 出るのは Enable と同時か次の Update か。2026-12-08 の初回は同じ Map に混ぜて Button 単独を測れなかったので分けた。
+        [Test] public void E2a_ButtonOnlyMapWhileHeld() => HeldReacquire("Button", InputActionType.Button);
+        [Test] public void E2b_ValueOnlyMapWhileHeld() => HeldReacquire("Value", InputActionType.Value);
+        [Test] public void E2c_PassThroughOnlyMapWhileHeld() => HeldReacquire("PassThrough", InputActionType.PassThrough);
+
+        void HeldReacquire(string label, InputActionType type)
         {
             Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
             using var map = new InputActionMap("Probe");
-            InputAction button = map.AddAction("Button", InputActionType.Button, "<Keyboard>/space");
-            InputAction value = map.AddAction("Value", InputActionType.Value, "<Keyboard>/space");
-            InputAction pass = map.AddAction("Pass", InputActionType.PassThrough, "<Keyboard>/space");
-            var buttonCount = new PhaseCounter().Attach(button);
-            var valueCount = new PhaseCounter().Attach(value);
-            var passCount = new PhaseCounter().Attach(pass);
-
-            void Report(string step)
-            {
-                Observations.Write("E2 " + step + " / Button", buttonCount);
-                Observations.Write("E2 " + step + " / Value", valueCount);
-                Observations.Write("E2 " + step + " / PassThrough", passCount);
-            }
+            InputAction action = map.AddAction(label, type, "<Keyboard>/space");
+            var count = new PhaseCounter().Attach(action);
 
             Press(keyboard.spaceKey); // 有効化の前から押しっぱなし
             map.Enable();
-            Report("Enable 直後（Update 前）");
+            Observations.Write($"E2 {label} 単独 / Enable 直後（Update 前）", count);
             InputSystem.Update();
-            Report("Update 後");
+            Observations.Write($"E2 {label} 単独 / Update 後", count);
 
             map.Disable();
             InputSystem.Update();
-            Report("Disable 後（押下中）");
+            Observations.Write($"E2 {label} 単独 / Disable 後（押下中）", count);
 
             map.Enable();
             InputSystem.Update();
-            Report("取り直し後（まだ押下中）");
+            Observations.Write($"E2 {label} 単独 / 取り直し後（まだ押下中）", count);
 
             Release(keyboard.spaceKey);
-            Report("Release 後");
+            Observations.Write($"E2 {label} 単独 / Release 後", count);
+        }
+
+        // E2d: 同じ Map に Button と Value が同じキーで同居するとき、Button も初期通知を出すか（初回の観測の再確認）。
+        [Test]
+        public void E2d_ButtonAndValueInOneMapWhileHeld()
+        {
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+            using var map = new InputActionMap("Probe");
+            var buttonCount = new PhaseCounter().Attach(map.AddAction("Button", InputActionType.Button, "<Keyboard>/space"));
+            var valueCount = new PhaseCounter().Attach(map.AddAction("Value", InputActionType.Value, "<Keyboard>/space"));
+
+            Press(keyboard.spaceKey);
+            map.Enable();
+            InputSystem.Update();
+            Observations.Write("E2d 同居 / Update 後 / Button", buttonCount);
+            Observations.Write("E2d 同居 / Update 後 / Value", valueCount);
+        }
+
+        // E2e: 有効化と同じ Update に本物の押下が届いたとき、通知が何回出るか。
+        // 1 回なら、「Enable 後の最初の Update の通知を捨てる」と本物の押下まで落とすことになる。
+        [Test]
+        public void E2e_PressInTheSameUpdateAsEnable()
+        {
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+            using var map = new InputActionMap("Probe");
+            var buttonCount = new PhaseCounter().Attach(map.AddAction("Button", InputActionType.Button, "<Keyboard>/space"));
+            var valueCount = new PhaseCounter().Attach(map.AddAction("Value", InputActionType.Value, "<Keyboard>/enter"));
+
+            map.Enable();
+            Press(keyboard.spaceKey, queueEventOnly: true);
+            Press(keyboard.enterKey, queueEventOnly: true);
+            InputSystem.Update();
+            Observations.Write("E2e 有効化と同じ Update の押下 / Button", buttonCount);
+            Observations.Write("E2e 有効化と同じ Update の押下 / Value", valueCount);
         }
 
         // E3: 押下中に Disable したとき、canceled はだれに・どの順で届くか。購読解除を先にする設計の根拠になる。
