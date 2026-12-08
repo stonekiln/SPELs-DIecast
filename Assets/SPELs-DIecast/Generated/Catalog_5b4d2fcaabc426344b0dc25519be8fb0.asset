@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a657e4a1fec41a8b9c30b22cb648e92, type: 3}
+  m_Name: Catalog_5b4d2fcaabc426344b0dc25519be8fb0
+  m_EditorClassIdentifier: DIecast.Runtime::DIecast.Prefabs.Catalogs.PrefabCatalog
+  entries:
+  - path: InputDemo/Menu
+    prefab: {fileID: 6488806001667238601, guid: 1cf093ffd3e8293429986fe9913966bc, type: 3}
+  dependencies:
+  - source: 'Scene: Assets/Tests/InputSample/InputDemo.unity'
+    member: 'InputRoot/Player: InputDemoPlayer.menuFactory'
+    target: InputDemo/Menu

@@ -1,0 +1,18 @@
+{
+    "name": "DIecast.Tests.InputSample",
+    "rootNamespace": "DIecast.Tests.InputSample",
+    "references": [
+        "DIecast.Runtime",
+        "VContainer",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
