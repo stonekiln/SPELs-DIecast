@@ -53,7 +53,7 @@ namespace DIecast.Editor
             Scope first = owner.Rent("first");
             IObjectResolver container = first.Container;
             FixedService fixedService = container.Resolve<FixedService>();
-            first.View.Events.Release.OnNext(new());
+            first.View.Events.End.OnNext(new());
             Assert.That(owner.Pool.InactiveCount, Is.EqualTo(1));
             Assert.That(first.View.Payload, Is.Null);
             Scope second = owner.Rent("second");
@@ -74,12 +74,12 @@ namespace DIecast.Editor
             Scope scope = owner.Rent("first");
             LifecycleEventHub oldEvents = scope.View.Events;
             UsageLifetime oldUsage = scope.View.Usage;
-            oldEvents.Release.OnNext(new());
+            oldEvents.End.OnNext(new());
             owner.Rent("second");
             int spawned = 0;
             Assert.DoesNotThrow(() =>
             {
-                oldEvents.Release.OnNext(new());
+                oldEvents.End.OnNext(new());
                 oldEvents.Destroy.OnNext(new());
                 oldEvents.Spawn.OnNext(new(() => spawned++));
             });
@@ -102,7 +102,7 @@ namespace DIecast.Editor
                 int previous = scope.View.Received;
                 scope.View.Signal.OnNext(1);
                 Assert.That(scope.View.Received, Is.EqualTo(previous + 1));
-                scope.View.Events.Release.OnNext(new());
+                scope.View.Events.End.OnNext(new());
                 scope.View.Signal.OnNext(1);
                 Assert.That(scope.View.Received, Is.EqualTo(previous + 1));
                 Assert.That(scope.View.ReleasedAfterUnsubscribe, Is.True);
@@ -117,9 +117,9 @@ namespace DIecast.Editor
         {
             using Owner owner = new(1);
             Scope first = owner.Rent("first"), second = owner.Rent("second"), third = owner.Rent("third");
-            first.View.Events.Release.OnNext(new());
-            second.View.Events.Release.OnNext(new());
-            third.View.Events.Release.OnNext(new());
+            first.View.Events.End.OnNext(new());
+            second.View.Events.End.OnNext(new());
+            third.View.Events.End.OnNext(new());
             Assert.That(owner.Pool.ActiveCount, Is.Zero);
             Assert.That(owner.Pool.InactiveCount, Is.EqualTo(1));
             Assert.That(owner.Destroyed, Is.EqualTo(2));
@@ -130,7 +130,7 @@ namespace DIecast.Editor
         {
             using Owner owner = new();
             Scope waiting = owner.Rent("waiting"), active = owner.Rent("active");
-            waiting.View.Events.Release.OnNext(new());
+            waiting.View.Events.End.OnNext(new());
             owner.Pool.Dispose();
             Assert.That(waiting.Closed && active.Closed, Is.True);
             Assert.That(owner.Destroyed, Is.EqualTo(2));
@@ -155,7 +155,7 @@ namespace DIecast.Editor
         {
             using Owner owner = new();
             Scope first = owner.Rent("first");
-            first.View.Events.Release.OnNext(new());
+            first.View.Events.End.OnNext(new());
             first.Close();
             Scope second = owner.Rent("second");
             Assert.That(second, Is.Not.SameAs(first));
@@ -169,7 +169,7 @@ namespace DIecast.Editor
             using Owner first = new(), second = new();
             Scope instance = first.Rent("first");
             Assert.That(second.Pool.Return(instance), Is.False);
-            instance.View.Events.Release.OnNext(new());
+            instance.View.Events.End.OnNext(new());
             Assert.That(first.Pool.Return(instance), Is.False);
             Assert.That(second.Pool.InactiveCount, Is.Zero);
         }
@@ -263,7 +263,7 @@ namespace DIecast.Editor
             readonly LifecycleEventHub events;
             public EndOnActivate(LifecycleEventHub events) => this.events = events;
             public void Subscribe(SubscriptionContext context)
-                => context.Subscribed.Subscribe(() => events.Release.OnNext(new()));
+                => context.Subscribed.Subscribe(() => events.End.OnNext(new()));
         }
 
         sealed class Owner : IDisposable
@@ -335,7 +335,7 @@ namespace DIecast.Editor
                 Signal.Subscribe(value => Received += value).AddTo(Usage);
                 context.Subscribed.Subscribe(Activate);
             }
-            public void Activate() { if (Payload.EndImmediately) Events.Release.OnNext(new()); }
+            public void Activate() { if (Payload.EndImmediately) Events.End.OnNext(new()); }
             public void Release()
             {
                 ReleaseCount++;

@@ -39,9 +39,15 @@ namespace DIecast.Editor
         [TestCase(typeof(ReadonlyMold), "インスタンスフィールド")]
         [TestCase(typeof(RepeatedParameters), "同じ型の引数")]
         [TestCase(typeof(AttributeOnDelegate), "対応するFactoryフィールド")]
+        [TestCase(typeof(CustomDelegateMold), "Action か Func")]
+        [TestCase(typeof(TooManyParametersMold), "Action か Func")]
         public void InvalidFactoryFieldsHaveActionableErrors(Type componentType, string message)
             => Assert.That(Assert.Throws<BuildFailedException>(() => MoldBaker.ValidateType(componentType, known)).Message,
                 Does.Contain(message));
+
+        [Test]
+        public void FactoryAndPooledFactoryFieldsOfSupportedDelegatesAreAccepted()
+            => Assert.DoesNotThrow(() => MoldBaker.ValidateType(typeof(SupportedFactories), known));
 
         [TestCase(1)]
         [TestCase(2)]
@@ -86,9 +92,9 @@ namespace DIecast.Editor
             {
                 Binding(spawner, "first", "A"), Binding(spawner, "second", "B")
             });
-            Assert.That(Assert.Throws<InvalidOperationException>(() => MoldTestTools.CallMetadata(metadata, spawner, typeof(ActionFactory), null)).Message,
+            Assert.That(Assert.Throws<InvalidOperationException>(() => MoldTestTools.CallMetadata(metadata, spawner, typeof(Factory<Action>), null)).Message,
                 Does.Contain("nameof"));
-            FactoryBinding selected = MoldTestTools.CallMetadata(metadata, spawner, typeof(ActionFactory), "second");
+            FactoryBinding selected = MoldTestTools.CallMetadata(metadata, spawner, typeof(Factory<Action>), "second");
             Assert.That(selected.Path, Is.EqualTo("B"));
         }
 
@@ -159,7 +165,7 @@ namespace DIecast.Editor
         }
 
         static FactoryBinding Binding(MonoBehaviour owner, string member, string path)
-            => new(owner, member, typeof(ActionFactory).AssemblyQualifiedName, path);
+            => new(owner, member, typeof(Factory<Action>).AssemblyQualifiedName, path);
 
         MoldMetadata MakeMetadata(string name, params string[] dependencies)
         {
@@ -183,20 +189,31 @@ namespace DIecast.Editor
         }
 
 #pragma warning disable CS0169, CS0649
-        public class MissingMold : MonoBehaviour, ILifetimeSpawner { ActionFactory factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
-        public class EmptyMold : MonoBehaviour, ILifetimeSpawner { [Mold("")] ActionFactory factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
-        public class UnknownMold : MonoBehaviour, ILifetimeSpawner { [Mold("Missing")] ActionFactory factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
-        public class WrongOwner : MonoBehaviour { [Mold("A")] ActionFactory factory; }
-        public class StaticMold : MonoBehaviour, ILifetimeSpawner { [Mold("A")] static ActionFactory factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
-        public class ReadonlyMold : MonoBehaviour, ILifetimeSpawner { [Mold("A")] readonly ActionFactory factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
-        public class RepeatedParameters : MonoBehaviour, ILifetimeSpawner { [Mold("A")] ActionFactory<int, int> factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
+        public class MissingMold : MonoBehaviour, ILifetimeSpawner { Factory<Action> factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
+        public class EmptyMold : MonoBehaviour, ILifetimeSpawner { [Mold("")] Factory<Action> factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
+        public class UnknownMold : MonoBehaviour, ILifetimeSpawner { [Mold("Missing")] Factory<Action> factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
+        public class WrongOwner : MonoBehaviour { [Mold("A")] Factory<Action> factory; }
+        public class StaticMold : MonoBehaviour, ILifetimeSpawner { [Mold("A")] static Factory<Action> factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
+        public class ReadonlyMold : MonoBehaviour, ILifetimeSpawner { [Mold("A")] readonly Factory<Action> factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
+        public class RepeatedParameters : MonoBehaviour, ILifetimeSpawner { [Mold("A")] Factory<Action<int, int>> factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
         public class AttributeOnDelegate : MonoBehaviour, ILifetimeSpawner { [Mold("A")] Action factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
-        public class BaseMold : MonoBehaviour, ILifetimeSpawner { [Mold("A")] ActionFactory fromBase; public void SpawnConfigure(SpawnerBuilder builder) { } }
+        public class BaseMold : MonoBehaviour, ILifetimeSpawner { [Mold("A")] Factory<Action> fromBase; public void SpawnConfigure(SpawnerBuilder builder) { } }
         public class InheritedMold : BaseMold { }
+        public delegate void CustomSpawn(int value);
+        public class CustomDelegateMold : MonoBehaviour, ILifetimeSpawner { [Mold("A")] Factory<CustomSpawn> factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
+        public class TooManyParametersMold : MonoBehaviour, ILifetimeSpawner { [Mold("A")] Factory<Action<int, string, float, double>> factory; public void SpawnConfigure(SpawnerBuilder builder) { } }
+        public class SupportedFactories : MonoBehaviour, ILifetimeSpawner
+        {
+            [Mold("A")] PooledFactory<Func<int, string>> pooledWithResult;
+            [Mold("A")] PooledFactory<Action<int, string, float>> pooledWithoutResult;
+            [Mold("B")] Factory<Func<float, int, string, double>> withThreeArguments;
+            [Mold("B")] Factory<Func<float>> withResultOnly;
+            public void SpawnConfigure(SpawnerBuilder builder) { }
+        }
         public class SameTypeMolds : MonoBehaviour, ILifetimeSpawner
         {
-            [Mold("A")] ActionFactory first;
-            [Mold("B")] ActionFactory second;
+            [Mold("A")] Factory<Action> first;
+            [Mold("B")] Factory<Action> second;
             public void SpawnConfigure(SpawnerBuilder builder) { }
         }
         public class InspectorSpawner : MonoBehaviour, ILifetimeSpawner, IDisposable

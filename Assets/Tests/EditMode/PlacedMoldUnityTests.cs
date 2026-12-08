@@ -93,7 +93,7 @@ namespace DIecast.Editor
             Assert.That(inactive.GetComponent<PlacedScope>(), Is.Null);
             Assert.That(inactiveChild.GetComponent<PlacedScope>(), Is.Null);
 
-            child.GetComponent<Probe>().Events.Release.OnNext(new());
+            child.GetComponent<Probe>().Events.End.OnNext(new());
             yield return null;
             Assert.That((bool)child, Is.False);
             Assert.That((bool)parent, Is.True);

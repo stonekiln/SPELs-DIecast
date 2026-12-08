@@ -44,7 +44,7 @@ namespace DIecast.Editor
             Assert.That(view.transform.parent, Is.SameAs(destination.transform));
             Assert.That(view.activeSelf, Is.True);
             Assert.That(probe.Trace, Is.EqualTo(new[] { "inject", "initialize", "view", "updated", "subscribe", "activate", "enable" }));
-            scope.Container.Resolve<LifecycleEventHub>().Release.OnNext(new());
+            scope.Container.Resolve<LifecycleEventHub>().End.OnNext(new());
             yield return null;
             Assert.That(probe.ReleasedAfterUnsubscribe, Is.True);
             Assert.That((bool)scopeObject, Is.False);
@@ -105,7 +105,7 @@ namespace DIecast.Editor
             void OnEnable() => Trace.Add("enable");
             public void Release()
             {
-                using System.IDisposable stillAlive = events.Release.Subscribe(_ => { });
+                using System.IDisposable stillAlive = events.End.Subscribe(_ => { });
                 ReleasedAfterUnsubscribe = usage.IsDisposed;
                 Trace.Add("release");
             }

@@ -61,13 +61,10 @@ namespace DIecast.Editor
                     throw new BuildFailedException(location + ": Factoryは書き込み可能なインスタンスフィールドにしてください。");
                 if (attribute == null) throw new BuildFailedException(location + ": Mold属性がありません。");
                 Type definition = field.FieldType.IsGenericType ? field.FieldType.GetGenericTypeDefinition() : field.FieldType;
-                bool returnsValue = definition == typeof(Factory<>) || definition == typeof(Factory<,>) ||
-                    definition == typeof(Factory<,,>) || definition == typeof(Factory<,,,>);
-                bool returnsVoid = definition == typeof(ActionFactory) || definition == typeof(ActionFactory<>) ||
-                    definition == typeof(ActionFactory<,>) || definition == typeof(ActionFactory<,,>);
-                if (!returnsValue && !returnsVoid) throw new BuildFailedException(location + ": 未対応のFactory型です。");
-                Type[] genericArguments = field.FieldType.GetGenericArguments();
-                Type[] parameters = returnsValue ? genericArguments.Take(genericArguments.Length - 1).ToArray() : genericArguments;
+                if (definition != typeof(Factory<>) && definition != typeof(PooledFactory<>))
+                    throw new BuildFailedException(location + ": 未対応のFactory型です。Factory<TDelegate> か PooledFactory<TDelegate> を使ってください。");
+                if (!TryFactoryParameters(field.FieldType.GetGenericArguments()[0], out Type[] parameters))
+                    throw new BuildFailedException(location + ": Factory の型引数は Action か Func（引数0〜3個）にしてください。");
                 if (parameters.Distinct().Count() != parameters.Length)
                     throw new BuildFailedException(location + ": 同じ型の引数は複数指定できません。意味ごとの型で包んでください。");
                 if (parameters.Any(parameter => parameter == typeof(global::DIecast.Lifetimes.Pooling.LifetimeArguments) || parameter == typeof(global::DIecast.Lifetimes.LifecycleEventHub)))
@@ -81,6 +78,32 @@ namespace DIecast.Editor
                         + (AssetDatabase.IsValidFolder(PrefabRoot) ? "）" : "、このフォルダがありません。Project Settings > SPELs-DIecast で作成できます）"));
                 if (argumentsByPath != null) ValidateFactoryArguments(location, logicalPath, parameters, argumentsByPath[logicalPath]);
             }
+        }
+
+        // Factory<TDelegate> の型引数から、Mold の引数にあたる型（Func の戻り値の型を除く）を取り出す。
+        // 対応するのは Action 系列と Func 系列の、引数0〜3個。独自のデリゲート型や4個以上は対象外。
+        static bool TryFactoryParameters(Type delegateType, out Type[] parameters)
+        {
+            parameters = null;
+            if (delegateType == typeof(Action))
+            {
+                parameters = Type.EmptyTypes;
+                return true;
+            }
+            if (!delegateType.IsGenericType) return false;
+            Type definition = delegateType.GetGenericTypeDefinition();
+            Type[] arguments = delegateType.GetGenericArguments();
+            if (definition == typeof(Action<>) || definition == typeof(Action<,>) || definition == typeof(Action<,,>))
+            {
+                parameters = arguments;
+                return true;
+            }
+            if (definition == typeof(Func<>) || definition == typeof(Func<,>) || definition == typeof(Func<,,>) || definition == typeof(Func<,,,>))
+            {
+                parameters = arguments.Take(arguments.Length - 1).ToArray();
+                return true;
+            }
+            return false;
         }
 
         static void ValidateFactoryArguments(string location, string logicalPath, Type[] parameters, Type[] declaration)

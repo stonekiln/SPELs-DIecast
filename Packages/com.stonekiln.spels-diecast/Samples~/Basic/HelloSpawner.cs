@@ -1,3 +1,4 @@
+using System;
 using DIecast.Prefabs;
 using UnityEngine;
 
@@ -8,7 +9,7 @@ namespace DIecast.Samples.Basic
     {
         // 論理パスは Mold を置くフォルダからの相対パス（拡張子なし）。
         [Mold("Samples/Hello")]
-        ActionFactory<Greeting> hello;
+        Factory<Action<Greeting>> hello;
 
         public void SpawnConfigure(SpawnerBuilder builder)
         {

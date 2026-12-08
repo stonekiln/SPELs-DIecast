@@ -46,9 +46,9 @@ namespace DIecast.Editor
             runner.Run(new(container));
             probe.Signal.OnNext(1);
             Assert.That(probe.Received, Is.EqualTo(1));
-            events.Release.OnNext(new());
+            events.End.OnNext(new());
             probe.Signal.OnNext(1);
-            events.Release.OnNext(new());
+            events.End.OnNext(new());
             events.Destroy.OnNext(new());
             Assert.That(probe.Received, Is.EqualTo(1));
             Assert.That(probe.ReleasedWithClosedUsage, Is.True);
@@ -69,7 +69,7 @@ namespace DIecast.Editor
             using LifecycleRunner childRunner = new(Array.Empty<object>(), child.Resolve<LifecycleEventHub>(), null, null, () => childDestroyed++);
             using LifecycleRunner siblingRunner = new(Array.Empty<object>(), sibling.Resolve<LifecycleEventHub>(), null, null, () => siblingDestroyed++);
             parentRunner.Run(new(parent)); childRunner.Run(new(child)); siblingRunner.Run(new(sibling));
-            child.Resolve<LifecycleEventHub>().Release.OnNext(new());
+            child.Resolve<LifecycleEventHub>().End.OnNext(new());
             Assert.That((parentDestroyed, childDestroyed, siblingDestroyed), Is.EqualTo((0, 1, 0)));
         }
 
@@ -82,7 +82,7 @@ namespace DIecast.Editor
             LifecycleEventHub events = container.Resolve<LifecycleEventHub>();
             List<string> trace = new();
             Probe first = new("A", trace), second = new("B", trace);
-            first.Action = current => { if (current == phase) events.Release.OnNext(new()); };
+            first.Action = current => { if (current == phase) events.End.OnNext(new()); };
             using LifecycleRunner runner = new(new[] { first, second }, events, null, null, () => trace.Add("destroy"));
             runner.Run(new(container));
             Assert.That(trace, Does.Not.Contain("B." + phase));
@@ -133,7 +133,7 @@ namespace DIecast.Editor
             Assert.That(spawned, Is.Zero);
             runner.Run(new(container));
             events.Spawn.OnNext(new(() => factory(3)));
-            events.Release.OnNext(new());
+            events.End.OnNext(new());
             events.Spawn.OnNext(new(() => factory(5)));
             Assert.That(spawned, Is.EqualTo(3));
         }
@@ -253,7 +253,7 @@ namespace DIecast.Editor
             List<string> trace = new();
             Probe first = new("A", trace), second = new("B", trace);
             int streamValues = 0, streamCompletions = 0;
-            first.Action = phase => { if (phase == "updated") events.Release.OnNext(new()); };
+            first.Action = phase => { if (phase == "updated") events.End.OnNext(new()); };
             second.Action = phase =>
             {
                 if (phase == "view")

@@ -1,11 +1,31 @@
 # 変更履歴
 
-## 未リリース
+## 0.6.0（未リリース）
 
 - **破壊的変更: Mold（Mold を置くフォルダ配下の Prefab）の中に、別の Mold を Prefab の入れ子で入れると、事前生成が `BuildFailedException` で止まるようにした。** Mold は単一のスコープで、これまでは子の Mold の部品が親の部品として平坦化され、子のスコープが作られないまま静かに誤動作していた。メッセージに、入れ子の位置と入れ子にした Mold のパスを示す。
   - 判定は、入れ子インスタンスの元アセットが Mold を置くフォルダ配下かで行う（事前生成の順序に左右されない）。普通の Prefab（フォルダの外）を経由して入っている Mold も対象。
   - 対象外: Mold を置くフォルダの外にある普通の Prefab の入れ子、Mold のルート自身が Variant であること。
   - 移行: 入れ子にしていた Prefab を Mold を置くフォルダの外へ（`.meta` ごと）移すか、独立した Mold としてシーンに置く。
+
+## 0.5.0
+
+破壊的変更を含みます。書き換えの一覧は下の表のとおりです。
+
+- **破壊的変更:** Factory の型を、デリゲートを包む2型にそろえた。`Factory<TDelegate>`（生成のたびに個体を作る。使用終了で破棄）と `PooledFactory<TDelegate>`（プールした個体を再利用する。使用終了でプールへ戻る）で、`TDelegate` は `Action` 系列か `Func` 系列（引数0〜3個）。呼び出しはどちらも `factory.Spawn(引数)` のまま（`Spawn` はデリゲート型のプロパティ）。
+- **破壊的変更:** `RegisterPooled` を廃止し、`Register()` だけにした。プールの有無はフィールドの型で決まり、プール固有の設定は `PooledFactory` の `Inject` の引数（`maxRetained`、既定 64）で渡す。`Register(GameObject prefab)`（移行用）も同じ。素のデリゲートで受け取る `Inject(out Func<…>)` / `Inject(out Action<…>)` は、プールしない。
+- **破壊的変更:** `ReleaseRequest` を `EndRequest` に、`LifecycleEventHub.Release` を `LifecycleEventHub.End` に改名した。使用を終える要求で、返却か破棄かは生成側の宣言で決まる（`PooledFactory` はプールへ返却、`Factory` と置いた Mold は破棄）。個体は自分の生成方法を知らなくてよい。`DestroyRequest` は、プールせず必ず破棄する要求のまま。`IReleasable.Release`（後始末）とは別のもの。
+- Baker は、Factory の型引数が `Action` / `Func`（引数0〜3個）でないとき、独自のデリゲート型のときにエラーにする。`[MoldArgument]` との照合は、デリゲートの引数（`Func` の戻り値の型を除く）で行う。
+- **再ベイクが必要:** 保存済みの Mold メタデータは `FactoryType` を型名の文字列で持つため、0.5.0 に上げたら事前生成をやり直す（メニューの Rebuild open scenes。Play 直前とビルド直前にも自動で走る）。
+- 親がプール対象のときの子の扱いを、契約にした（テストを追加）。親の返却で全ての子が先に終了し、`PooledFactory` の子は自分のプールへ戻り、`Factory` の子は破棄される。親は使用のたびに `Spawn` を呼び直す（再開は手動）。子を残して自動で再開する機能は無い。
+
+| 旧 | 新 |
+|---|---|
+| `ActionFactory` / `ActionFactory<T1>` / `<T1,T2>` / `<T1,T2,T3>` | `Factory<Action>` / `Factory<Action<T1>>` / `Factory<Action<T1,T2>>` / `Factory<Action<T1,T2,T3>>` |
+| `Factory<TResult>` / `<T1,TResult>` / `<T1,T2,TResult>` / `<T1,T2,T3,TResult>` | `Factory<Func<TResult>>` / `Factory<Func<T1,TResult>>` / `Factory<Func<T1,T2,TResult>>` / `Factory<Func<T1,T2,T3,TResult>>` |
+| `RegisterPooled(n)` で受け取る `Factory<…>` | `PooledFactory<…>`、`Register().Inject(out factory, maxRetained: n)` |
+| `RegisterPooled()` | `Register()` と `PooledFactory<…>` |
+| `ReleaseRequest` / `hub.Release` | `EndRequest` / `hub.End` |
+
 ## 0.4.0
 
 - **Input System 連携を追加した（実験的）。** `com.unity.inputsystem` があるときだけコンパイルされる（`DIECAST_INPUT_SYSTEM`）。詳細は `Documentation~/InputSystem.md`。

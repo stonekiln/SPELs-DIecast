@@ -4,57 +4,70 @@ using System;
 using VContainer;
 namespace DIecast.Prefabs.Spawning
 {
+    /// <summary>
+    /// <c>SpawnerBuilder.Register()</c> が返す Factory の取得口。
+    /// 生成のたびに個体を作るか、プールするかは、フィールドの型（<see cref="Factory{TDelegate}"/> か <see cref="PooledFactory{TDelegate}"/>）で決まる。
+    /// プール固有の設定（保持数）は、<see cref="PooledFactory{TDelegate}"/> の <c>Inject</c> の引数で渡す。
+    /// </summary>
     public sealed class SpawnerInjector
     {
-        readonly Func<Type, string, Func<LifetimeArguments, IObjectResolver>> bind;
-        internal SpawnerInjector(Func<Type, string, Func<LifetimeArguments, IObjectResolver>> bind) => this.bind = bind;
-        public void Inject(out ActionFactory factory, string fieldName = null) => factory = new(bind(typeof(ActionFactory), fieldName));
-        public void Inject(out Action factory)
-        {
-            var acquire = bind(typeof(Action), null);
-            factory = () => acquire(LifetimeArguments.Create());
-        }
-        public void Inject<TResult>(out Factory<TResult> factory, string fieldName = null) => factory = new(bind(typeof(Factory<TResult>), fieldName));
-        public void Inject<TResult>(out Func<TResult> factory)
-        {
-            var acquire = bind(typeof(Func<TResult>), null);
-            factory = () => FactoryResult.Resolve<TResult>(acquire(LifetimeArguments.Create()));
-        }
-        public void Inject<T1>(out ActionFactory<T1> factory, string fieldName = null) => factory = new(bind(typeof(ActionFactory<T1>), fieldName));
-        public void Inject<T1>(out Action<T1> factory)
-        {
-            var acquire = bind(typeof(Action<T1>), null);
-            factory = argument1 => acquire(LifetimeArguments.Create(argument1));
-        }
-        public void Inject<T1, TResult>(out Factory<T1, TResult> factory, string fieldName = null) => factory = new(bind(typeof(Factory<T1, TResult>), fieldName));
-        public void Inject<T1, TResult>(out Func<T1, TResult> factory)
-        {
-            var acquire = bind(typeof(Func<T1, TResult>), null);
-            factory = argument1 => FactoryResult.Resolve<TResult>(acquire(LifetimeArguments.Create(argument1)));
-        }
-        public void Inject<T1, T2>(out ActionFactory<T1, T2> factory, string fieldName = null) => factory = new(bind(typeof(ActionFactory<T1, T2>), fieldName));
-        public void Inject<T1, T2>(out Action<T1, T2> factory)
-        {
-            var acquire = bind(typeof(Action<T1, T2>), null);
-            factory = (argument1, argument2) => acquire(LifetimeArguments.Create(argument1, argument2));
-        }
-        public void Inject<T1, T2, TResult>(out Factory<T1, T2, TResult> factory, string fieldName = null) => factory = new(bind(typeof(Factory<T1, T2, TResult>), fieldName));
-        public void Inject<T1, T2, TResult>(out Func<T1, T2, TResult> factory)
-        {
-            var acquire = bind(typeof(Func<T1, T2, TResult>), null);
-            factory = (argument1, argument2) => FactoryResult.Resolve<TResult>(acquire(LifetimeArguments.Create(argument1, argument2)));
-        }
-        public void Inject<T1, T2, T3>(out ActionFactory<T1, T2, T3> factory, string fieldName = null) => factory = new(bind(typeof(ActionFactory<T1, T2, T3>), fieldName));
-        public void Inject<T1, T2, T3>(out Action<T1, T2, T3> factory)
-        {
-            var acquire = bind(typeof(Action<T1, T2, T3>), null);
-            factory = (argument1, argument2, argument3) => acquire(LifetimeArguments.Create(argument1, argument2, argument3));
-        }
-        public void Inject<T1, T2, T3, TResult>(out Factory<T1, T2, T3, TResult> factory, string fieldName = null) => factory = new(bind(typeof(Factory<T1, T2, T3, TResult>), fieldName));
-        public void Inject<T1, T2, T3, TResult>(out Func<T1, T2, T3, TResult> factory)
-        {
-            var acquire = bind(typeof(Func<T1, T2, T3, TResult>), null);
-            factory = (argument1, argument2, argument3) => FactoryResult.Resolve<TResult>(acquire(LifetimeArguments.Create(argument1, argument2, argument3)));
-        }
+        /// <summary>プールの待機個体を保持する数の既定値。貸出中の個体は数えない。</summary>
+        public const int DefaultMaxRetained = 64;
+
+        // 束縛の第3引数は保持数。0 はプールしない。
+        readonly Func<Type, string, int, Func<LifetimeArguments, IObjectResolver>> bind;
+        internal SpawnerInjector(Func<Type, string, int, Func<LifetimeArguments, IObjectResolver>> bind) => this.bind = bind;
+
+        Func<LifetimeArguments, IObjectResolver> Plain(Type factoryType, string fieldName) => bind(factoryType, fieldName, 0);
+        Func<LifetimeArguments, IObjectResolver> Pooled(Type factoryType, string fieldName, int maxRetained)
+            => bind(factoryType, fieldName, maxRetained > 0
+                ? maxRetained
+                : throw new ArgumentOutOfRangeException(nameof(maxRetained), "プールの保持数は1以上にしてください。"));
+
+        // 生成のたびに個体を作る。
+        public void Inject(out Factory<Action> factory, string fieldName = null)
+            => factory = new(FactoryDelegates.ForAction(Plain(typeof(Factory<Action>), fieldName)));
+        public void Inject<TResult>(out Factory<Func<TResult>> factory, string fieldName = null)
+            => factory = new(FactoryDelegates.ForFunc<TResult>(Plain(typeof(Factory<Func<TResult>>), fieldName)));
+        public void Inject<T1>(out Factory<Action<T1>> factory, string fieldName = null)
+            => factory = new(FactoryDelegates.ForAction<T1>(Plain(typeof(Factory<Action<T1>>), fieldName)));
+        public void Inject<T1, TResult>(out Factory<Func<T1, TResult>> factory, string fieldName = null)
+            => factory = new(FactoryDelegates.ForFunc<T1, TResult>(Plain(typeof(Factory<Func<T1, TResult>>), fieldName)));
+        public void Inject<T1, T2>(out Factory<Action<T1, T2>> factory, string fieldName = null)
+            => factory = new(FactoryDelegates.ForAction<T1, T2>(Plain(typeof(Factory<Action<T1, T2>>), fieldName)));
+        public void Inject<T1, T2, TResult>(out Factory<Func<T1, T2, TResult>> factory, string fieldName = null)
+            => factory = new(FactoryDelegates.ForFunc<T1, T2, TResult>(Plain(typeof(Factory<Func<T1, T2, TResult>>), fieldName)));
+        public void Inject<T1, T2, T3>(out Factory<Action<T1, T2, T3>> factory, string fieldName = null)
+            => factory = new(FactoryDelegates.ForAction<T1, T2, T3>(Plain(typeof(Factory<Action<T1, T2, T3>>), fieldName)));
+        public void Inject<T1, T2, T3, TResult>(out Factory<Func<T1, T2, T3, TResult>> factory, string fieldName = null)
+            => factory = new(FactoryDelegates.ForFunc<T1, T2, T3, TResult>(Plain(typeof(Factory<Func<T1, T2, T3, TResult>>), fieldName)));
+
+        // プールした個体を再利用する。maxRetained は待機個体の保持数。
+        public void Inject(out PooledFactory<Action> factory, string fieldName = null, int maxRetained = DefaultMaxRetained)
+            => factory = new(FactoryDelegates.ForAction(Pooled(typeof(PooledFactory<Action>), fieldName, maxRetained)));
+        public void Inject<TResult>(out PooledFactory<Func<TResult>> factory, string fieldName = null, int maxRetained = DefaultMaxRetained)
+            => factory = new(FactoryDelegates.ForFunc<TResult>(Pooled(typeof(PooledFactory<Func<TResult>>), fieldName, maxRetained)));
+        public void Inject<T1>(out PooledFactory<Action<T1>> factory, string fieldName = null, int maxRetained = DefaultMaxRetained)
+            => factory = new(FactoryDelegates.ForAction<T1>(Pooled(typeof(PooledFactory<Action<T1>>), fieldName, maxRetained)));
+        public void Inject<T1, TResult>(out PooledFactory<Func<T1, TResult>> factory, string fieldName = null, int maxRetained = DefaultMaxRetained)
+            => factory = new(FactoryDelegates.ForFunc<T1, TResult>(Pooled(typeof(PooledFactory<Func<T1, TResult>>), fieldName, maxRetained)));
+        public void Inject<T1, T2>(out PooledFactory<Action<T1, T2>> factory, string fieldName = null, int maxRetained = DefaultMaxRetained)
+            => factory = new(FactoryDelegates.ForAction<T1, T2>(Pooled(typeof(PooledFactory<Action<T1, T2>>), fieldName, maxRetained)));
+        public void Inject<T1, T2, TResult>(out PooledFactory<Func<T1, T2, TResult>> factory, string fieldName = null, int maxRetained = DefaultMaxRetained)
+            => factory = new(FactoryDelegates.ForFunc<T1, T2, TResult>(Pooled(typeof(PooledFactory<Func<T1, T2, TResult>>), fieldName, maxRetained)));
+        public void Inject<T1, T2, T3>(out PooledFactory<Action<T1, T2, T3>> factory, string fieldName = null, int maxRetained = DefaultMaxRetained)
+            => factory = new(FactoryDelegates.ForAction<T1, T2, T3>(Pooled(typeof(PooledFactory<Action<T1, T2, T3>>), fieldName, maxRetained)));
+        public void Inject<T1, T2, T3, TResult>(out PooledFactory<Func<T1, T2, T3, TResult>> factory, string fieldName = null, int maxRetained = DefaultMaxRetained)
+            => factory = new(FactoryDelegates.ForFunc<T1, T2, T3, TResult>(Pooled(typeof(PooledFactory<Func<T1, T2, T3, TResult>>), fieldName, maxRetained)));
+
+        // 素のデリゲートで受け取る形。プールしない。
+        public void Inject(out Action factory) => factory = FactoryDelegates.ForAction(Plain(typeof(Action), null));
+        public void Inject<TResult>(out Func<TResult> factory) => factory = FactoryDelegates.ForFunc<TResult>(Plain(typeof(Func<TResult>), null));
+        public void Inject<T1>(out Action<T1> factory) => factory = FactoryDelegates.ForAction<T1>(Plain(typeof(Action<T1>), null));
+        public void Inject<T1, TResult>(out Func<T1, TResult> factory) => factory = FactoryDelegates.ForFunc<T1, TResult>(Plain(typeof(Func<T1, TResult>), null));
+        public void Inject<T1, T2>(out Action<T1, T2> factory) => factory = FactoryDelegates.ForAction<T1, T2>(Plain(typeof(Action<T1, T2>), null));
+        public void Inject<T1, T2, TResult>(out Func<T1, T2, TResult> factory) => factory = FactoryDelegates.ForFunc<T1, T2, TResult>(Plain(typeof(Func<T1, T2, TResult>), null));
+        public void Inject<T1, T2, T3>(out Action<T1, T2, T3> factory) => factory = FactoryDelegates.ForAction<T1, T2, T3>(Plain(typeof(Action<T1, T2, T3>), null));
+        public void Inject<T1, T2, T3, TResult>(out Func<T1, T2, T3, TResult> factory) => factory = FactoryDelegates.ForFunc<T1, T2, T3, TResult>(Plain(typeof(Func<T1, T2, T3, TResult>), null));
     }
 }
