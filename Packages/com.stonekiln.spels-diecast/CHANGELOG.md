@@ -8,6 +8,7 @@
   - Editor（`Editor/InputSystem`）: 優先順位の Inspector、Map 名のプルダウン、同じキーを bind した Map の表示と生成時の警告、`.inputactions` からのイベント生成（Assets > SPELs-DIecast > Generate Input Events）。
   - コア・保存形式の変更はない。Unity での確認は仮想デバイスの範囲。
 - InputSystem サンプルを追加した。上の機能を使う最小の例。
+- **修正: Player ビルドで、シーンに置いた Mold が起動しなかった。** ビルド中のシーンは Prefab の情報が外れているため、置いた Mold を通常の部品として扱っていた。ビルド時は保存したシーンを調べて置いた Mold を特定する。あわせて、EditorOnly のオブジェクトはビルド用カタログに含めない。
 
 ## 0.3.2
 
