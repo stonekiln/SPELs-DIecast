@@ -1,3 +1,4 @@
+using DIecast.Editor.Processing;
 using DIecast.Prefabs;
 using DIecast.Prefabs.Molds;
 using DIecast.Scopes;
@@ -6,11 +7,13 @@ using NUnit.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
 namespace DIecast.Editor
@@ -172,6 +175,58 @@ namespace DIecast.Editor
             Instantiate(mold);
             Assert.That(Assert.Throws<BuildFailedException>(() => MoldBaker.SceneComponents(scene, out _)).Message,
                 Does.Contain("シーンに置けません"));
+        }
+
+        [Test]
+        public void DiagnoseRuntimeOnlyGivesTheSameReasonAsTheBakeWithoutThrowing()
+        {
+            var runtimeOnly = MakeObject("RuntimeOnly").AddComponent<MoldMetadata>();
+            SetScopeType(runtimeOnly, typeof(UnsupportedArgumentScope));
+            Assert.That(MoldArgumentBaker.DiagnoseRuntimeOnly(runtimeOnly, out bool invalid), Does.Contain("シーンに置けません").And.Contain("Dictionary"));
+            Assert.That(invalid, Is.False);
+
+            var ordinary = MakeObject("Ordinary").AddComponent<MoldMetadata>();
+            SetScopeType(ordinary, typeof(TwoArgumentsScope));
+            Assert.That(MoldArgumentBaker.DiagnoseRuntimeOnly(ordinary, out _), Is.Null);
+
+            // スコープ型が未設定の間は、型の問題とは別の話なので、ここでは何も言わない。
+            var unset = MakeObject("Unset").AddComponent<MoldMetadata>();
+            Assert.That(MoldArgumentBaker.DiagnoseRuntimeOnly(unset, out _), Is.Null);
+        }
+
+        [Test]
+        public void PlacedMoldCheckReportsRuntimeOnlyArgumentsOnceUntilTheyAreFixed()
+        {
+            GameObject runtimeOnly = MakePrefab(prefabFolder, "RuntimeOnlyMold", typeof(UnsupportedArgumentScope));
+            GameObject ordinary = MakePrefab(prefabFolder, "OrdinaryMold", typeof(NoArgumentsScope));
+            Instantiate(ordinary);
+            Assert.That(PlacedMoldChecker.Check(), Is.Zero);
+
+            GameObject placed = Instantiate(runtimeOnly);
+            LogAssert.Expect(LogType.Error, new Regex("シーンに置けません"));
+            Assert.That(PlacedMoldChecker.Check(), Is.EqualTo(1));
+            // 同じ内容は繰り返さない。2回目にもエラーが出れば、LogAssert の期待が無いのでこのテストは失敗する。
+            Assert.That(PlacedMoldChecker.Check(), Is.EqualTo(1));
+
+            Object.DestroyImmediate(placed);
+            Assert.That(PlacedMoldChecker.Check(), Is.Zero);
+        }
+
+        [Test]
+        public void PlacedMoldCheckIgnoresPreviewClones()
+        {
+            GameObject runtimeOnly = MakePrefab(prefabFolder, "RuntimeOnlyMold", typeof(UnsupportedArgumentScope));
+            // プレビューの複製は HideAndDontSave で、保存も Bake もされない。
+            Instantiate(runtimeOnly).hideFlags = HideFlags.HideAndDontSave;
+            Assert.That(PlacedMoldChecker.Check(), Is.Zero);
+        }
+
+        [Test]
+        public void PlacedMoldCheckLeavesFactoryOnlyMoldsInThePrefabFolderAlone()
+        {
+            // Factory で生成するだけの Mold は、同じ型の引数でも問題ない。シーンに置かない限り報告しない。
+            MakePrefab(prefabFolder, "RuntimeOnlyMold", typeof(UnsupportedArgumentScope));
+            Assert.That(PlacedMoldChecker.Check(), Is.Zero);
         }
 
         [Test]

@@ -30,7 +30,18 @@ namespace DIecast.Editor.Inspectors
             if (metadata.TryGetComponent(out MoldSceneBootstrap _)) return;
 
             DrawScopeType();
+            DrawRuntimeOnlyArguments();
             DrawArguments();
+        }
+
+        // シリアライズできない型の引数は入力欄にならない（スロットが無い）ので、DrawArguments の前に理由を出す。
+        // 置いたインスタンスは Play・ビルドで必ず止まるのでエラー。Prefab 側は Factory 専用として正しく使えるので、案内に留める。
+        void DrawRuntimeOnlyArguments()
+        {
+            string reason = MoldArgumentBaker.DiagnoseRuntimeOnly(metadata, out bool declarationInvalid);
+            if (reason == null) return;
+            bool placed = PrefabUtility.IsPartOfPrefabInstance(metadata);
+            EditorGUILayout.HelpBox(reason, placed || declarationInvalid ? MessageType.Error : MessageType.Info);
         }
 
         void DrawScopeType()

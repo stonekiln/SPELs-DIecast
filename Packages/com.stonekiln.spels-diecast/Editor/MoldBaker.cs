@@ -388,6 +388,10 @@ namespace DIecast.Editor
             return MoldAssetPath(source, prefabFolder);
         }
 
+        // シーン上の GameObject が置いた Mold の根か。置いた時点の検査が、Bake と同じ判定を使うための入口。
+        internal static bool IsPlacedMold(GameObject instance)
+            => instance && PlacedMoldAssetPath(instance, PrefabRoot + "/") != null;
+
         // 入れ子の Prefab インスタンスの根のうち、入れ子にした側の元が PrefabRoot 配下（Mold）のものの資産パス。
         static string NestedMoldAssetPath(GameObject instance, string prefabFolder)
         {

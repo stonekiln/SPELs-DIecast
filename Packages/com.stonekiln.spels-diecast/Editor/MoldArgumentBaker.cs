@@ -59,6 +59,32 @@ namespace DIecast.Editor
             metadata.EditorSetArgumentSlots(slots);
         }
 
+        // 置いた Mold は引数をシーンに保存するので、Unity でシリアライズできない型の引数を持つ Mold は置けない。
+        // Factory で生成するだけの Mold は Spawn の引数を使うので、同じ型でも問題ない（その区別はここでは行わない）。
+        static Type FindRuntimeOnly(Type[] declaration) => declaration?.FirstOrDefault(type => !CanHoldValue(type));
+
+        static string RuntimeOnlyReason(Type type)
+            => "引数 " + type.FullName + " は Unity でシリアライズできないので、この Mold はシーンに置けません。Factory で生成してください。";
+
+        /// <summary>
+        /// 置く前・置いた直後に知らせるための診断。Play やビルドの検査（ValidatePlaced）と同じ理由を、例外にせず文字列で返す。
+        /// 問題が無ければ null。宣言そのものが不正なときは declarationInvalid が true（Prefab の事前生成も同じ理由で止まる）。
+        /// </summary>
+        internal static string DiagnoseRuntimeOnly(MoldMetadata metadata, out bool declarationInvalid)
+        {
+            declarationInvalid = false;
+            try
+            {
+                Type runtimeOnly = FindRuntimeOnly(ReadDeclaration(metadata, metadata ? metadata.name : string.Empty));
+                return runtimeOnly == null ? null : RuntimeOnlyReason(runtimeOnly);
+            }
+            catch (BuildFailedException exception)
+            {
+                declarationInvalid = true;
+                return exception.Message;
+            }
+        }
+
         internal static void ValidatePlaced(MoldMetadata metadata, string location, string moldAssetPath)
         {
             // PrefabRoot 配下の Prefab には MoldMetadata が自動で付く。無いのは Bake 前の状態で、スコープ型の未設定とは別の原因。
@@ -69,9 +95,9 @@ namespace DIecast.Editor
                 throw new BuildFailedException(location + ": 配置した Mold のスコープ型が未設定です。");
             if (!metadata.IsBaked)
                 throw new BuildFailedException(location + ": Mold の事前生成情報を Editor で再生成してください。");
-            Type runtimeOnly = declaration.FirstOrDefault(type => !CanHoldValue(type));
+            Type runtimeOnly = FindRuntimeOnly(declaration);
             if (runtimeOnly != null)
-                throw new BuildFailedException(location + ": 引数 " + runtimeOnly.FullName + " は Unity でシリアライズできないので、この Mold はシーンに置けません。Factory で生成してください。");
+                throw new BuildFailedException(location + ": " + RuntimeOnlyReason(runtimeOnly));
             if (metadata.ArgumentSlots.Count != declaration.Length)
                 throw new BuildFailedException(location + ": 配置した Mold の引数スロットが宣言と一致しません。Prefab の再生成とシーン側の上書きを確認してください。");
 
