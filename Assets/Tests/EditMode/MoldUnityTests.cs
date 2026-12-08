@@ -74,8 +74,8 @@ namespace DIecast.Editor
             MoldMetadata metadata = root.AddComponent<MoldMetadata>();
             metadata.EditorBake(new MonoBehaviour[] { spawner }, new[]
             {
-                new FactoryBinding(spawner, "first", typeof(Factory<Payload, LeafView>).AssemblyQualifiedName, "LeafA"),
-                new FactoryBinding(spawner, "second", typeof(Factory<Payload, LeafView>).AssemblyQualifiedName, "LeafB")
+                new FactoryBinding(spawner, "first", typeof(PooledFactory<Func<Payload, LeafView>>).AssemblyQualifiedName, "LeafA"),
+                new FactoryBinding(spawner, "second", typeof(PooledFactory<Func<Payload, LeafView>>).AssemblyQualifiedName, "LeafB")
             });
             OwnerScope scope = root.AddComponent<OwnerScope>();
             Assert.That(scope.Container, Is.Null, "AddComponent直後に自動Buildしない");
@@ -123,10 +123,10 @@ namespace DIecast.Editor
         }
         public class DualSpawner : MonoBehaviour, ILifetimeSpawner
         {
-            [Mold("LeafA")] Factory<Payload, LeafView> first;
-            [Mold("LeafB")] Factory<Payload, LeafView> second;
-            public Factory<Payload, LeafView> First => first;
-            public Factory<Payload, LeafView> Second => second;
+            [Mold("LeafA")] PooledFactory<Func<Payload, LeafView>> first;
+            [Mold("LeafB")] PooledFactory<Func<Payload, LeafView>> second;
+            public PooledFactory<Func<Payload, LeafView>> First => first;
+            public PooledFactory<Func<Payload, LeafView>> Second => second;
             public void SpawnConfigure(SpawnerBuilder builder)
             {
                 builder.RegisterPooled().Inject(out first, nameof(first));

@@ -19,20 +19,21 @@ namespace DIecast.Prefabs
         internal SpawnerBuilder(MonoBehaviour spawner, LifetimeObject parent, MoldMetadata metadata)
         { this.spawner = spawner; spawnerTransform = spawner.transform; this.parent = parent; this.metadata = metadata; }
         // 生成するスコープの型は Mold(MoldMetadata)が持つ。Spawner は、どの Mold を、プールするかどうかだけを決める。
-        public SpawnerInjector Register() => Declared(false, 0);
-        public SpawnerInjector RegisterPooled(int maxRetained = 64) => Declared(true, maxRetained);
+        // プールの有無は戻りの Injector の型で分かれ、Factory<TDelegate> と PooledFactory<TDelegate> の取り違えはコンパイルで止まる。
+        public SpawnerInjector Register() => new(Declared(false, 0));
+        public PooledSpawnerInjector RegisterPooled(int maxRetained = 64) => new(Declared(true, maxRetained));
         // 明示Prefab版は移行用。通常のゲームコードは属性版を使う。
         public SpawnerInjector Register(GameObject prefab)
             => new((_, _) => Bind(RequireMetadata(prefab), false, 0));
-        public SpawnerInjector RegisterPooled(GameObject prefab, int maxRetained = 64)
+        public PooledSpawnerInjector RegisterPooled(GameObject prefab, int maxRetained = 64)
             => new((_, _) => Bind(RequireMetadata(prefab), true, maxRetained));
-        SpawnerInjector Declared(bool pooled, int maxRetained)
-            => new((factoryType, fieldName) =>
+        Func<Type, string, Func<LifetimeArguments, IObjectResolver>> Declared(bool pooled, int maxRetained)
+            => (factoryType, fieldName) =>
             {
                 if (!spawner || !metadata || !parent) throw new InvalidOperationException("Spawnerの所有者・対応表・親Lifetimeがありません。");
                 FactoryBinding binding = metadata.Select(spawner, factoryType, fieldName);
                 return Bind(parent.Catalog.Get(binding.Path), pooled, maxRetained);
-            });
+            };
         Func<LifetimeArguments, IObjectResolver> Bind(MoldMetadata prefab, bool pooled, int maxRetained)
         {
             if (!spawnerTransform || !prefab || !prefab.IsBaked) throw new InvalidOperationException("生成先またはMoldの事前生成情報がありません。");

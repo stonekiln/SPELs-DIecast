@@ -206,7 +206,7 @@ namespace DIecast.Editor
 
         public sealed class FactoryOwner : MonoBehaviour, ILifetimeSpawner
         {
-            [Mold("Mold")] Factory<int, string, MoldInspectorDemoView> factory;
+            [Mold("Mold")] Factory<Func<int, string, MoldInspectorDemoView>> factory;
 
             public void SpawnConfigure(SpawnerBuilder builder)
                 => builder.Register().Inject(out factory);

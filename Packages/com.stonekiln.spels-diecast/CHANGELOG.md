@@ -1,5 +1,16 @@
 # 変更履歴
 
+## 0.4.0
+
+破壊的変更を含みます。
+
+- **破壊的変更:** Factory の型を、デリゲートを包む2型にそろえた。`Factory<TDelegate>`（生成のたびに個体を作る）と `PooledFactory<TDelegate>`（プールした個体を再利用する）で、`TDelegate` は `Action` 系列か `Func` 系列（引数0〜3個）。呼び出しはどちらも `factory.Spawn(引数)` のまま。旧型は次のように書き換える。
+  - `ActionFactory` → `Factory<Action>`、`ActionFactory<T1>` → `Factory<Action<T1>>`（引数2・3個も同様）
+  - `Factory<TResult>` → `Factory<Func<TResult>>`、`Factory<T1, TResult>` → `Factory<Func<T1, TResult>>`（引数2・3個も同様）
+  - `RegisterPooled` で取得するフィールドは、`Factory<…>` でなく `PooledFactory<…>` にする。
+- **破壊的変更:** `RegisterPooled()` は、新しい `PooledSpawnerInjector` を返す。`Factory<…>` を受け取る `SpawnerInjector`（`Register()`）と型が分かれるので、プールの有無と Factory の型の取り違えはコンパイルエラーになる。素のデリゲート（`Inject(out Func<…>)`、`Inject(out Action<…>)`）の受け取りは、両方の Injector で従来どおり使える。
+- Baker は、Factory の型引数が `Action` / `Func`（引数0〜3個）でないときと、独自のデリゲート型のとき、エラーにする。`[MoldArgument]` との照合は、デリゲートの引数（`Func` の戻り値の型を除く）で行う。
+
 ## 0.3.2
 
 - 引数を入力できるのを、シーンに置いた Mold だけにした。Prefab の資産側の Inspector は引数の型の一覧だけを示し、値は入力できない。事前生成のたびに、資産側のスロットの「入力済み」の印を外すので、置いた Mold が Prefab の値を引き継いで入力済みに見えることはない。Factory で生成するときは、これまでどおり `Spawn` の引数だけが使われる。既に Prefab 側へ入力していた既定値は、次の事前生成で外れる。
