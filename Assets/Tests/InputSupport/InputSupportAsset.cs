@@ -23,6 +23,7 @@ namespace DIecast.Tests.InputSupport
             InputActionMap menu = asset.AddActionMap(Menu);
             menu.AddAction("Confirm", InputActionType.Button, "<Keyboard>/enter");
             menu.AddAction("Cancel", InputActionType.Button, "<Keyboard>/escape");
+            asset.AddActionMap("Pause").AddAction("Resume", InputActionType.Button, "<Keyboard>/p");
             return asset;
         }
     }

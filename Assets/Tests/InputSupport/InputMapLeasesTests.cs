@@ -348,6 +348,40 @@ namespace DIecast.Tests.InputSupport
         }
 
         [Test]
+        public void ChangingLeasesInsideTheCanceledOfADisabledMapKeepsExclusiveSingle()
+        {
+            leases.Acquire(InputSupportAsset.Gameplay);
+            Press(keyboard.spaceKey);
+            InputSystem.Update();
+            // 押している Gameplay を止めると、Charge の canceled が同期で出る。その中でさらに排他を借りる。
+            leases.Find("Gameplay/Charge").canceled += _ =>
+            {
+                if (!leases.IsActive("Pause")) leases.AcquireExclusive("Pause");
+            };
+
+            leases.AcquireExclusive(InputSupportAsset.Menu);
+            Assert.That(leases.IsActive("Pause"), Is.True);
+            Assert.That(leases.IsActive(InputSupportAsset.Menu), Is.False, "排他は最後に借りた1つだけ");
+            Assert.That(leases.IsActive(InputSupportAsset.Gameplay), Is.False);
+        }
+
+        [Test]
+        public void LeasesCreatedInsideAnInputCallbackWaitForTheUpdateToEnd()
+        {
+            InputMapLeases inner = null;
+            leases.Acquire(InputSupportAsset.Gameplay);
+            leases.Find("Gameplay/Fire").started += _ =>
+            {
+                inner = new InputMapLeases(source);
+                inner.Acquire(InputSupportAsset.Gameplay);
+            };
+            Press(keyboard.spaceKey);
+            Assert.That(inner, Is.Not.Null);
+            Assert.That(inner.IsActive(InputSupportAsset.Gameplay), Is.False, "更新の途中では有効にしない");
+            inner.Dispose();
+        }
+
+        [Test]
         public void DisposeDisablesAndDestroysTheCopy()
         {
             InputAction fire = leases.Find("Gameplay/Fire");

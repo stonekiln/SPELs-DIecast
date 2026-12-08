@@ -27,8 +27,12 @@ namespace DIecast.Events
         readonly Dictionary<InputAction, ActionHub> hubs = new();
         readonly List<IInputPressFilter> filters = new();
         InputMapPriority priority;
-        bool inUpdate;
+        // 更新の最中かは、全インスタンスで共有する。更新中に別の InputMapLeases を作っても、同じ更新の中で Enable しないようにするため。
+        static bool inUpdate;
+        static int instanceCount;
         bool applyPending;
+        bool applying;
+        bool reapply;
         bool disposed;
 
         public InputMapLeases(InputActionAsset source, InputMapPriority priority = null)
@@ -37,6 +41,7 @@ namespace DIecast.Events
             asset = UnityEngine.Object.Instantiate(source);
             this.priority = priority;
             table.Changed += Apply;
+            instanceCount++;
             InputSystem.onBeforeUpdate += BeforeUpdate;
             InputSystem.onAfterUpdate += AfterUpdate;
         }
@@ -181,9 +186,34 @@ namespace DIecast.Events
             ApplyNow();
         }
 
+        // Disable が出す canceled の中で貸出が変わることがある。その変更は、この適用が終わってからもう一度適用して反映する
+        // （適用の途中で入れ子に適用すると、排他の Map が2つ同時に有効になる）。
         void ApplyNow()
         {
             if (disposed) return;
+            if (applying)
+            {
+                reapply = true;
+                return;
+            }
+            applying = true;
+            try
+            {
+                do
+                {
+                    reapply = false;
+                    ApplyOnce();
+                }
+                while (reapply && !disposed);
+            }
+            finally
+            {
+                applying = false;
+            }
+        }
+
+        void ApplyOnce()
+        {
             var wanted = new HashSet<string>(table.ActiveMaps());
             // 先に止めてから、有効にする。入れ替わりの間に両方が有効にならないようにする。
             foreach (string mapName in new List<string>(enabledMaps))
@@ -212,7 +242,8 @@ namespace DIecast.Events
                 var controls = action.controls;
                 for (int index = 0; index < controls.Count; index++)
                 {
-                    if (controls[index].IsActuated()) heldAtEnable.Add((mapName, controls[index]));
+                    InputControl control = controls[index];
+                    if (control != null && control.IsActuated()) heldAtEnable.Add((mapName, control));
                 }
             }
         }
@@ -221,6 +252,7 @@ namespace DIecast.Events
         {
             if (disposed) return;
             disposed = true;
+            if (--instanceCount <= 0) inUpdate = false;
             table.Changed -= Apply;
             InputSystem.onBeforeUpdate -= BeforeUpdate;
             InputSystem.onAfterUpdate -= AfterUpdate;
