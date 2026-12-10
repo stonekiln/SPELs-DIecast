@@ -15,7 +15,7 @@ namespace DIecast.Events
     {
         readonly bool onlyInteractive;
         readonly List<RaycastResult> results = new();
-        // RaycastAll は position だけを読む（uGUI の各 Raycaster で確認）ので、PointerEventData は使い回す。EventSystem が変わったら作り直す。
+        // RaycastAll は PointerEventData を書き換えない（読むのは position と displayIndex で、確認は uGUI 2.0.0 の各 Raycaster）ので、使い回す。displayIndex は書かないので既定のまま。EventSystem が変わったら作り直す。
         PointerEventData pointerData;
         EventSystem pointerDataSystem;
 
