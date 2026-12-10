@@ -198,6 +198,24 @@ namespace DIecast.Editor
         }
 
         [Test]
+        public void ReentrantDisposalPreservesOrderAndClosesLateRegistrations()
+        {
+            using UsageLifetime lifetime = new();
+            List<string> trace = new();
+            lifetime.Token.Register(() => trace.Add("cancel"));
+            Disposable.Create(() =>
+            {
+                trace.Add("first");
+                lifetime.Dispose();
+                Disposable.Create(() => trace.Add("late")).AddTo(lifetime);
+            }).AddTo(lifetime);
+            Disposable.Create(() => trace.Add("second")).AddTo(lifetime);
+
+            lifetime.Dispose();
+            Assert.That(trace, Is.EqualTo(new[] { "first", "late", "second", "cancel" }));
+        }
+
+        [Test]
         public void FailingResourceDoesNotPreventOtherDisposalsOrCancellation()
         {
             UsageLifetime lifetime = new();
