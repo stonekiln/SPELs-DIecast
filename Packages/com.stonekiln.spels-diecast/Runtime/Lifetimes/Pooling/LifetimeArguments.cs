@@ -9,10 +9,39 @@ namespace DIecast.Lifetimes.Pooling
     {
         readonly Dictionary<Type, IArgument> arguments = new();
 
+        // Factory が呼び出しごとの割当を避けるために使い回す入れ物の印。個体には渡さず、渡す前に Clone で複製する。
+        internal bool IsShared { get; private set; }
+
         public static LifetimeArguments Create() => new();
         public static LifetimeArguments Create<T>(T value) => new LifetimeArguments().Add(value);
         public static LifetimeArguments Create<T1, T2>(T1 first, T2 second) => new LifetimeArguments().Add(first).Add(second);
         public static LifetimeArguments Create<T1, T2, T3>(T1 first, T2 second, T3 third) => new LifetimeArguments().Add(first).Add(second).Add(third);
+
+        internal static LifetimeArguments CreateShared() => new() { IsShared = true };
+
+        // 使い回す入れ物に、型付きの差し込み口を足す。Add が例外にする型（重複・管理用の型）は、呼び出し時に今と同じ例外にするため false を返す。
+        internal bool TryAddSlot<T>(out Argument<T> slot)
+        {
+            Type argumentType = typeof(T);
+            if (argumentType == typeof(LifetimeArguments) || argumentType == typeof(LifecycleEventHub) || arguments.ContainsKey(argumentType))
+            {
+                slot = null;
+                return false;
+            }
+            slot = new Argument<T>(default);
+            arguments.Add(argumentType, slot);
+            return true;
+        }
+
+        // 個体が持ち続ける入れ物にする。使い回す入れ物なら、現在の値を写した複製を返す（元は次の呼び出しで書き換わる）。
+        internal LifetimeArguments Own() => IsShared ? Clone() : this;
+
+        LifetimeArguments Clone()
+        {
+            LifetimeArguments copy = new();
+            foreach (KeyValuePair<Type, IArgument> argument in arguments) copy.arguments.Add(argument.Key, argument.Value.Clone());
+            return copy;
+        }
 
         internal LifetimeArguments Add<T>(T value)
         {
@@ -51,17 +80,24 @@ namespace DIecast.Lifetimes.Pooling
             foreach (IArgument argument in arguments.Values) argument.Clear();
         }
 
-        interface IArgument
+        internal interface IArgument
         {
             void Register(IContainerBuilder builder);
             void CopyFrom(IArgument source);
+            IArgument Clone();
             void Clear();
         }
 
-        sealed class Argument<T> : IArgument
+        internal sealed class Argument<T> : IArgument
         {
             T value;
             internal Argument(T value) => this.value = value;
+            internal T Value
+            {
+                get => value;
+                set => this.value = value;
+            }
+            public IArgument Clone() => new Argument<T>(value);
             // アクセサーだけをTransientにする。固定のサービスのLifetimeは変更しない。
             public void Register(IContainerBuilder builder) => builder.Register<T>(_ => value, VContainer.Lifetime.Transient);
             public void CopyFrom(IArgument source) => value = ((Argument<T>)source).value;

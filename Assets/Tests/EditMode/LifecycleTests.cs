@@ -108,6 +108,35 @@ namespace DIecast.Editor
         }
 
         [Test]
+        public void ExceptionFromTheSecondInjectionSkipsTheThirdAndDiscardsTheInstance()
+        {
+            using IObjectResolver container = Build();
+            List<string> trace = new();
+            Probe second = new("B", trace) { Action = phase => { if (phase == "inject") throw new InvalidOperationException("failed"); } };
+            using LifecycleRunner runner = new(new[] { new Probe("A", trace), second, new Probe("C", trace) }, container.Resolve<LifecycleEventHub>(),
+                () => trace.Add("show"), null, () => trace.Add("destroy"), returnToPool: () => trace.Add("pool"));
+            Assert.Throws<InvalidOperationException>(() => runner.Run(new(container)));
+            Assert.That(trace, Does.Contain("A.inject").And.Contain("B.inject"));
+            Assert.That(trace, Does.Not.Contain("C.inject").And.Not.Contain("show").And.Not.Contain("pool"));
+            Assert.That(trace, Does.Contain("destroy"));
+        }
+
+        [Test]
+        public void AllReleaseFailuresAreAggregatedAndHideAndClearStillRun()
+        {
+            using IObjectResolver container = Build();
+            List<string> trace = new();
+            Action<string> fail = phase => { if (phase == "release") throw new InvalidOperationException(); };
+            Probe first = new("A", trace) { Action = fail }, second = new("B", trace) { Action = fail };
+            LifecycleRunner runner = new(new[] { first, second }, container.Resolve<LifecycleEventHub>(), null, () => trace.Add("hide"),
+                () => { }, clearArguments: () => trace.Add("clear"));
+            runner.Run(new(container));
+            AggregateException failure = Assert.Throws<AggregateException>(() => runner.Dispose());
+            Assert.That(failure.InnerExceptions.Count, Is.EqualTo(2));
+            Assert.That(trace, Does.Contain("A.release").And.Contain("B.release").And.Contain("hide").And.Contain("clear"));
+        }
+
+        [Test]
         public void ReleaseFailureDoesNotSkipOtherTargetsOrHide()
         {
             using IObjectResolver container = Build();

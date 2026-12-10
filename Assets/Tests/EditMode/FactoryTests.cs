@@ -5,6 +5,7 @@ using DIecast.Prefabs.Spawning;
 using DIecast.Scopes;
 using NUnit.Framework;
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using VContainer;
 
@@ -27,7 +28,8 @@ namespace DIecast.Editor
                 return arguments =>
                 {
                     ContainerBuilder builder = new();
-                    arguments.Register(builder);
+                    // 本物の個体と同じく、使い回しの入れ物は複製して持つ（元は呼び出しの後に空になる）。
+                    arguments.Own().Register(builder);
                     builder.Register<Result>(VContainer.Lifetime.Singleton);
                     return container = builder.Build();
                 };
@@ -69,7 +71,8 @@ namespace DIecast.Editor
                 return arguments =>
                 {
                     ContainerBuilder builder = new();
-                    arguments.Register(builder);
+                    // 本物の個体と同じく、使い回しの入れ物は複製して持つ（元は呼び出しの後に空になる）。
+                    arguments.Own().Register(builder);
                     builder.Register<Result>(VContainer.Lifetime.Singleton);
                     return container = builder.Build();
                 };
@@ -102,7 +105,7 @@ namespace DIecast.Editor
         public void ActionFactoryPassesItsArgumentsWithoutResolvingAResult()
         {
             LifetimeArguments received = null;
-            SpawnerInjector injector = Injector((_, _, _) => arguments => { received = arguments; return null; });
+            SpawnerInjector injector = Injector((_, _, _) => arguments => { received = arguments.Own(); return null; });
             injector.Inject(out Factory<Action<string, int>> factory);
             factory.Spawn("value", 3);
             ContainerBuilder builder = new();
@@ -120,6 +123,40 @@ namespace DIecast.Editor
                 .Inject(out Func<int, string> _);
             Assert.That(plain, Is.EqualTo(typeof(Func<int, string>)));
             Assert.That(plainRetained, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void DuplicateArgumentTypesStillThrowAtTheCallWhenTheFactoryIsReused()
+        {
+            SpawnerInjector injector = Injector((_, _, _) => arguments => null);
+            injector.Inject(out Factory<Action<int, int>> factory);
+            Assert.Throws<ArgumentException>(() => factory.Spawn(1, 2));
+            Assert.Throws<ArgumentException>(() => factory.Spawn(3, 4));
+        }
+
+        [Test]
+        public void ReusedArgumentContainerIsEmptyAfterTheCallAndEachCallSeesItsOwnValues()
+        {
+            List<int> seen = new();
+            LifetimeArguments shared = null;
+            SpawnerInjector injector = Injector((_, _, _) => arguments =>
+            {
+                shared ??= arguments;
+                Assert.That(arguments, Is.SameAs(shared), "再入しなければ同じ入れ物を使い回す");
+                ContainerBuilder owned = new();
+                arguments.Own().Register(owned);
+                using IObjectResolver ownedContainer = owned.Build();
+                seen.Add(ownedContainer.Resolve<int>());
+                return null;
+            });
+            injector.Inject(out Factory<Action<int>> factory);
+            factory.Spawn(11);
+            factory.Spawn(22);
+            Assert.That(seen, Is.EqualTo(new[] { 11, 22 }));
+            ContainerBuilder builder = new();
+            shared.Register(builder);
+            using IObjectResolver container = builder.Build();
+            Assert.That(container.Resolve<int>(), Is.Zero, "呼び出しのあとに値を持ち続けない");
         }
 
         static SpawnerInjector Injector(Func<Type, string, int, Func<LifetimeArguments, IObjectResolver>> bind)
