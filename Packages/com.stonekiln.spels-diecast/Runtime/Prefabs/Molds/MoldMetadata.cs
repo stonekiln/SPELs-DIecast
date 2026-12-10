@@ -52,25 +52,48 @@ namespace DIecast.Prefabs.Molds
         [SerializeField, HideInInspector] MoldArgumentSlot[] argumentSlots = Array.Empty<MoldArgumentSlot>();
         [SerializeField, HideInInspector] MoldPlacement[] placedMolds = Array.Empty<MoldPlacement>();
         LifecycleParticipants participants;
+        // Type.GetType は文字列の解決で割り当てるので、型名が変わらない間は解決結果を持つ。Inspector で型名を変えたときは名前の比較で解決し直す。
+        [NonSerialized] Type resolvedScopeType;
+        [NonSerialized] string resolvedScopeTypeName;
         public IReadOnlyList<MonoBehaviour> Components => components;
         public IReadOnlyList<MonoBehaviour> Spawners => spawners;
         public IReadOnlyList<FactoryBinding> Bindings => bindings;
         public bool IsBaked => format == CurrentFormat;
         internal string ScopeTypeName => scopeTypeName;
-        internal Type ScopeType => string.IsNullOrEmpty(scopeTypeName) ? null : Type.GetType(scopeTypeName, throwOnError: false);
+        internal Type ScopeType
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(scopeTypeName)) return null;
+                if (resolvedScopeType == null || resolvedScopeTypeName != scopeTypeName)
+                {
+                    resolvedScopeType = Type.GetType(scopeTypeName, throwOnError: false);
+                    resolvedScopeTypeName = scopeTypeName;
+                }
+                return resolvedScopeType;
+            }
+        }
         internal IReadOnlyList<MoldArgumentSlot> ArgumentSlots => argumentSlots;
         internal IReadOnlyList<MoldPlacement> PlacedMolds => placedMolds;
         internal LifecycleParticipants Participants => participants ??= new(
-            injectables.Cast<IInjectable>().ToArray(),
-            LifecycleParticipants.CreateViews(views), subscribers.Cast<IUsageSubscriber>().ToArray(),
-            releasables.Cast<IReleasable>().ToArray());
+            CastAll<IInjectable>(injectables),
+            LifecycleParticipants.CreateViews(views), CastAll<IUsageSubscriber>(subscribers),
+            CastAll<IReleasable>(releasables));
+        // Cast<T>().ToArray() と同じ結果（型が合わなければ InvalidCastException）を、長さを決めた配列へ直接写して得る。
+        static T[] CastAll<T>(MonoBehaviour[] source)
+        {
+            T[] result = new T[source.Length];
+            for (int index = 0; index < source.Length; index++) result[index] = (T)(object)source[index];
+            return result;
+        }
         internal FactoryBinding Select(MonoBehaviour owner, Type factoryType, string fieldName)
         {
             if (!IsBaked) throw new InvalidOperationException("Moldの事前生成情報がありません。Editorで再生成してください。");
             FactoryBinding match = null;
+            string factoryTypeName = factoryType.AssemblyQualifiedName;
             foreach (FactoryBinding binding in bindings)
             {
-                if (binding.Owner == owner && binding.FactoryType == factoryType.AssemblyQualifiedName && (fieldName == null || binding.FieldName == fieldName))
+                if (binding.Owner == owner && binding.FactoryType == factoryTypeName && (fieldName == null || binding.FieldName == fieldName))
                 {
                     if (match != null) throw new InvalidOperationException(owner.GetType().Name + ": 同型Factoryが複数あります。Inject(out factory, nameof(factory))で指定してください。");
                     match = binding;

@@ -15,16 +15,25 @@ namespace DIecast.Events
     {
         readonly bool onlyInteractive;
         readonly List<RaycastResult> results = new();
+        // RaycastAll は position だけを読む（uGUI の各 Raycaster で確認）ので、PointerEventData は使い回す。EventSystem が変わったら作り直す。
+        PointerEventData pointerData;
+        EventSystem pointerDataSystem;
 
         /// <param name="onlyInteractive">true なら、クリックやドラッグを受ける UI だけを対象にする。false は、Raycast の的になる UI なら何でも止める（背景パネルを含む）。</param>
         public UiPressFilter(bool onlyInteractive = true) => this.onlyInteractive = onlyInteractive;
 
         public bool Blocks(InputAction action, InputAction.CallbackContext context)
         {
-            if (context.control?.device is not Pointer pointer || EventSystem.current == null) return false;
-            var data = new PointerEventData(EventSystem.current) { position = pointer.position.ReadValue() };
+            EventSystem eventSystem = EventSystem.current;
+            if (context.control?.device is not Pointer pointer || eventSystem == null) return false;
+            if (pointerData == null || pointerDataSystem != eventSystem)
+            {
+                pointerData = new PointerEventData(eventSystem);
+                pointerDataSystem = eventSystem;
+            }
+            pointerData.position = pointer.position.ReadValue();
             results.Clear();
-            EventSystem.current.RaycastAll(data, results);
+            eventSystem.RaycastAll(pointerData, results);
             foreach (RaycastResult result in results)
             {
                 if (!onlyInteractive || HasPointerHandler(result.gameObject)) return true;

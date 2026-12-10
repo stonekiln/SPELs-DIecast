@@ -98,6 +98,21 @@ namespace DIecast.Tests.InputSupport
         }
 
         [UnityTest]
+        public IEnumerator FilterStillBlocksUiAfterTheEventSystemIsRecreated()
+        {
+            AddFullScreenPanel(interactive: true);
+            leases.AddFilter(new UiPressFilter()).AddTo(usage);
+            yield return Click();
+            Assert.That(log, Is.Empty);
+
+            // フィルターは PointerEventData を持ち回すので、EventSystem が作り直されても新しい方で判定する。
+            Object.DestroyImmediate(eventSystem);
+            eventSystem = new GameObject("EventSystem", typeof(EventSystem));
+            yield return Click();
+            Assert.That(log, Is.Empty);
+        }
+
+        [UnityTest]
         public IEnumerator PassiveBackgroundIsIgnoredWhenOnlyInteractive()
         {
             AddFullScreenPanel(interactive: false);

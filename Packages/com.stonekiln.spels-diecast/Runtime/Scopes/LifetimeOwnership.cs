@@ -8,8 +8,10 @@ namespace DIecast.Scopes
     public sealed class LifetimeOwnership : IDisposable
     {
         readonly List<GameObject> objects = new();
+        IReadOnlyList<GameObject> objectsView;
         bool disposed;
-        public IReadOnlyList<GameObject> Objects => objects.AsReadOnly();
+        // 読み取り専用の窓は1つで足りる（中身は objects に追随する）ので、呼び出しごとには作らない。
+        public IReadOnlyList<GameObject> Objects => objectsView ??= objects.AsReadOnly();
 
         public void Track(GameObject ownedObject)
         {

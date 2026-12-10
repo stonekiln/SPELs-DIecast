@@ -30,7 +30,7 @@ namespace DIecast.Prefabs
             {
                 if (!spawner || !metadata || !parent) throw new InvalidOperationException("Spawnerの所有者・対応表・親Lifetimeがありません。");
                 FactoryBinding binding = metadata.Select(spawner, factoryType, fieldName);
-                return Bind(parent.Catalog.Get(binding.Path), maxRetained > 0, maxRetained);
+                return Bind(parent.Catalog.GetNormalized(binding.Path), maxRetained > 0, maxRetained);
             };
         Func<LifetimeArguments, IObjectResolver> Bind(MoldMetadata prefab, bool pooled, int maxRetained)
         {

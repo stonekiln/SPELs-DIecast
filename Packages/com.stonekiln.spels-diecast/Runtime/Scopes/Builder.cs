@@ -1,7 +1,7 @@
 using DIecast.Prefabs;
 using DIecast.Prefabs.Molds;
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -46,7 +46,17 @@ namespace DIecast.Scopes
         /// <typeparam name="T">MonoBehaviourの種類</typeparam>
         public RegistrationBuilder ComponentInChild<T>() where T : MonoBehaviour
         {
-            T target = Metadata.Components.OfType<T>().FirstOrDefault();
+            // 最初に型が一致したものを使う（LINQ の列挙子を作らない）。破棄済みでも一致したら、下で未保存と同じ扱いにする。
+            IReadOnlyList<MonoBehaviour> components = Metadata.Components;
+            T target = null;
+            for (int index = 0; index < components.Count; index++)
+            {
+                if (components[index] is T match)
+                {
+                    target = match;
+                    break;
+                }
+            }
             if (!target) throw new InvalidOperationException(typeof(T).Name + " が事前保存一覧にありません。");
             return Builder.RegisterComponent(target);
         }
