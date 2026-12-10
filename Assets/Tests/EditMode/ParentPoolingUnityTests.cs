@@ -30,7 +30,8 @@ namespace DIecast.Editor
         [UnityTest]
         public IEnumerator PooledChildReturnsToItsPoolWhenTheParentReturnsAndIsReusedWithNewArguments()
         {
-            yield return Setup(parentRetained: 2);
+            yield return new EnterPlayMode();
+            Setup(parentRetained: 2);
             ParentView parent = top.Parent.Spawn(new Payload("parent one"));
             ChildView child = parent.PooledChild.Spawn(new Payload("child one"));
             LifetimePool childPool = parent.GetComponent<LifetimePool>();
@@ -54,7 +55,8 @@ namespace DIecast.Editor
         [UnityTest]
         public IEnumerator PlainChildIsDestroyedWhenTheParentReturnsAndDoesNotAccumulate()
         {
-            yield return Setup(parentRetained: 2);
+            yield return new EnterPlayMode();
+            Setup(parentRetained: 2);
             ParentView parent = top.Parent.Spawn(new Payload("parent"));
             for (int cycle = 1; cycle <= 3; cycle++)
             {
@@ -75,20 +77,15 @@ namespace DIecast.Editor
         [UnityTest]
         public IEnumerator RequestsToAReturnedChildAreIgnoredExceptDestroy()
         {
-            yield return Setup(parentRetained: 2);
+            yield return new EnterPlayMode();
+            Setup(parentRetained: 2);
             ParentView parent = top.Parent.Spawn(new Payload("parent"));
             ChildView child = parent.PooledChild.Spawn(new Payload("child"));
             LifecycleEventHub staleEvents = child.Events;
             LifetimePool childPool = parent.GetComponent<LifetimePool>();
             parent.Events.End.OnNext(new());
             LifecycleEventHub admin = FindChildScope().Container.Resolve<LifecycleEventHub>();
-            int spawned = 0;
-
-            admin.End.OnNext(new());
-            admin.Spawn.OnNext(new SpawnRequest(() => spawned++));
-            staleEvents.End.OnNext(new());
-            staleEvents.Spawn.OnNext(new SpawnRequest(() => spawned++));
-            staleEvents.Destroy.OnNext(new());
+            int spawned = SendRequestsToTheReturnedChild(admin, staleEvents);
             yield return null;
 
             Assert.That(spawned, Is.EqualTo(0), "返却済みの個体は、Spawn要求を実行しない");
@@ -109,20 +106,10 @@ namespace DIecast.Editor
         [UnityTest]
         public IEnumerator ParentReturningWhileAChildIsStartingDestroysTheChildAndKeepsThePoolUsable()
         {
-            yield return Setup(parentRetained: 2);
+            yield return new EnterPlayMode();
+            Setup(parentRetained: 2);
             ParentView parent = top.Parent.Spawn(new Payload("parent"));
-            LifecycleEventHub parentEvents = parent.Events;
-            ChildView.Starting = _ =>
-            {
-                ChildView.Starting = null;
-                parentEvents.End.OnNext(new());
-            };
-            try
-            {
-                Assert.Throws<InvalidOperationException>(() => parent.PooledChild.Spawn(new Payload("starting")),
-                    "開始中に親が終了した子は、成功した個体として返さない");
-            }
-            finally { ChildView.Starting = null; }
+            SpawnAChildWhoseStartEndsTheParent(parent);
             yield return null;
 
             Assert.That(CountChildScopes(), Is.EqualTo(0), "開始を終えていない子は、プールへ戻さず破棄する");
@@ -138,7 +125,8 @@ namespace DIecast.Editor
         [UnityTest]
         public IEnumerator DestroyingTheParentDestroysBorrowedAndWaitingChildrenOfBothKinds()
         {
-            yield return Setup(parentRetained: 2);
+            yield return new EnterPlayMode();
+            Setup(parentRetained: 2);
             ParentView parent = top.Parent.Spawn(new Payload("parent"));
             ChildView borrowed = parent.PooledChild.Spawn(new Payload("borrowed"));
             ChildView waiting = parent.PooledChild.Spawn(new Payload("waiting"));
@@ -160,7 +148,8 @@ namespace DIecast.Editor
         [UnityTest]
         public IEnumerator ParentDiscardedByTheRetainedLimitTakesItsWaitingChildrenWithIt()
         {
-            yield return Setup(parentRetained: 1);
+            yield return new EnterPlayMode();
+            Setup(parentRetained: 1);
             ParentView kept = top.Parent.Spawn(new Payload("kept"));
             ParentView discarded = top.Parent.Spawn(new Payload("discarded"));
             ChildView keptChild = kept.PooledChild.Spawn(new Payload("kept child"));
@@ -181,9 +170,10 @@ namespace DIecast.Editor
             Assert.That(CountChildScopes(), Is.EqualTo(1));
         }
 
-        IEnumerator Setup(int parentRetained)
+        // EnterPlayMode は、テスト本体の iterator が直接 yield したときだけ Unity が扱う。入れ子の iterator の中で yield すると、
+        // Play モードへ入らないまま進む。そのため、各テストが先に EnterPlayMode を yield し、この準備は通常のメソッドにしている。
+        void Setup(int parentRetained)
         {
-            yield return new EnterPlayMode();
             ParentScope.Builds = 0;
             ChildScope.Builds = 0;
             ChildView.Starting = null;
@@ -206,6 +196,35 @@ namespace DIecast.Editor
             MoldTestTools.Call(scope, "Prepare", null, metadata, catalog, arguments, null, null, true);
             MoldTestTools.Call(scope, "BuildPrepared");
             MoldTestTools.Call(scope, "BeginUse", arguments);
+        }
+
+        // EnterPlayMode のドメイン再読み込みのあと、iterator のラムダが捕まえたローカル変数は null に戻る。
+        // ラムダと、それが捕まえる変数は iterator の外に出して、再読み込みの影響を受けないようにする。
+        static int SendRequestsToTheReturnedChild(LifecycleEventHub admin, LifecycleEventHub staleEvents)
+        {
+            int spawned = 0;
+            admin.End.OnNext(new());
+            admin.Spawn.OnNext(new SpawnRequest(() => spawned++));
+            staleEvents.End.OnNext(new());
+            staleEvents.Spawn.OnNext(new SpawnRequest(() => spawned++));
+            staleEvents.Destroy.OnNext(new());
+            return spawned;
+        }
+
+        static void SpawnAChildWhoseStartEndsTheParent(ParentView parent)
+        {
+            LifecycleEventHub parentEvents = parent.Events;
+            ChildView.Starting = _ =>
+            {
+                ChildView.Starting = null;
+                parentEvents.End.OnNext(new());
+            };
+            try
+            {
+                Assert.Throws<InvalidOperationException>(() => parent.PooledChild.Spawn(new Payload("starting")),
+                    "開始中に親が終了した子は、成功した個体として返さない");
+            }
+            finally { ChildView.Starting = null; }
         }
 
         MoldMetadata ChildMold()

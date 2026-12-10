@@ -32,8 +32,9 @@ namespace DIecast.Editor
         public void TearDown()
         {
             if (scene.IsValid()) EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            AssetDatabase.DeleteAsset(prefabFolder);
-            AssetDatabase.DeleteAsset(outsideFolder);
+            // 2つのフォルダの Prefab は互いを入れ子で参照する。1つずつ消すと、残った側が再インポートされて
+            // 「入れ子先が無い」Error ログを出し、テストが失敗する。まとめて消す。
+            AssetDatabase.DeleteAssets(new[] { prefabFolder, outsideFolder }, new System.Collections.Generic.List<string>());
         }
 
         [Test]
