@@ -1,5 +1,6 @@
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Pooling;
+using DIecast.Lifetimes.Profiling;
 using DIecast.Prefabs.Molds;
 using DIecast.Prefabs.Spawning;
 using DIecast.Scopes;
@@ -41,15 +42,22 @@ namespace DIecast.Prefabs
                 if (!parent || maxRetained <= 0) throw new InvalidOperationException("Poolには有効な所有Lifetimeと保持数が必要です。");
                 LifetimePool pool = spawnerTransform.gameObject.AddComponent<LifetimePool>();
                 pool.Configure(parent, arguments => CreateScope(scopeType, prefab, arguments, pool), maxRetained);
-                return pool.Rent;
+                // マーカーで包むため、pool.Rent を直接返さずラムダにする。ラムダは束縛時に1回作るだけで、呼び出しごとの割当は増えない。
+                return arguments =>
+                {
+                    using (LifetimeMarkers.Spawn.Auto()) return pool.Rent(arguments);
+                };
             }
             return arguments =>
             {
-                if (!parent || !parent.AcceptsSpawning)
-                    throw new InvalidOperationException("所有元のLifetimeが終了しているため、生成できません。");
-                LifetimeObject scope = CreateScope(scopeType, prefab, arguments, null);
-                try { scope.BeginUse(arguments); return scope.Container; }
-                catch { scope.DestroyForOwner(); throw; }
+                using (LifetimeMarkers.Spawn.Auto())
+                {
+                    if (!parent || !parent.AcceptsSpawning)
+                        throw new InvalidOperationException("所有元のLifetimeが終了しているため、生成できません。");
+                    LifetimeObject scope = CreateScope(scopeType, prefab, arguments, null);
+                    try { scope.BeginUse(arguments); return scope.Container; }
+                    catch { scope.DestroyForOwner(); throw; }
+                }
             };
         }
         static MoldMetadata RequireMetadata(GameObject prefab)
@@ -67,6 +75,10 @@ namespace DIecast.Prefabs
             return scopeType;
         }
         LifetimeObject CreateScope(Type scopeType, MoldMetadata prefab, LifetimeArguments arguments, LifetimePool pool)
+        {
+            using (LifetimeMarkers.CreateScope.Auto()) return CreateScopeCore(scopeType, prefab, arguments, pool);
+        }
+        LifetimeObject CreateScopeCore(Type scopeType, MoldMetadata prefab, LifetimeArguments arguments, LifetimePool pool)
         {
             GameObject scopeObject = new(scopeType.Name);
             LifetimeObject scope = null;

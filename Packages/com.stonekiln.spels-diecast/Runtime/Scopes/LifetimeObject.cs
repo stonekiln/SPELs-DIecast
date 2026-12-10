@@ -2,6 +2,7 @@ using DIecast.Events;
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Lifecycle;
 using DIecast.Lifetimes.Pooling;
+using DIecast.Lifetimes.Profiling;
 using DIecast.Prefabs;
 using DIecast.Prefabs.Catalogs;
 using DIecast.Prefabs.Molds;
@@ -78,7 +79,10 @@ namespace DIecast.Scopes
             if (!prepared || Container != null) throw new InvalidOperationException("初期設定前または構築済みです。");
             if (parentReference.Object && parentReference.Object.Container == null)
                 throw new InvalidOperationException("親コンテナを先に構築してください。");
-            using (EnqueueParent(parentReference.Object)) Build();
+            using (LifetimeMarkers.Build.Auto())
+            {
+                using (EnqueueParent(parentReference.Object)) Build();
+            }
         }
 
         protected override void OnDestroy()
@@ -131,11 +135,14 @@ namespace DIecast.Scopes
 
         internal void BeginUse(LifetimeArguments next)
         {
-            if (!IsUsable) throw new ObjectDisposedException(GetType().Name);
-            arguments.Replace(next);
-            if (model && model.transform.parent != modelParent) model.transform.SetParent(modelParent, false);
-            lifecycle.Run(new InjectableResolver(Container));
-            if (!IsInitialized) throw new InvalidOperationException($"{GetType().Name} の使用開始が完了しませんでした。");
+            using (LifetimeMarkers.BeginUse.Auto())
+            {
+                if (!IsUsable) throw new ObjectDisposedException(GetType().Name);
+                arguments.Replace(next);
+                if (model && model.transform.parent != modelParent) model.transform.SetParent(modelParent, false);
+                lifecycle.Run(new InjectableResolver(Container));
+                if (!IsInitialized) throw new InvalidOperationException($"{GetType().Name} の使用開始が完了しませんでした。");
+            }
         }
 
         internal void TrackPool(LifetimePool pool)
