@@ -1,6 +1,8 @@
 # SPELs-DIecast
 
-VContainer の DI と R3 のイベントの上に、個体ごとのスコープ・Prefab の事前生成・型付きイベント通信・使用期間とプーリングを載せた Unity 用フレームワークの、開発用リポジトリです。導入方法と使い方は、パッケージの [README](Packages/com.stonekiln.spels-diecast/README.md) を読んでください。
+VContainer の DI と R3 のイベントの上に、個体ごとのスコープ・Prefab の事前生成・型付きイベント通信・使用期間とプーリングを載せた Unity 用フレームワークの、開発用リポジトリです。**使い方・概念・API は[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)**（[English](https://stonekiln.github.io/SPELs-DIecast_Reference/en/)）を読んでください。導入と更新の案内は、パッケージの [README](Packages/com.stonekiln.spels-diecast/README.md) にあります。
+
+Unity 6（6000.3）以降で使えます。OpenUPM（`com.stonekiln.spels-diecast`）から導入できます。
 
 ## 構成
 
@@ -43,23 +45,24 @@ Play Mode ではシーンから Container、続いて Container から Item が�
 
 ## リリース手順
 
-版は `0.<minor>.<patch>` で付けます。保存形式の変更や互換を壊す変更は minor を上げ、修正や表示の調整は patch を上げます。
+版は SemVer で付けます。1.0.0 以降は、互換を壊す変更で major を、機能の追加で minor を、修正や表示の調整で patch を上げます。保存形式が変わる版は、CHANGELOG の先頭に「再生成が必要」と書きます。タグは OpenUPM がそのまま版にするので、`package.json` の `version` と必ず一致させ、先頭に `v` は付けません。
 
 1. 作業ブランチで次の4か所を揃えます。
    - `Packages/com.stonekiln.spels-diecast/package.json` の `version`
-   - `Packages/com.stonekiln.spels-diecast/CHANGELOG.md` の新しい節（保存形式が変わるなら、先頭に「再生成が必要」と書く）
-   - パッケージ README の導入例の `#` 以降のタグ
+   - `Packages/com.stonekiln.spels-diecast/CHANGELOG.md` の新しい節
+   - パッケージ README の導入例の版
    - このファイルの「現状」
 2. PR を作り、`main` へ統合します。
-3. 統合したコミットに、注釈付きタグを打って push します（先頭に `v` は付けず、`package.json` の `version` と同じにします）。クラウドのセッションはタグを push できないので、所有者が PC で行います。
+3. 統合したコミットに、注釈付きタグを打って push します。クラウドのセッションはタグを push できないので、所有者が PC で行います。
    ```
    git fetch origin main && git tag -a <版> -m "SPELs-DIecast <版>" <統合したコミット> && git push origin <版>
    ```
-4. タグを打つまでの間は、README の導入例のタグが存在しません。統合の直後に打ってください。
-5. 導入を確認します。`git ls-remote --tags origin` でタグが見えることと、別の Unity プロジェクトで `#<版>` の Git URL が解決できることを確かめます。
-6. 利用するプロジェクト（AetherAlmachina など）は、更新手順（パッケージ README の「更新する」）で版を上げます。
+4. タグを打つまでの間は、README の導入例の版が存在しません。統合の直後に打ってください。
+5. OpenUPM は、タグを検出して自動でビルドします（15〜30 分）。<https://openupm.com/packages/com.stonekiln.spels-diecast/> の版の履歴とビルドの問題で、公開されたことを確認します。
+6. 導入を確認します。別の Unity プロジェクトで、Package Manager の My Registries に新しい版が出ることと、manifest に `"<版>"` を書いて解決できることを確かめます。
+7. 利用するプロジェクト（AetherAlmachina など）は、更新手順（パッケージ README の「更新する」）で版を上げます。
 
-公開済みのタグは動かさず、削除もしません。誤りがあったときは、次の版で直します。
+公開済みのタグと OpenUPM の版は、動かさず、削除もしません。誤りがあったときは、次の版で直します。
 
 ## ゲーム側に残るテスト
 
@@ -71,10 +74,6 @@ Play Mode ではシーンから Container、続いて Container から Item が�
 
 ## 現状
 
-最新の版は 0.3.0 です（変更は[変更履歴](Packages/com.stonekiln.spels-diecast/CHANGELOG.md)）。導入・更新の方法は、パッケージの README を参照してください。
+最新の版は 1.0.0（正式版）です。変更は[変更履歴](Packages/com.stonekiln.spels-diecast/CHANGELOG.md)、導入・更新の方法は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md)、使い方は[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)を参照してください。
 
-0.3.0 では、Mold をシーンに置けるようにし、事前生成形式を 5 に更新しました。`SpawnerBuilder` の `Register<TScope>()` を廃止した破壊的変更を含みます。移行手順は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md#02x-から-030-への移行)を参照してください。
-
-0.2.0 では、MoldMetadata の Inspector をツリー表示にし、Mold の事前生成形式を 4 に更新しました。移行手順は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md#mold-の再生成)を参照してください。
-
-初版（0.1.0）では、新規の Unity プロジェクトで Git URL からの導入、コンパイル、EditMode テストの全通過を確認しました。ライセンスは MIT です（[LICENSE](LICENSE)）。
+ライセンスは MIT です（[LICENSE](LICENSE)）。
