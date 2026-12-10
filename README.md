@@ -74,6 +74,6 @@ Play Mode ではシーンから Container、続いて Container から Item が�
 
 ## 現状
 
-最新の版は 1.0.0（正式版）です。変更は[変更履歴](Packages/com.stonekiln.spels-diecast/CHANGELOG.md)、導入・更新の方法は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md)、使い方は[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)を参照してください。
+最新の版は 1.0.1 です。変更は[変更履歴](Packages/com.stonekiln.spels-diecast/CHANGELOG.md)、導入・更新の方法は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md)、使い方は[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)を参照してください。
 
 ライセンスは MIT です（[LICENSE](LICENSE)）。

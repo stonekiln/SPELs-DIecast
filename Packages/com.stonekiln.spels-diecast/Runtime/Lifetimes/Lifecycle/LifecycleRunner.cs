@@ -1,4 +1,5 @@
 using DIecast.Lifetimes.Lifecycle.Phases;
+using DIecast.Lifetimes.Profiling;
 using DIecast.Scopes;
 using R3;
 using System;
@@ -159,6 +160,11 @@ namespace DIecast.Lifetimes.Lifecycle
         }
 
         void FinishEnd()
+        {
+            using (LifetimeMarkers.End.Auto()) FinishEndCore();
+        }
+
+        void FinishEndCore()
         {
             if (State == LifecycleState.Destroying || State == LifecycleState.Disposed) return;
             if (began && !injected) destroyRequested = true;

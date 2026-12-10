@@ -1,5 +1,22 @@
 # 変更履歴
 
+## 1.0.1
+
+挙動は変えていません。公開 API も保存形式（5）も 1.0.0 のままなので、更新しても再生成は要りません。
+
+- **Profiler で SPELs-DIecast の区間を分けて見られるようにした。** 構築が `Awake` の外（`BuildPrepared`）にあるため、生成・構築・使用開始・終了を Profiler の Hierarchy で切り分けられる。記録するのは Editor と開発ビルドだけで、リリースビルドでは何もしない。マーカーは `ProfilerCategory.Scripts`。
+
+  | マーカー | 囲む範囲 |
+  |---|---|
+  | `SPELs-DIecast.Spawn` | Factory の呼び出し全体。新規生成なら生成・構築・使用開始、再利用なら使用開始 |
+  | `SPELs-DIecast.CreateScope` | スコープの GameObject 作成から構築（`Build`）まで。`Spawn` の内側 |
+  | `SPELs-DIecast.Build` | VContainer のコンテナ構築。`CreateScope` とシーン開始の内側 |
+  | `SPELs-DIecast.BeginUse` | 使用開始（Injection から表示まで）。`Spawn` とシーン開始の内側 |
+  | `SPELs-DIecast.End` | 使用終了の後始末と、プールへの返却または破棄 |
+  | `SPELs-DIecast.SceneStart` | シーン開始時の Root の構築と、置いた Mold の起動 |
+
+- **計測するときの注意:** VContainer の `EnableDiagnostics` が有効だと、登録・解決のたびにスタックトレースを取る（Player でも有効になりうる）。SPELs の処理時間を測るときは、`EnableDiagnostics` を on と off の両方で測ること。
+
 ## 1.0.0
 
 正式版。コードは 0.6.1 から変えていません。保存形式も 5 のままなので、0.6.1 から更新するときの再生成は要りません。

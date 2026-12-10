@@ -1,4 +1,5 @@
 using DIecast.Lifetimes.Pooling;
+using DIecast.Lifetimes.Profiling;
 using DIecast.Prefabs.Catalogs;
 using DIecast.Scopes;
 using DIecast.Scopes.Roots;
@@ -22,12 +23,15 @@ namespace DIecast.Prefabs.Molds
             RootLifetimeScope scope = null;
             try
             {
-                scope = gameObject.AddComponent<RootLifetimeScope>();
-                var arguments = LifetimeArguments.Create();
-                scope.Prepare(null, metadata, catalog, arguments, null, null, true);
-                scope.BuildPrepared();
-                scope.BeginUse(arguments);
-                StartPlacedMolds(scope);
+                using (LifetimeMarkers.SceneStart.Auto())
+                {
+                    scope = gameObject.AddComponent<RootLifetimeScope>();
+                    var arguments = LifetimeArguments.Create();
+                    scope.Prepare(null, metadata, catalog, arguments, null, null, true);
+                    scope.BuildPrepared();
+                    scope.BeginUse(arguments);
+                    StartPlacedMolds(scope);
+                }
             }
             catch (Exception startupFailure)
             {
