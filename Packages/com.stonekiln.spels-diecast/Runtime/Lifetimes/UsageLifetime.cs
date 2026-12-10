@@ -8,13 +8,13 @@ namespace DIecast.Lifetimes
     public sealed class UsageLifetime : IDisposable
     {
         readonly object gate = new();
-        readonly List<IDisposable> resources = new();
+        // Dispose がリストを引き取った後は null。以後の登録はその場で終了する。
+        List<IDisposable> resources = new();
         readonly CancellationTokenSource cancellation = new();
         readonly CancellationToken token;
-        bool disposed;
 
         public CancellationToken Token => token;
-        public bool IsDisposed { get { lock (gate) return disposed; } }
+        public bool IsDisposed { get { lock (gate) return resources == null; } }
 
         public UsageLifetime() => token = cancellation.Token;
 
@@ -23,32 +23,35 @@ namespace DIecast.Lifetimes
             if (resource == null) throw new ArgumentNullException(nameof(resource));
             lock (gate)
             {
-                if (!disposed) { resources.Add(resource); return; }
+                if (resources != null)
+                {
+                    resources.Add(resource);
+                    return;
+                }
             }
             resource.Dispose();
         }
 
         public void Dispose()
         {
-            IDisposable[] pending;
+            List<IDisposable> pending;
             lock (gate)
             {
-                if (disposed) return;
-                disposed = true;
-                pending = resources.ToArray();
-                resources.Clear();
+                pending = resources;
+                if (pending == null) return;
+                resources = null;
             }
-            List<Exception> failures = new();
+            List<Exception> failures = null;
             // 一つの後始末の失敗で、ほかの購読を生かしたままにしない。
             foreach (IDisposable resource in pending)
             {
                 try { resource.Dispose(); }
-                catch (Exception exception) { failures.Add(exception); }
+                catch (Exception exception) { (failures ??= new()).Add(exception); }
             }
             try { cancellation.Cancel(); }
-            catch (Exception exception) { failures.Add(exception); }
+            catch (Exception exception) { (failures ??= new()).Add(exception); }
             finally { cancellation.Dispose(); }
-            if (failures.Count != 0) throw new AggregateException(failures);
+            if (failures != null) throw new AggregateException(failures);
         }
     }
 
