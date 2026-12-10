@@ -53,20 +53,31 @@ namespace DIecast.Editor
         {
             yield return new EnterPlayMode();
             ArgumentSpawner spawner = CreateOwnerWithSpawner();
-            ArgumentView inner = null;
+            ArgumentView outer = SpawnWithNestedSpawn(spawner, out ArgumentView inner);
+            Assert.That(outer.CurrentName, Is.EqualTo("outer"));
+            Assert.That(inner, Is.Not.Null);
+            Assert.That(inner.CurrentName, Is.EqualTo("inner"));
+        }
+
+        // EnterPlayMode のドメイン再読み込みのあと、テストの iterator のラムダが捕まえたローカル変数は null に戻る。
+        // ラムダと、それが捕まえる変数は iterator の外に出して、再読み込みの影響を受けないようにする。
+        static ArgumentView SpawnWithNestedSpawn(ArgumentSpawner spawner, out ArgumentView inner)
+        {
+            ArgumentView innerView = null;
             bool entered = false;
             ArgumentView.AfterInjection = () =>
             {
                 if (entered) return;
                 entered = true;
-                inner = spawner.Plain.Spawn(new PoolingUnityTests.Payload("inner"));
+                innerView = spawner.Plain.Spawn(new PoolingUnityTests.Payload("inner"));
             };
-            ArgumentView outer;
-            try { outer = spawner.Plain.Spawn(new PoolingUnityTests.Payload("outer")); }
+            try
+            {
+                ArgumentView outerView = spawner.Plain.Spawn(new PoolingUnityTests.Payload("outer"));
+                inner = innerView;
+                return outerView;
+            }
             finally { ArgumentView.AfterInjection = null; }
-            Assert.That(outer.CurrentName, Is.EqualTo("outer"));
-            Assert.That(inner, Is.Not.Null);
-            Assert.That(inner.CurrentName, Is.EqualTo("inner"));
         }
 
         ArgumentSpawner CreateOwnerWithSpawner()
