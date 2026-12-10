@@ -1,5 +1,7 @@
 # SPELs-DIecast
 
+> 使い方・概念・各機能・API と移行の説明は、**[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)が主**です（[English](https://stonekiln.github.io/SPELs-DIecast_Reference/en/)）。この README は、導入と更新の案内です。
+
 VContainer の DI と R3 のイベントの上に、Unity の個体ごとのスコープ・Prefab の事前生成・型付きイベント通信・使用期間とプーリングを載せたフレームワークです。名前は Scopes、Prefabs、Events、Lifetimes の頭文字（SPEL）に由来し、「スペルズ」と読みます。DIecast は、依存性注入（DI）と、金型（die）で形を作る鋳造（cast）を合わせた名前です。
 
 | 柱 | 名前空間 | できること |
@@ -19,18 +21,21 @@ VContainer の DI と R3 のイベントの上に、Unity の個体ごとのス�
 
 ## インストール
 
-`Packages/manifest.json` に、レジストリと依存の宣言を足します。VContainer と R3 は OpenUPM から入るので、スコープドレジストリが必要です（パッケージの依存は、プロジェクト側のレジストリ設定がないと解決されません）。
+### OpenUPM から導入する（標準）
+
+`Packages/manifest.json` に、OpenUPM のレジストリと依存の宣言を足します。VContainer と R3 も OpenUPM から入るので、同じレジストリで足ります（パッケージの依存は、プロジェクト側のレジストリ設定がないと解決されません）。
 
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#0.4.0"
+    "com.stonekiln.spels-diecast": "1.0.0"
   },
   "scopedRegistries": [
     {
       "name": "OpenUPM",
       "url": "https://package.openupm.com",
       "scopes": [
+        "com.stonekiln",
         "org.nuget",
         "jp.hadashikick.vcontainer",
         "com.cysharp"
@@ -40,44 +45,57 @@ VContainer の DI と R3 のイベントの上に、Unity の個体ごとのス�
 }
 ```
 
-リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#0.4.0` は版のタグです。Unity エディターからは、Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
+Unity エディターからは、Edit > Project Settings > Package Manager の Scoped Registries に、同じ内容（`com.stonekiln` を含む4つのスコープ）を登録し、Window > Package Manager の **Packages: My Registries** から SPELs-DIecast を Install しても導入できます。
+
+### Git URL から導入する
+
+OpenUPM を使わずに、GitHub のタグを直接参照することもできます。`scopedRegistries` は、上と同じものが要ります（`com.stonekiln` のスコープは不要）。
+
+```json
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.0.0"
+```
+
+リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#1.0.0` は版のタグです。Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
 
 ### 参照先の選び方
 
-URL の `#` 以降が参照先です。利用するプロジェクトでは、**タグ固定（`#0.4.0` のような版）を標準にしてください。**
+利用するプロジェクトでは、**OpenUPM（版を固定して導入）を標準にしてください。**
 
 | 参照先 | 向いている場面 | 更新のしかた |
 |---|---|---|
-| タグ（`#0.4.0`） | 通常の利用。版が変わらないので、再現できる | manifest のタグを書き換える |
-| `#main` | SPELs-DIecast の開発と並行して、最新を試すとき | Package Manager の更新か、ロックの削除（下の「更新する」） |
-| コミット ID（`#b1202f9…`） | 特定のコミットに固定して不具合を再現するとき | manifest の ID を書き換える |
+| OpenUPM（`"1.0.0"`） | 通常の利用。版が変わらないので、再現できる。Package Manager に新しい版が表示される | Package Manager の **Update**（下の「更新する」） |
+| Git URL のタグ（`#1.0.0`） | OpenUPM を使えないとき | manifest のタグを書き換える |
+| Git URL の `#main` | SPELs-DIecast の開発と並行して、最新を試すとき | Package Manager の更新か、ロックの削除 |
+| Git URL のコミット ID（`#b1202f9…`） | 特定のコミットに固定して不具合を再現するとき | manifest の ID を書き換える |
 
-`#main` は「常に最新」ではありません。Unity は Git URL の参照先を、解決した時点のコミット ID にして `Packages/packages-lock.json`（`hash`）に記録します。ロックがある間は、リモートの `main` が進んでも更新されません。ロックはチームで共有するのでコミットしますが、`#main` では更新のたびにそのコミットが要るため、手間の面でもタグ固定と変わりません。
+Git URL の `#main` は「常に最新」ではありません。Unity は Git URL の参照先を、解決した時点のコミット ID にして `Packages/packages-lock.json`（`hash`）に記録します。ロックがある間は、リモートの `main` が進んでも更新されません。
 
 ## 更新する
 
 新しい版の内容は、先に [CHANGELOG](CHANGELOG.md) で確認してください。「再生成が必要」と書かれた版を越えるときは、手順の最後の再生成が要ります。
 
-1. **タグ固定の場合**: `Packages/manifest.json` の `#` の後ろを、新しいタグに書き換えます。Unity が再解決して、`Packages/packages-lock.json` の `hash` が更新されます。
-2. **`#main` の場合**: Package Manager の SPELs-DIecast で更新します。更新が出ないときは、`Packages/packages-lock.json` の `com.stonekiln.spels-diecast` のエントリ（`hash` を含むブロック全体）を削除し、Unity に戻って再解決させます。
-3. `manifest.json` と `packages-lock.json` を、まとめてコミットします。
-4. 対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存します（[Mold の再生成](#mold-の再生成)）。
+1. **OpenUPM の場合**: Window > Package Manager の **Packages: My Registries** で SPELs-DIecast を開き、新しい版があれば **Update** を押します。manifest の版と `Packages/packages-lock.json` が更新されます。manifest の版を直接書き換えてもかまいません。
+2. **Git URL のタグ固定の場合**: `Packages/manifest.json` の `#` の後ろを、新しいタグに書き換えます。Unity が再解決して、`Packages/packages-lock.json` の `hash` が更新されます。
+3. **Git URL の `#main` の場合**: Package Manager の SPELs-DIecast で更新します。更新が出ないときは、`Packages/packages-lock.json` の `com.stonekiln.spels-diecast` のエントリ（`hash` を含むブロック全体）を削除し、Unity に戻って再解決させます。
+4. `manifest.json` と `packages-lock.json` を、まとめてコミットします。
+5. 対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存します（[Mold の再生成](#mold-の再生成)）。
 
-導入できる版の一覧は、リポジトリの Tags で確認できます。公開済みのタグは、動かしたり削除したりしません。修正は新しいタグで出します。
+導入できる版の一覧は、OpenUPM のパッケージページ（<https://openupm.com/packages/com.stonekiln.spels-diecast/>）と、リポジトリの Tags で確認できます。公開済みの版は、動かしたり削除したりしません。修正は新しい版で出します。
 
-R3 と VContainer を別の方法で入れている場合は、`scopedRegistries` は不要です。アセンブリは `DIecast.Runtime`（実行時）と `DIecast.Editor`（Editor 拡張）に分かれ、どちらも `autoReferenced` なので、`Assembly-CSharp` からそのまま使えます。独自の asmdef からは、`DIecast.Runtime` を参照に足してください。
+R3 と VContainer を別の方法で入れている場合は、`org.nuget`・`jp.hadashikick.vcontainer`・`com.cysharp` のスコープは不要です（SPELs-DIecast 自体のための `com.stonekiln` は要ります）。アセンブリは `DIecast.Runtime`（実行時）と `DIecast.Editor`（Editor 拡張）に分かれ、どちらも `autoReferenced` なので、`Assembly-CSharp` からそのまま使えます。独自の asmdef からは、`DIecast.Runtime` を参照に足してください。
 
 ## Mold の再生成
 
-更新で事前生成の保存形式が変わる版では、対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存してください。設定した Mold フォルダの Prefab と、開いているシーンのメタデータが更新されます。形式が変わる版は、CHANGELOG に「再生成が必要」と書きます。
+更新で事前生成のデータが変わる版では、対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存してください。設定した Mold フォルダの Prefab と、開いているシーンのメタデータが更新されます。再生成が要る版は、CHANGELOG に「再生成が必要」または「再ベイクが必要」と書きます。
 
-| 版 | 保存形式 |
-|---|---|
-| 0.1.0 | 2 |
-| 0.2.0、0.2.1 | 4 |
-| 0.3.0 | 5（スコープ型と引数スロットを `MoldMetadata` が持つ） |
+| 版 | 保存形式 | 再生成 |
+|---|---|---|
+| 0.1.0 | 2 | |
+| 0.2.0、0.2.1 | 4 | 0.1.0 から更新するとき |
+| 0.3.0 | 5（スコープ型と引数スロットを `MoldMetadata` が持つ） | 0.2.x から更新するとき |
+| 0.5.0 | 5（変わらない） | 0.4.x から更新するとき（`FactoryType` を型名の文字列で持つため） |
 
-形式が上がる版を越えるときに、再生成が要ります（例: 0.1.0 から 0.2.1 へ、0.2.1 から 0.3.0 へ）。
+0.6.1 から 1.0.0 へは、再生成は要りません。
 
 ## 0.2.x から 0.3.0 への移行
 
@@ -164,15 +182,9 @@ Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同
 
 ## ドキュメント
 
-- 名前空間の一覧と、型を置く規則: プロジェクトの `Docs/SPELs-DIecast.md`
-- Mold と Factory: `Docs/MoldFactories.md`
-- 使用開始・終了の順序: `Docs/Lifecycle.md`
-- プーリング: `Docs/Pooling.md`
-
-これらは現在、AetherAlmachina の `Docs` にあり、パッケージ側の `Documentation~` への移行は途中です。
+詳しい説明は、**[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)**を見てください（[Getting Started](https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started)、[API・移行](https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog)）。AI ツール向けに、全文を1つにまとめた [llms-full.txt](https://stonekiln.github.io/SPELs-DIecast_Reference/llms-full.txt) もあります。
 
 ## 現状と制限
 
-- 新規の Unity プロジェクトでの導入・コンパイル・EditMode テストの全通過は、初版（0.1.0）の時点のものです。
 - テストはパッケージに含めていません。同じリポジトリの開発用 Unity プロジェクト（`Assets/Tests`）にあります。
 - ライセンスは MIT です（[LICENSE.md](LICENSE.md)）。
