@@ -63,7 +63,9 @@ namespace DIecast.Scopes
             if (!metadata || !metadata.IsBaked) throw new InvalidOperationException("Moldの事前生成情報がないか旧形式です。Editorで SPELs-DIecast/Rebuild open scenes を実行してください。");
             this.metadata = metadata;
             this.catalog = catalog;
-            this.arguments = arguments ?? LifetimeArguments.Create();
+            // Factory が使い回す入れ物は、次の Spawn で書き換わるので、個体が自分のものとして複製して持つ。
+            // プールの初回の個体は渡された入れ物をそのまま持ち続けるため、この複製が無いと貸出中の引数が変わる。
+            this.arguments = arguments == null ? LifetimeArguments.Create() : arguments.Own();
             scopeKind = kind;
             parentReference.Object = parent;
             if (kind == ScopeKind.Spawned)
@@ -160,39 +162,42 @@ namespace DIecast.Scopes
 
         void EndChildUses()
         {
-            List<Exception> failures = new();
+            // 子がいない個体が大半なので、その場合は配列も例外の一覧も作らない。
+            if (children.Count == 0) return;
+            List<Exception> failures = null;
+            // 子の終了で children から外れるため、配列に写してから回す。
             foreach (LifetimeObject child in children.ToArray())
             {
                 if (!child || child.closed) continue;
                 try { child.lifecycle?.EndForOwner(); }
-                catch (Exception exception) { failures.Add(exception); }
+                catch (Exception exception) { (failures ??= new()).Add(exception); }
             }
-            if (failures.Count != 0) throw new AggregateException(failures);
+            if (failures != null) throw new AggregateException(failures);
         }
 
         void CloseOwned()
         {
             if (closed) return;
             closed = true;
-            List<Exception> failures = new();
+            List<Exception> failures = null;
             try { lifecycle?.Dispose(); }
-            catch (Exception exception) { failures.Add(exception); }
+            catch (Exception exception) { (failures ??= new()).Add(exception); }
             foreach (LifetimePool pool in pools.ToArray())
             {
                 if (!pool) continue;
                 try { pool.Dispose(); }
-                catch (Exception exception) { failures.Add(exception); }
+                catch (Exception exception) { (failures ??= new()).Add(exception); }
             }
             pools.Clear();
             foreach (LifetimeObject child in children.ToArray())
             {
                 if (!child) continue;
                 try { child.DestroyForOwner(); }
-                catch (Exception exception) { failures.Add(exception); }
+                catch (Exception exception) { (failures ??= new()).Add(exception); }
             }
             children.Clear();
             arguments?.Clear();
-            if (failures.Count != 0) throw new AggregateException(failures);
+            if (failures != null) throw new AggregateException(failures);
         }
 
         internal void DestroyForOwner()

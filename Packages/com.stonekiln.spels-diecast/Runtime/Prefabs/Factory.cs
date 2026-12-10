@@ -30,22 +30,47 @@ namespace DIecast.Prefabs
     /// <summary>引数の型ごとに、型付きのデリゲートを作る。リフレクションを使わず、IL2CPP でも安全に生成できる。</summary>
     internal static class FactoryDelegates
     {
+        // 引数の入れ物は束縛時に1つ作って使い回す（SharedArguments）。呼び出しごとの辞書と入れ物の割当を省く。
         internal static Action ForAction(Func<LifetimeArguments, IObjectResolver> acquire)
-            => () => acquire(LifetimeArguments.Create());
+        {
+            SharedArguments shared = new();
+            return () => shared.Acquire(acquire);
+        }
         internal static Func<TResult> ForFunc<TResult>(Func<LifetimeArguments, IObjectResolver> acquire)
-            => () => FactoryResult.Resolve<TResult>(acquire(LifetimeArguments.Create()));
+        {
+            SharedArguments shared = new();
+            return () => FactoryResult.Resolve<TResult>(shared.Acquire(acquire));
+        }
         internal static Action<T1> ForAction<T1>(Func<LifetimeArguments, IObjectResolver> acquire)
-            => argument1 => acquire(LifetimeArguments.Create(argument1));
+        {
+            SharedArguments<T1> shared = new();
+            return argument1 => shared.Acquire(acquire, argument1);
+        }
         internal static Func<T1, TResult> ForFunc<T1, TResult>(Func<LifetimeArguments, IObjectResolver> acquire)
-            => argument1 => FactoryResult.Resolve<TResult>(acquire(LifetimeArguments.Create(argument1)));
+        {
+            SharedArguments<T1> shared = new();
+            return argument1 => FactoryResult.Resolve<TResult>(shared.Acquire(acquire, argument1));
+        }
         internal static Action<T1, T2> ForAction<T1, T2>(Func<LifetimeArguments, IObjectResolver> acquire)
-            => (argument1, argument2) => acquire(LifetimeArguments.Create(argument1, argument2));
+        {
+            SharedArguments<T1, T2> shared = new();
+            return (argument1, argument2) => shared.Acquire(acquire, argument1, argument2);
+        }
         internal static Func<T1, T2, TResult> ForFunc<T1, T2, TResult>(Func<LifetimeArguments, IObjectResolver> acquire)
-            => (argument1, argument2) => FactoryResult.Resolve<TResult>(acquire(LifetimeArguments.Create(argument1, argument2)));
+        {
+            SharedArguments<T1, T2> shared = new();
+            return (argument1, argument2) => FactoryResult.Resolve<TResult>(shared.Acquire(acquire, argument1, argument2));
+        }
         internal static Action<T1, T2, T3> ForAction<T1, T2, T3>(Func<LifetimeArguments, IObjectResolver> acquire)
-            => (argument1, argument2, argument3) => acquire(LifetimeArguments.Create(argument1, argument2, argument3));
+        {
+            SharedArguments<T1, T2, T3> shared = new();
+            return (argument1, argument2, argument3) => shared.Acquire(acquire, argument1, argument2, argument3);
+        }
         internal static Func<T1, T2, T3, TResult> ForFunc<T1, T2, T3, TResult>(Func<LifetimeArguments, IObjectResolver> acquire)
-            => (argument1, argument2, argument3) => FactoryResult.Resolve<TResult>(acquire(LifetimeArguments.Create(argument1, argument2, argument3)));
+        {
+            SharedArguments<T1, T2, T3> shared = new();
+            return (argument1, argument2, argument3) => FactoryResult.Resolve<TResult>(shared.Acquire(acquire, argument1, argument2, argument3));
+        }
     }
 
     internal static class FactoryResult

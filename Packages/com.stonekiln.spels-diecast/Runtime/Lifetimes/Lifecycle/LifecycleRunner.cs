@@ -26,6 +26,10 @@ namespace DIecast.Lifetimes.Lifecycle
         bool running;
         bool subscriptionsReady;
         Action<Exception> failStartingSpawn;
+        // 開始中の失敗。Run のたびにクロージャを作らないよう、フィールドと使い回すデリゲートで持つ。
+        Exception startFailure;
+        readonly Func<bool> canContinue;
+        readonly Action<Exception> failStart;
         bool endRequested;
         bool destroyRequested;
         bool disposeRequested;
@@ -50,6 +54,8 @@ namespace DIecast.Lifetimes.Lifecycle
             this.beforeRelease = beforeRelease;
             this.returnToPool = returnToPool;
             this.clearArguments = clearArguments;
+            canContinue = CanContinue;
+            failStart = FailStart;
             if (events == null) throw new ArgumentNullException(nameof(events));
             // Containerから直接取得するHubは物理個体の管理用。通常のInjectionには期間専用Hubを渡す。
             events.End.Subscribe(_ => RequestEnd(false)).AddTo(management);
@@ -67,34 +73,43 @@ namespace DIecast.Lifetimes.Lifecycle
             endRequested = destroyRequested = disposeRequested = injected = subscriptionsReady = false;
             began = running = true;
             State = LifecycleState.Starting;
-            Exception failure = null;
-            bool CanContinue() => !endRequested;
-            void FailStart(Exception exception)
-            {
-                failure = Combine(failure, exception);
-                endRequested = destroyRequested = true;
-            }
+            startFailure = null;
             try
             {
-                failStartingSpawn = FailStart;
-                using var injection = new CompletionPhase(CanContinue, FailStart);
+                failStartingSpawn = failStart;
+                using var injection = new CompletionPhase(canContinue, failStart);
                 activeResolver = resolver.WithLifecycleEvents(usageEvents, injection);
-                RunPhase(participants.Injectables, target => target.Injection(activeResolver));
+                IInjectable[] injectables = participants.Injectables;
+                for (int index = 0; index < injectables.Length; index++)
+                {
+                    if (endRequested) break;
+                    injectables[index].Injection(activeResolver);
+                }
                 injected = !endRequested;
                 injection.Publish();
 
                 if (!endRequested && participants.Views.Length != 0)
                 {
-                    using var view = new CompletionPhase(CanContinue, FailStart);
+                    using var view = new CompletionPhase(canContinue, failStart);
                     var context = new ViewContext(view);
-                    RunPhase(participants.Views, target => target.UpdateView(context));
+                    IViewUpdatable[] views = participants.Views;
+                    for (int index = 0; index < views.Length; index++)
+                    {
+                        if (endRequested) break;
+                        views[index].UpdateView(context);
+                    }
                     view.Publish();
                 }
                 if (!endRequested && participants.Subscribers.Length != 0)
                 {
-                    using var subscribed = new CompletionPhase(CanContinue, FailStart);
+                    using var subscribed = new CompletionPhase(canContinue, failStart);
                     var context = new SubscriptionContext(usage, subscribed);
-                    RunPhase(participants.Subscribers, target => target.Subscribe(context));
+                    IUsageSubscriber[] subscribers = participants.Subscribers;
+                    for (int index = 0; index < subscribers.Length; index++)
+                    {
+                        if (endRequested) break;
+                        subscribers[index].Subscribe(context);
+                    }
                     subscriptionsReady = !endRequested;
                     subscribed.Publish();
                 }
@@ -110,8 +125,10 @@ namespace DIecast.Lifetimes.Lifecycle
             if (endRequested)
             {
                 try { FinishEnd(); }
-                catch (Exception exception) { failure = Combine(failure, exception); }
+                catch (Exception exception) { startFailure = Combine(startFailure, exception); }
             }
+            Exception failure = startFailure;
+            startFailure = null;
             if (failure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
         }
 
@@ -139,13 +156,12 @@ namespace DIecast.Lifetimes.Lifecycle
             }
         }
 
-        void RunPhase<T>(IEnumerable<T> targets, Action<T> action)
+        bool CanContinue() => !endRequested;
+
+        void FailStart(Exception exception)
         {
-            foreach (T target in targets)
-            {
-                if (endRequested) break;
-                action(target);
-            }
+            startFailure = Combine(startFailure, exception);
+            endRequested = destroyRequested = true;
         }
 
         internal void EndForOwner() => RequestEnd(false);
@@ -202,28 +218,41 @@ namespace DIecast.Lifetimes.Lifecycle
         {
             if (!began) return;
             State = LifecycleState.Releasing;
-            List<Exception> failures = new();
-            Attempt(beforeRelease, failures);
-            Attempt(() => usage.Dispose(), failures);
-            for (int index = participants.Releasables.Length - 1; index >= 0; index--)
-                Attempt(participants.Releasables[index].Release, failures);
-            Attempt(hide, failures);
+            // 失敗は稀なので、一覧は最初の失敗のときに作る。各処理は順番を変えず、失敗しても残りを続ける。
+            List<Exception> failures = null;
+            Attempt(beforeRelease, ref failures);
+            try { usage.Dispose(); }
+            catch (Exception exception) { AddFailure(ref failures, exception); }
+            IReleasable[] releasables = participants.Releasables;
+            for (int index = releasables.Length - 1; index >= 0; index--)
+            {
+                try { releasables[index].Release(); }
+                catch (Exception exception) { AddFailure(ref failures, exception); }
+            }
+            Attempt(hide, ref failures);
             // 完了したHubはDisposeせず完了状態に保つ。遅延した古いOnNextを安全に無視する。
-            Attempt(() => usageEvents.End.OnCompleted(), failures);
-            Attempt(() => usageEvents.Destroy.OnCompleted(), failures);
-            Attempt(() => usageEvents.Spawn.OnCompleted(), failures);
-            Attempt(clearArguments, failures);
+            try { usageEvents.End.OnCompleted(); }
+            catch (Exception exception) { AddFailure(ref failures, exception); }
+            try { usageEvents.Destroy.OnCompleted(); }
+            catch (Exception exception) { AddFailure(ref failures, exception); }
+            try { usageEvents.Spawn.OnCompleted(); }
+            catch (Exception exception) { AddFailure(ref failures, exception); }
+            Attempt(clearArguments, ref failures);
             if (returnToPool != null && injected)
             {
-                foreach (IInjectable target in participants.Injectables)
-                    Attempt(() => target.Injection(activeResolver), failures);
+                IInjectable[] injectables = participants.Injectables;
+                for (int index = 0; index < injectables.Length; index++)
+                {
+                    try { injectables[index].Injection(activeResolver); }
+                    catch (Exception exception) { AddFailure(ref failures, exception); }
+                }
             }
             began = injected = subscriptionsReady = false;
             activeResolver = null;
             usageEvents = null;
             usage = null;
             State = LifecycleState.Released;
-            if (failures.Count != 0) throw new AggregateException(failures);
+            if (failures != null) throw new AggregateException(failures);
         }
 
         public void Dispose()
@@ -241,11 +270,12 @@ namespace DIecast.Lifetimes.Lifecycle
             finally { State = LifecycleState.Disposed; }
         }
 
-        static void Attempt(Action action, List<Exception> failures)
+        static void Attempt(Action action, ref List<Exception> failures)
         {
             try { action?.Invoke(); }
-            catch (Exception exception) { failures.Add(exception); }
+            catch (Exception exception) { AddFailure(ref failures, exception); }
         }
+        static void AddFailure(ref List<Exception> failures, Exception exception) => (failures ??= new()).Add(exception);
         static Exception Combine(Exception first, Exception second)
             => first == null ? second : new AggregateException(first, second);
     }
