@@ -52,7 +52,7 @@ namespace DIecast.Editor
             HashSet<string> none = new(StringComparer.Ordinal);
             // 失敗した型は覚えない。何度でも同じ理由で止まる。
             Assert.Throws<BuildFailedException>(() => MoldBaker.ValidateOnce(typeof(UnknownMold), known, null, validated));
-            Assert.That(validated, Does.Not.Contain(typeof(UnknownMold)));
+            Assert.That(validated.Contains(typeof(UnknownMold)), Is.False);
             Assert.Throws<BuildFailedException>(() => MoldBaker.ValidateOnce(typeof(UnknownMold), known, null, validated));
             // 通った型は覚え、同じ Bake の中では検査しない（知っているパスを空にしても止まらない）。
             MoldBaker.ValidateOnce(typeof(SupportedFactories), known, null, validated);
