@@ -13,9 +13,10 @@ namespace DIecast.Prefabs.Catalogs
         Dictionary<string, MoldMetadata> lookup;
         public IReadOnlyList<MoldEntry> Entries => entries;
         public IReadOnlyList<MoldDependency> Dependencies => dependencies;
-        public MoldMetadata Get(string path)
+        public MoldMetadata Get(string path) => GetNormalized(MoldPath.Normalize(path));
+        // Bake が正規化して保存したパス（FactoryBinding.Path）用。検査と文字列の再構築を省く。外から渡るパスは Get を使う。
+        internal MoldMetadata GetNormalized(string path)
         {
-            path = MoldPath.Normalize(path);
             if (lookup == null)
             {
                 Dictionary<string, MoldMetadata> next = new(StringComparer.Ordinal);
@@ -39,6 +40,8 @@ namespace DIecast.Prefabs.Catalogs
 
     public static class MoldPath
     {
+        static readonly char[] InvalidSegmentCharacters = { ':', '*', '?', '"', '<', '>', '|' };
+
         public static string Normalize(string path)
         {
             if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Moldパスは空にできません。", nameof(path));
@@ -47,7 +50,7 @@ namespace DIecast.Prefabs.Catalogs
                 throw new ArgumentException("Moldパスは拡張子なしの相対パスにしてください: " + path);
             foreach (string segment in path.Split('/'))
             {
-                if (segment.Length == 0 || segment == "." || segment == ".." || segment.IndexOfAny(new[] { ':', '*', '?', '"', '<', '>', '|' }) >= 0)
+                if (segment.Length == 0 || segment == "." || segment == ".." || segment.IndexOfAny(InvalidSegmentCharacters) >= 0)
                     throw new ArgumentException("不正なMoldパス: " + path);
             }
             return path;

@@ -304,6 +304,8 @@ namespace DIecast.Events
 
             readonly InputMapLeases owner;
             readonly List<Entry> entries = new();
+            // 配送用の写し。購読の増減で作り直し、作った後は書き換えない（配送中に増減しても、いま回している配列は変わらない）。
+            Entry[] deliverySnapshot;
             readonly Action<InputAction.CallbackContext> started;
             readonly Action<InputAction.CallbackContext> performed;
             readonly Action<InputAction.CallbackContext> canceled;
@@ -327,6 +329,7 @@ namespace DIecast.Events
             {
                 var entry = new Entry { Handler = handler };
                 entries.Add(entry);
+                deliverySnapshot = null;
                 return new Handle(() => Remove(entry));
             }
 
@@ -334,13 +337,15 @@ namespace DIecast.Events
             {
                 entry.Removed = true;
                 entries.Remove(entry);
+                deliverySnapshot = null;
                 if (entries.Count == 0) Close();
             }
 
             public void Deliver(InputPhase phase, InputAction.CallbackContext context)
             {
-                // 配っている途中で購読が増減してもよいよう、写しを回す。
-                foreach (Entry entry in entries.ToArray())
+                // 配っている途中で購読が増減してもよいよう、写しを回す。写しは購読が変わるまで使い回す。
+                Entry[] snapshot = deliverySnapshot ??= entries.ToArray();
+                foreach (Entry entry in snapshot)
                 {
                     if (entry.Removed) continue;
                     if (phase == InputPhase.Canceled)

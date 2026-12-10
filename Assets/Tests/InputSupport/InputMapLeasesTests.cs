@@ -276,6 +276,44 @@ namespace DIecast.Tests.InputSupport
         }
 
         [Test]
+        public void SubscriberRemovedDuringDeliveryDoesNotReceiveThatNotification()
+        {
+            var received = new List<string>();
+            IDisposable secondHandle = null;
+            InputAction confirm = leases.Find("Gameplay/Confirm");
+            leases.Subscribe(confirm, (phase, _) =>
+            {
+                received.Add("first " + phase);
+                secondHandle?.Dispose();
+            });
+            secondHandle = leases.Subscribe(confirm, (phase, _) => received.Add("second " + phase));
+            leases.Acquire(InputSupportAsset.Gameplay).AddTo(usage);
+            InputSystem.Update();
+
+            PressAndUpdate(keyboard.enterKey);
+            Assert.That(received, Is.EqualTo(new[] { "first Started", "first Performed" }));
+        }
+
+        [Test]
+        public void SubscriberAddedDuringDeliveryMissesThatNotificationButReceivesTheNext()
+        {
+            var received = new List<string>();
+            IDisposable thirdHandle = null;
+            InputAction confirm = leases.Find("Gameplay/Confirm");
+            leases.Subscribe(confirm, (phase, _) =>
+            {
+                received.Add("first " + phase);
+                thirdHandle ??= leases.Subscribe(confirm, (nextPhase, nextContext) => received.Add("third " + nextPhase));
+            });
+            leases.Acquire(InputSupportAsset.Gameplay).AddTo(usage);
+            InputSystem.Update();
+
+            PressAndUpdate(keyboard.enterKey);
+            Assert.That(received, Is.EqualTo(new[] { "first Started", "first Performed", "third Performed" }));
+            thirdHandle.Dispose();
+        }
+
+        [Test]
         public void LateSubscriberDoesNotReceiveCanceledWithoutAPress()
         {
             Publish("Gameplay/Confirm", "first");
