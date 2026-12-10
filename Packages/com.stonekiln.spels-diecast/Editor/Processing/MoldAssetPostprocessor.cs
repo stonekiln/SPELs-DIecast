@@ -15,9 +15,11 @@ namespace DIecast.Editor.Processing
         static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
         {
             bool externalChange = false;
+            // PrefabRoot は設定ファイルの更新日時を見るので、取り込んだパスごとではなく1回だけ読む。
+            string prefabFolder = MoldBaker.PrefabRoot + "/";
             foreach (string path in imported.Concat(deleted).Concat(moved).Concat(movedFrom))
             {
-                if (path.StartsWith(MoldBaker.PrefabRoot + "/", StringComparison.Ordinal) && path.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase))
+                if (path.StartsWith(prefabFolder, StringComparison.Ordinal) && path.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase))
                     externalChange |= !MoldBaker.WrittenPrefabs.Remove(path);
             }
             if (externalChange) Schedule();

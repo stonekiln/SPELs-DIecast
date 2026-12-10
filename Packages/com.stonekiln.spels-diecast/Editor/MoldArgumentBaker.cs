@@ -73,17 +73,39 @@ namespace DIecast.Editor
         internal static string DiagnoseRuntimeOnly(MoldMetadata metadata, out bool declarationInvalid)
         {
             declarationInvalid = false;
+            // 結果はスコープ型名と、メッセージに入る名前だけで決まる（ReadDeclaration が読むのはこの2つと型の属性）。
+            // 階層の変更のたびに全 Mold へ呼ばれるので、同じ組み合わせは覚えておく。型の定義が変わるのはコンパイルのときで、
+            // そのときドメインが読み直されて消える。
+            if (!metadata) return null;
+            (string, string) key = (metadata.ScopeTypeName, metadata.name);
+            if (diagnoses.TryGetValue(key, out Diagnosis cached))
+            {
+                declarationInvalid = cached.DeclarationInvalid;
+                return cached.Reason;
+            }
+            string reason;
             try
             {
-                Type runtimeOnly = FindRuntimeOnly(ReadDeclaration(metadata, metadata ? metadata.name : string.Empty));
-                return runtimeOnly == null ? null : RuntimeOnlyReason(runtimeOnly);
+                Type runtimeOnly = FindRuntimeOnly(ReadDeclaration(metadata, metadata.name));
+                reason = runtimeOnly == null ? null : RuntimeOnlyReason(runtimeOnly);
             }
             catch (BuildFailedException exception)
             {
                 declarationInvalid = true;
-                return exception.Message;
+                reason = exception.Message;
             }
+            diagnoses[key] = new Diagnosis(reason, declarationInvalid);
+            return reason;
         }
+
+        readonly struct Diagnosis
+        {
+            internal readonly string Reason;
+            internal readonly bool DeclarationInvalid;
+            internal Diagnosis(string reason, bool declarationInvalid) { Reason = reason; DeclarationInvalid = declarationInvalid; }
+        }
+
+        static readonly Dictionary<(string, string), Diagnosis> diagnoses = new();
 
         internal static void ValidatePlaced(MoldMetadata metadata, string location, string moldAssetPath)
         {

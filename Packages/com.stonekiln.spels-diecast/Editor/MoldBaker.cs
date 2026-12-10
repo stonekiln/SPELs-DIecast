@@ -139,7 +139,16 @@ namespace DIecast.Editor
             return index;
         }
 
-        static void ValidateAllTypes(Dictionary<string, string> index, IReadOnlyDictionary<string, Type[]> argumentsByPath)
+        // 1回の Bake の中で、同じ（パス一覧・引数の宣言）に対して検査に通った型を覚え、同じ型を2度検査しない。
+        // 失敗は例外で止まるので入らない。Bake をまたいでは持たない（呼び出し側が Bake ごとに作る）。
+        internal static void ValidateOnce(Type componentType, ISet<string> knownPaths, IReadOnlyDictionary<string, Type[]> argumentsByPath, ISet<Type> validatedTypes)
+        {
+            if (validatedTypes != null && validatedTypes.Contains(componentType)) return;
+            ValidateType(componentType, knownPaths, argumentsByPath);
+            validatedTypes?.Add(componentType);
+        }
+
+        static void ValidateAllTypes(Dictionary<string, string> index, IReadOnlyDictionary<string, Type[]> argumentsByPath, ISet<Type> validatedTypes)
         {
             foreach (string guid in AssetDatabase.FindAssets("t:VContainerSettings"))
             {
@@ -152,18 +161,18 @@ namespace DIecast.Editor
             foreach (Type componentType in TypeCache.GetTypesDerivedFrom<MonoBehaviour>())
             {
                 if (!componentType.ContainsGenericParameters && playerAssemblies.Contains(componentType.Assembly.GetName().Name))
-                    ValidateType(componentType, paths, argumentsByPath);
+                    ValidateOnce(componentType, paths, argumentsByPath, validatedTypes);
             }
         }
 
-        static FactoryBinding[] Bindings(MonoBehaviour[] targets, IReadOnlyDictionary<string, Type[]> argumentsByPath)
+        static FactoryBinding[] Bindings(MonoBehaviour[] targets, IReadOnlyDictionary<string, Type[]> argumentsByPath, ISet<Type> validatedTypes = null)
         {
             List<FactoryBinding> bindings = new();
             HashSet<string> paths = new(argumentsByPath.Keys, StringComparer.Ordinal);
             foreach (MonoBehaviour component in targets)
             {
                 if (!component) throw new BuildFailedException("Missing ScriptがあるためMoldを生成できません。");
-                ValidateType(component.GetType(), paths, argumentsByPath);
+                ValidateOnce(component.GetType(), paths, argumentsByPath, validatedTypes);
                 foreach (FieldInfo field in Fields(component.GetType()))
                 {
                     MoldAttribute attribute = field.GetCustomAttribute<MoldAttribute>();
@@ -234,11 +243,11 @@ namespace DIecast.Editor
             }
         }
 
-        static Dictionary<string, Type[]> BakePrefabs(Dictionary<string, string> index)
+        static Dictionary<string, Type[]> BakePrefabs(Dictionary<string, string> index, ISet<Type> validatedTypes)
         {
             EnsureMetadata(index);
             Dictionary<string, Type[]> argumentsByPath = ArgumentDeclarations(index);
-            ValidateAllTypes(index, argumentsByPath);
+            ValidateAllTypes(index, argumentsByPath, validatedTypes);
             foreach (var pair in index.OrderBy(entry => entry.Value, StringComparer.Ordinal))
             {
                 string assetPath = pair.Value;
@@ -249,7 +258,7 @@ namespace DIecast.Editor
                     MonoBehaviour[] components = Components(root);
                     if (components.Any(component => component is global::DIecast.Scopes.LifetimeObject))
                         throw new BuildFailedException(assetPath + ": Mold内にLifetimeObjectを直接配置しないでください。");
-                    FactoryBinding[] bindings = Bindings(components, argumentsByPath);
+                    FactoryBinding[] bindings = Bindings(components, argumentsByPath, validatedTypes);
                     bool added = !root.TryGetComponent(out MoldMetadata metadata);
                     if (added) metadata = root.AddComponent<MoldMetadata>();
                     string previous = EditorJsonUtility.ToJson(metadata);
@@ -432,14 +441,18 @@ namespace DIecast.Editor
             }
         }
 
-        static void BakeScene(Scene scene, Dictionary<string, string> index, IReadOnlyDictionary<string, Type[]> argumentsByPath, bool stamp = true)
+        // Prefab のパスと MoldMetadata の対応表。Prefab の事前生成が終わってから作り、同じ Bake の複数シーンで共有する。
+        static Dictionary<string, MoldMetadata> LoadPrefabs(Dictionary<string, string> index)
+            => index.ToDictionary(pair => pair.Key,
+                pair => AssetDatabase.LoadAssetAtPath<GameObject>(pair.Value).GetComponent<MoldMetadata>(), StringComparer.Ordinal);
+
+        static void BakeScene(Scene scene, IReadOnlyDictionary<string, MoldMetadata> prefabs, IReadOnlyDictionary<string, Type[]> argumentsByPath,
+            ISet<Type> validatedTypes, bool stamp = true)
         {
             // stamp しないのは PrepareBuild だけ。カタログをビルドに残るものと揃える。
             MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements, forBuild: !stamp);
-            FactoryBinding[] bindings = Bindings(components, argumentsByPath);
+            FactoryBinding[] bindings = Bindings(components, argumentsByPath, validatedTypes);
             FactoryBinding[] sceneBindings = bindings.Concat(placements.SelectMany(placement => placement.Metadata.Bindings)).ToArray();
-            Dictionary<string, MoldMetadata> prefabs = index.ToDictionary(pair => pair.Key,
-                pair => AssetDatabase.LoadAssetAtPath<GameObject>(pair.Value).GetComponent<MoldMetadata>(), StringComparer.Ordinal);
             MoldEntry[] entries = Collect(sceneBindings.Select(binding => binding.Path), prefabs);
             List<MoldDependency> dependencies = new();
             foreach (FactoryBinding binding in sceneBindings)
@@ -474,11 +487,14 @@ namespace DIecast.Editor
             try
             {
                 Dictionary<string, string> index = Index();
-                Dictionary<string, Type[]> argumentsByPath = BakePrefabs(index);
+                HashSet<Type> validatedTypes = new();
+                Dictionary<string, Type[]> argumentsByPath = BakePrefabs(index, validatedTypes);
+                Dictionary<string, MoldMetadata> prefabs = null;
                 foreach (string scenePath in scenePaths.Distinct())
                 {
+                    prefabs ??= LoadPrefabs(index);
                     Scene preview = EditorSceneManager.OpenPreviewScene(scenePath);
-                    try { BakeScene(preview, index, argumentsByPath, false); }
+                    try { BakeScene(preview, prefabs, argumentsByPath, validatedTypes, false); }
                     finally { EditorSceneManager.ClosePreviewScene(preview); }
                 }
                 AssetDatabase.SaveAssets();
@@ -495,13 +511,18 @@ namespace DIecast.Editor
             try
             {
                 Dictionary<string, string> index = Index();
-                Dictionary<string, Type[]> argumentsByPath = BakePrefabs(index);
+                HashSet<Type> validatedTypes = new();
+                Dictionary<string, Type[]> argumentsByPath = BakePrefabs(index, validatedTypes);
+                Dictionary<string, MoldMetadata> prefabs = null;
                 for (int sceneIndex = 0; sceneIndex < SceneManager.sceneCount; sceneIndex++)
                 {
                     Scene scene = SceneManager.GetSceneAt(sceneIndex);
                     if (!scene.isLoaded) continue;
                     if (!string.IsNullOrEmpty(scene.path))
-                        BakeScene(scene, index, argumentsByPath);
+                    {
+                        prefabs ??= LoadPrefabs(index);
+                        BakeScene(scene, prefabs, argumentsByPath, validatedTypes);
+                    }
                     else
                     {
                         MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements);
@@ -521,7 +542,7 @@ namespace DIecast.Editor
             try
             {
                 Dictionary<string, string> index = Index();
-                BakePrefabs(index);
+                BakePrefabs(index, new HashSet<Type>());
                 AssetDatabase.SaveAssets();
             }
             finally { Baking = false; }
@@ -535,8 +556,7 @@ namespace DIecast.Editor
             MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements,
                 forBuild: true, builtRoots: BuiltPlacedMolds(scene));
             FactoryBinding[] roots = Bindings(components, ArgumentDeclarations(index));
-            Dictionary<string, MoldMetadata> prefabs = index.ToDictionary(pair => pair.Key,
-                pair => AssetDatabase.LoadAssetAtPath<GameObject>(pair.Value).GetComponent<MoldMetadata>(), StringComparer.Ordinal);
+            Dictionary<string, MoldMetadata> prefabs = LoadPrefabs(index);
             var sceneBindings = roots.Concat(placements.SelectMany(placement => placement.Metadata.Bindings));
             MoldEntry[] expected = Collect(sceneBindings.Select(binding => binding.Path), prefabs);
             if (!expected.Select(entry => entry.Path).SequenceEqual(catalog.Entries.Select(entry => entry.Path)))

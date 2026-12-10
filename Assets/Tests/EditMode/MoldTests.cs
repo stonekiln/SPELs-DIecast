@@ -46,6 +46,23 @@ namespace DIecast.Editor
                 Does.Contain(message));
 
         [Test]
+        public void ValidatedTypesAreCheckedOncePerBakeAndFailuresAreNotRemembered()
+        {
+            HashSet<Type> validated = new();
+            HashSet<string> none = new(StringComparer.Ordinal);
+            // 失敗した型は覚えない。何度でも同じ理由で止まる。
+            Assert.Throws<BuildFailedException>(() => MoldBaker.ValidateOnce(typeof(UnknownMold), known, null, validated));
+            Assert.That(validated, Does.Not.Contain(typeof(UnknownMold)));
+            Assert.Throws<BuildFailedException>(() => MoldBaker.ValidateOnce(typeof(UnknownMold), known, null, validated));
+            // 通った型は覚え、同じ Bake の中では検査しない（知っているパスを空にしても止まらない）。
+            MoldBaker.ValidateOnce(typeof(SupportedFactories), known, null, validated);
+            Assert.That(validated, Does.Contain(typeof(SupportedFactories)));
+            Assert.DoesNotThrow(() => MoldBaker.ValidateOnce(typeof(SupportedFactories), none, null, validated));
+            // 覚える集合を渡さなければ、毎回検査する。
+            Assert.Throws<BuildFailedException>(() => MoldBaker.ValidateOnce(typeof(SupportedFactories), none, null, null));
+        }
+
+        [Test]
         public void FactoryAndPooledFactoryFieldsOfSupportedDelegatesAreAccepted()
             => Assert.DoesNotThrow(() => MoldBaker.ValidateType(typeof(SupportedFactories), known));
 

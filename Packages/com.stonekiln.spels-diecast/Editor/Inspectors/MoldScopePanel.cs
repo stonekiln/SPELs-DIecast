@@ -17,6 +17,8 @@ namespace DIecast.Editor.Inspectors
     sealed class MoldScopePanel
     {
         static Type[] candidates;
+        // Popup に渡す表示名。0 番目は「未設定」などの先頭の項目で、描くたびに差し替える。候補と一緒に1回だけ作る。
+        static string[] popupLabels;
 
         readonly MoldMetadata metadata;
         string error;
@@ -56,13 +58,12 @@ namespace DIecast.Editor.Inspectors
             string first = "(未設定)";
             if (hasName && current == null) first = "(見つかりません) " + metadata.ScopeTypeName;
             else if (current != null && selected == 0) first = "(選べない型) " + current.FullName;
-            var labels = new List<string> { first };
-            labels.AddRange(choices.Select(type => type.FullName));
+            popupLabels[0] = first;
 
             using (new EditorGUI.DisabledScope(isInstance))
             {
                 EditorGUI.BeginChangeCheck();
-                int next = EditorGUILayout.Popup("スコープ型", Mathf.Max(selected, 0), labels.ToArray());
+                int next = EditorGUILayout.Popup("スコープ型", Mathf.Max(selected, 0), popupLabels);
                 if (EditorGUI.EndChangeCheck() && next != selected) ApplyScopeType(next == 0 ? null : choices[next - 1]);
             }
 
@@ -152,6 +153,8 @@ namespace DIecast.Editor.Inspectors
                 .Where(type => !type.IsAbstract && !type.ContainsGenericParameters && type != typeof(RootLifetimeScope)
                     && playerAssemblies.Contains(type.Assembly.GetName().Name))
                 .OrderBy(type => type.FullName, StringComparer.Ordinal).ToArray();
+            popupLabels = new string[candidates.Length + 1];
+            for (int index = 0; index < candidates.Length; index++) popupLabels[index + 1] = candidates[index].FullName;
             return candidates;
         }
     }
