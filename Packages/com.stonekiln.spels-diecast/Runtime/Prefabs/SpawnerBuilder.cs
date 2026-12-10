@@ -87,7 +87,22 @@ namespace DIecast.Prefabs
                 scopeObject.transform.SetParent(parent ? parent.transform : spawnerTransform, false);
                 // Awakeは自動Buildしない。初期情報を渡した後に明示構築する。
                 scope = (LifetimeObject)scopeObject.AddComponent(scopeType);
-                MoldMetadata instance = UnityEngine.Object.Instantiate(prefab, scopeObject.transform, false);
+                // Mold は最初から非 active で作る。active のまま作ると、各コンポーネントの Awake と OnEnable が走ったあとに
+                // 所有側が非 active にし、使用開始でもう一度 active にする二重の有効化になる。
+                // 親（スコープ）を一時的に非 active にして Instantiate すると、Mold の Awake は呼ばれない。
+                // Awake は最初の表示（使用開始の最後）で1回だけ走る。
+                MoldMetadata instance;
+                scopeObject.SetActive(false);
+                try
+                {
+                    instance = UnityEngine.Object.Instantiate(prefab, scopeObject.transform, false);
+                    instance.gameObject.SetActive(false);
+                }
+                finally
+                {
+                    // 戻さないと、スコープ自身の Awake が走らず OnDestroy も呼ばれない（失敗時の破棄が漏れる）。
+                    scopeObject.SetActive(true);
+                }
                 scope.Prepare(parent, instance, parent ? parent.Catalog : null, arguments, pool, spawnerTransform);
                 scope.BuildPrepared();
                 return scope;
