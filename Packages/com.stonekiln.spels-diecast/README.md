@@ -72,7 +72,7 @@ Git URL の `#main` は「常に最新」ではありません。Unity は Git U
 
 ## 更新する
 
-新しい版の内容は、先に [CHANGELOG](CHANGELOG.md) で確認してください。「再生成が必要」と書かれた版を越えるときは、手順の最後の再生成が要ります。
+新しい版の内容は、先に [CHANGELOG](CHANGELOG.md) で確認してください。1.0.0 未満の変更は [0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。「再生成が必要」と書かれた版を越えるときは、手順の最後の再生成が要ります。
 
 1. **OpenUPM の場合**: Window > Package Manager の **Packages: My Registries** で SPELs-DIecast を開き、新しい版があれば **Update** を押します。manifest の版と `Packages/packages-lock.json` が更新されます。manifest の版を直接書き換えてもかまいません。
 2. **Git URL のタグ固定の場合**: `Packages/manifest.json` の `#` の後ろを、新しいタグに書き換えます。Unity が再解決して、`Packages/packages-lock.json` の `hash` が更新されます。
@@ -103,7 +103,7 @@ R3 と VContainer を別の方法で入れている場合は、`org.nuget`・`jp
 
 1. スコープ型のクラスに、受け取る引数の型を `[MoldArgument(typeof(T))]`（複数可）で宣言します。`[Mold("パス")]` を付けた `Factory` の引数（戻り値の型を除く）と集合で一致させてください。過不足は事前生成のエラーになります。引数の型は Unity がシリアライズできない型（実行時に作るデータなど）でも宣言できます。
 2. 生成される Mold の Prefab を開き、ルートの `MoldMetadata` で、そのスコープ型をプルダウンから選びます。未設定の Mold を `Factory` で生成するとエラーになります。
-3. `SpawnConfigure` の `builder.Register<MyScope>()` を `builder.Register()`、`builder.RegisterPooled<MyScope>(max)` を `builder.RegisterPooled(max)` に書き換えます（0.5.0 で `RegisterPooled` も廃止し、`PooledFactory` の `Inject` に変わりました。`CHANGELOG.md` を参照）。
+3. `SpawnConfigure` の `builder.Register<MyScope>()` を `builder.Register()`、`builder.RegisterPooled<MyScope>(max)` を `builder.RegisterPooled(max)` に書き換えます（0.5.0 で `RegisterPooled` も廃止し、`PooledFactory` の `Inject` に変わりました。[0.5.0 の変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md#050) を参照）。
 4. **SPELs-DIecast > Rebuild open scenes** で Mold とシーンを再生成し、差分をコミットします。
 
 ### Mold をシーンに置く
