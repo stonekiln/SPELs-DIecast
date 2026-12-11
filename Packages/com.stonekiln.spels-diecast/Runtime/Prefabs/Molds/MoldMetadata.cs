@@ -55,9 +55,19 @@ namespace DIecast.Prefabs.Molds
         // Type.GetType は文字列の解決で割り当てるので、型名が変わらない間は解決結果を持つ。Inspector で型名を変えたときは名前の比較で解決し直す。
         [NonSerialized] Type resolvedScopeType;
         [NonSerialized] string resolvedScopeTypeName;
-        public IReadOnlyList<MonoBehaviour> Components => components;
-        public IReadOnlyList<MonoBehaviour> Spawners => spawners;
-        public IReadOnlyList<FactoryBinding> Bindings => bindings;
+        // 読み取り専用の窓は、配列ごとに1回だけ作る（配列を IReadOnlyList のまま返すと、キャストで差し替えられる）。
+        [NonSerialized] MonoBehaviour[] viewedComponents;
+        [NonSerialized] IReadOnlyList<MonoBehaviour> componentsView;
+        [NonSerialized] MonoBehaviour[] viewedSpawners;
+        [NonSerialized] IReadOnlyList<MonoBehaviour> spawnersView;
+        [NonSerialized] FactoryBinding[] viewedBindings;
+        [NonSerialized] IReadOnlyList<FactoryBinding> bindingsView;
+        public IReadOnlyList<MonoBehaviour> Components => ReadOnlyViews.Of(components, ref viewedComponents, ref componentsView);
+        public IReadOnlyList<MonoBehaviour> Spawners => ReadOnlyViews.Of(spawners, ref viewedSpawners, ref spawnersView);
+        public IReadOnlyList<FactoryBinding> Bindings => ReadOnlyViews.Of(bindings, ref viewedBindings, ref bindingsView);
+        // パッケージ内の使用ごとの経路は、窓を介さず配列を直接読む（列挙子の割り当てと間接呼び出しを増やさない）。
+        internal MonoBehaviour[] ComponentArray => components;
+        internal MonoBehaviour[] SpawnerArray => spawners;
         public bool IsBaked => format == CurrentFormat;
         internal string ScopeTypeName => scopeTypeName;
         internal Type ScopeType
@@ -105,7 +115,9 @@ namespace DIecast.Prefabs.Molds
         // 実行時の参照と同じ順序で保存し、参照先のスクリプトを失っても名前を表示する。
         [SerializeField, HideInInspector] ComponentInfo[] editorComponents = Array.Empty<ComponentInfo>();
         [SerializeField, HideInInspector] MoldViewInputs[] viewInputs = Array.Empty<MoldViewInputs>();
-        public IReadOnlyList<ComponentInfo> EditorComponents => editorComponents;
+        [NonSerialized] ComponentInfo[] viewedEditorComponents;
+        [NonSerialized] IReadOnlyList<ComponentInfo> editorComponentsView;
+        public IReadOnlyList<ComponentInfo> EditorComponents => ReadOnlyViews.Of(editorComponents, ref viewedEditorComponents, ref editorComponentsView);
         internal IReadOnlyList<MoldViewInputs> ViewInputs => viewInputs;
 
         public void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings)

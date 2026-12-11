@@ -123,7 +123,7 @@ namespace DIecast.Scopes
             if (scopeKind != ScopeKind.Placed && Parent) transform.SetParent(Parent.transform, false);
             parentOwner = Parent as LifetimeObject;
             parentOwner?.children.Add(this);
-            foreach (MonoBehaviour component in metadata.Spawners)
+            foreach (MonoBehaviour component in metadata.SpawnerArray)
             {
                 if (component) ((ILifetimeSpawner)component).SpawnConfigure(new(component, this, metadata));
             }

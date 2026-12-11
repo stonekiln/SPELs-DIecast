@@ -11,8 +11,13 @@ namespace DIecast.Prefabs.Catalogs
         [SerializeField, HideInInspector] MoldEntry[] entries = Array.Empty<MoldEntry>();
         [SerializeField, HideInInspector] MoldDependency[] dependencies = Array.Empty<MoldDependency>();
         Dictionary<string, MoldMetadata> lookup;
-        public IReadOnlyList<MoldEntry> Entries => entries;
-        public IReadOnlyList<MoldDependency> Dependencies => dependencies;
+        // 読み取り専用の窓は、配列ごとに1回だけ作る（配列を IReadOnlyList のまま返すと、キャストで差し替えられる）。
+        [NonSerialized] MoldEntry[] viewedEntries;
+        [NonSerialized] IReadOnlyList<MoldEntry> entriesView;
+        [NonSerialized] MoldDependency[] viewedDependencies;
+        [NonSerialized] IReadOnlyList<MoldDependency> dependenciesView;
+        public IReadOnlyList<MoldEntry> Entries => ReadOnlyViews.Of(entries, ref viewedEntries, ref entriesView);
+        public IReadOnlyList<MoldDependency> Dependencies => ReadOnlyViews.Of(dependencies, ref viewedDependencies, ref dependenciesView);
         public MoldMetadata Get(string path) => GetNormalized(MoldPath.Normalize(path));
         // Bake が正規化して保存したパス（FactoryBinding.Path）用。検査と文字列の再構築を省く。外から渡るパスは Get を使う。
         internal MoldMetadata GetNormalized(string path)

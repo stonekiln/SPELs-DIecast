@@ -120,5 +120,42 @@ namespace DIecast.Tests.InputSupport.Editor
             Assert.That(overlaps.Count, Is.EqualTo(1));
             Assert.That(overlaps[0].IsTied, Is.True);
         }
+
+        // .inputactions は JSON なので、Map 名・Action 名に引用符や改行を書ける。名前が文字列リテラルを抜けて、コードとして読まれてはいけない。
+        [Test]
+        public void NamesAreEscapedInsideTheStringLiteral()
+        {
+            InputActionMap hostile = asset.AddActionMap("Evil");
+            hostile.AddAction("A\"); Injected(); x", InputActionType.Button, "<Keyboard>/f5");
+            hostile.AddAction("Back\\slash\nLine", InputActionType.Button, "<Keyboard>/f6");
+
+            string source = InputEventGenerator.Build(asset, "Sample", "Game.Input").Source;
+
+            Assert.That(source, Does.Contain("leases.Find(\"Evil/A\\\"); Injected(); x\")"));
+            Assert.That(source, Does.Contain("leases.Find(\"Evil/Back\\\\slash\\nLine\")"));
+            Assert.That(source, Does.Not.Contain("Find(\"Evil/A\"); Injected(); x"));
+            Assert.That(source, Does.Not.Contain("slash\nLine"));
+        }
+
+        [Test]
+        public void ActionsThatBecomeTheSameIdentifierAreSkippedWithAWarning()
+        {
+            InputActionMap first = asset.AddActionMap("A B");
+            first.AddAction("C", InputActionType.Button, "<Keyboard>/f7");
+            InputActionMap second = asset.AddActionMap("A");
+            second.AddAction("B C", InputActionType.Button, "<Keyboard>/f8");
+
+            InputEventGenerator.Result result = InputEventGenerator.Build(asset, "Sample", "Game.Input");
+
+            Assert.That(result.EventTypes.Count(type => type == "ABCInputEvent"), Is.EqualTo(1));
+            Assert.That(result.Warnings.Any(warning => warning.StartsWith("A/B C") && warning.Contains("同じ識別子")), Is.True);
+        }
+
+        [Test]
+        public void GeneratedFilesStartWithTheOwnershipMarker()
+        {
+            foreach (string content in InputEventGenerator.Build(asset, "Sample", "Game.Input").Files.Values)
+                Assert.That(content, Does.Contain("// SPELs-DIecast の Input System 連携が .inputactions から生成した。"));
+        }
     }
 }

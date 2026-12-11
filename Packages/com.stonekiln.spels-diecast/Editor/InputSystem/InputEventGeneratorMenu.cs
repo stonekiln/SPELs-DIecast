@@ -32,26 +32,65 @@ namespace DIecast.Editor.InputSystem
         internal static string OutputPath(string assetPath, string fileSuffix)
             => Path.Combine(Path.GetDirectoryName(assetPath) ?? string.Empty, BaseNameOf(assetPath) + fileSuffix).Replace('\\', '/');
 
-        internal static bool HasOutput(string assetPath) => File.Exists(OutputPath(assetPath, Suffix));
+        // File の入出力は、現在のディレクトリではなく、プロジェクトのルートからの絶対パスで行う（AssetDatabase に渡すパスは Assets 起点のまま）。
+        static string FullPath(string assetPath)
+            => Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, assetPath));
+
+        // 生成器が書いたファイルかを、先頭の印で確かめる。利用者が自分で書いた同名のファイルは、生成物として扱わない。
+        internal static bool IsGeneratedFile(string assetPath)
+        {
+            string fullPath = FullPath(assetPath);
+            if (!File.Exists(fullPath)) return false;
+            using var reader = new StreamReader(fullPath);
+            for (int line = 0; line < 8; line++)
+            {
+                string text = reader.ReadLine();
+                if (text == null) break;
+                if (text.StartsWith(InputEventGenerator.GeneratedMarker, System.StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
+        // 自動で作り直すのは、生成器が書いた目印のファイルがあるときだけ。
+        internal static bool HasOutput(string assetPath) => IsGeneratedFile(OutputPath(assetPath, Suffix));
 
         internal static void Generate(string assetPath, bool reportToConsole)
         {
+            // 出力は .inputactions の隣に書く。Packages の中（読み取り専用の資産）には書かない。
+            if (!assetPath.StartsWith("Assets/", System.StringComparison.Ordinal))
+            {
+                Debug.LogWarning("[SPELs-DIecast] " + assetPath + " は Assets の外にあるため、生成しません。Assets の下へ複製してから生成してください。");
+                return;
+            }
             var asset = AssetDatabase.LoadAssetAtPath<InputActionAsset>(assetPath);
             if (!asset) return;
             string baseName = BaseNameOf(assetPath);
             InputEventGenerator.Result result = InputEventGenerator.Build(asset, baseName, NamespaceFor(baseName));
+            // 1つでも利用者のファイルと衝突するなら、何も書かない（一部だけ書くと、型が足りずコンパイルできない）。
+            foreach (var file in result.Files)
+            {
+                string occupied = OutputPath(assetPath, file.Key);
+                if (File.Exists(FullPath(occupied)) && !IsGeneratedFile(occupied))
+                {
+                    Debug.LogWarning("[SPELs-DIecast] " + occupied + " は生成器が書いたファイルではないため、上書きしません。名前を変えるか、削除してから生成してください。");
+                    return;
+                }
+            }
             int written = 0;
             foreach (var file in result.Files)
             {
                 string outputPath = OutputPath(assetPath, file.Key);
+                string fullPath = FullPath(outputPath);
                 // 同じ内容なら書かない。書くと再コンパイルが走るので、再インポートのたびに繰り返さないようにする。
-                if (File.Exists(outputPath) && File.ReadAllText(outputPath) == file.Value) continue;
-                File.WriteAllText(outputPath, file.Value);
+                if (File.Exists(fullPath) && File.ReadAllText(fullPath) == file.Value) continue;
+                File.WriteAllText(fullPath, file.Value);
                 AssetDatabase.ImportAsset(outputPath);
                 written++;
             }
             foreach (string warning in result.Warnings) Debug.LogWarning("[SPELs-DIecast] " + assetPath + " " + warning);
-            if (reportToConsole) Debug.Log("[SPELs-DIecast] " + assetPath + " から " + result.EventTypes.Count + " 個のイベントを生成しました（書き込み " + written + " ファイル）。");
+            // 自動の再生成でも、書き込んだことは Console に残す（資産の再インポートだけで、コードが静かに変わらないようにする）。
+            if (reportToConsole || written > 0)
+                Debug.Log("[SPELs-DIecast] " + assetPath + " から " + result.EventTypes.Count + " 個のイベントを生成しました（書き込み " + written + " ファイル）。");
         }
     }
 

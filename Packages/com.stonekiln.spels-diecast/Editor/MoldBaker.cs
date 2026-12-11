@@ -466,7 +466,10 @@ namespace DIecast.Editor
             PrefabCatalog catalog = AssetDatabase.LoadAssetAtPath<PrefabCatalog>(catalogPath);
             if (!catalog)
             {
-                Directory.CreateDirectory(GeneratedRoot);
+                // 型付きの読み込みに失敗しても、別の型の資産が同じパスにあるかもしれない。CreateAsset は既存の資産を上書きするので、先に確かめる。
+                if (AssetDatabase.LoadMainAssetAtPath(catalogPath))
+                    throw new BuildFailedException(catalogPath + " に PrefabCatalog ではない資産があります。上書きしないため停止しました。退避または削除してから、もう一度実行してください。");
+                Directory.CreateDirectory(Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, GeneratedRoot)));
                 AssetDatabase.Refresh();
                 catalog = ScriptableObject.CreateInstance<PrefabCatalog>();
                 AssetDatabase.CreateAsset(catalog, catalogPath);
