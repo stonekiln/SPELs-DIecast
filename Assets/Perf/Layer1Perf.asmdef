@@ -1,0 +1,19 @@
+{
+    "name": "Layer1Perf",
+    "rootNamespace": "Layer1Perf",
+    "references": [
+        "DIecast.Runtime",
+        "VContainer"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "LAYER1_PERF"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
