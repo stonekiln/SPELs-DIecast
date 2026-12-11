@@ -21,6 +21,9 @@ namespace DIecast.Editor
             public string prefabRoot = DefaultPrefabRoot;
         }
 
+        // File の入出力は、現在のディレクトリ（別の拡張が変えうる）ではなく、プロジェクトのルートからの絶対パスで行う。
+        static string FullFilePath => Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, FilePath));
+
         static string cachedPrefabRoot;
         static DateTime cachedStamp;
 
@@ -30,7 +33,7 @@ namespace DIecast.Editor
             get
             {
                 // AssetPostprocessor が取り込みごとに呼ぶので、毎回は読まず更新日時だけを見る。
-                DateTime stamp = File.GetLastWriteTimeUtc(FilePath);
+                DateTime stamp = File.GetLastWriteTimeUtc(FullFilePath);
                 if (cachedPrefabRoot == null || stamp != cachedStamp)
                 {
                     cachedStamp = stamp;
@@ -87,22 +90,22 @@ namespace DIecast.Editor
             if (!TryNormalize(raw, out string root, out string error)) throw new ArgumentException(error, nameof(raw));
             if (root == DefaultPrefabRoot)
             {
-                if (File.Exists(FilePath)) File.Delete(FilePath);
+                if (File.Exists(FullFilePath)) File.Delete(FullFilePath);
             }
             else
             {
-                File.WriteAllText(FilePath, JsonUtility.ToJson(new Data { prefabRoot = root }, true) + "\n");
+                File.WriteAllText(FullFilePath, JsonUtility.ToJson(new Data { prefabRoot = root }, true) + "\n");
             }
             cachedPrefabRoot = null;
         }
 
         static string Load()
         {
-            if (!File.Exists(FilePath)) return DefaultPrefabRoot;
+            if (!File.Exists(FullFilePath)) return DefaultPrefabRoot;
             Data data;
             try
             {
-                data = JsonUtility.FromJson<Data>(File.ReadAllText(FilePath));
+                data = JsonUtility.FromJson<Data>(File.ReadAllText(FullFilePath));
             }
             catch (Exception exception)
             {

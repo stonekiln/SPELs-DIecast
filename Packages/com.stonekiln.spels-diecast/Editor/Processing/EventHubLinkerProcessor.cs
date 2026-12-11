@@ -12,6 +12,7 @@ using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.Compilation;
 using UnityEditor.UnityLinker;
+using UnityEngine;
 
 namespace DIecast.Editor.Processing
 {
@@ -46,7 +47,7 @@ namespace DIecast.Editor.Processing
             }
 
             // 既存のlink.xmlとAssetsを変更せず、このビルドの追加設定として渡す。
-            string outputPath = Path.GetFullPath(Path.Combine("Temp", "SPELs-DIecast", buildData.target.ToString(), "link.xml"));
+            string outputPath = Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Temp", "SPELs-DIecast", buildData.target.ToString(), "link.xml"));
             Directory.CreateDirectory(Path.GetDirectoryName(outputPath));
             using (XmlWriter writer = XmlWriter.Create(outputPath, new XmlWriterSettings
             {

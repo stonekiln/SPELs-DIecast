@@ -14,11 +14,14 @@ namespace DIecast.Events
     public sealed class InputMapPriority : ScriptableObject
     {
         [SerializeField] List<string> maps = new();
+        // 読み取り専用の窓は、リストごとに1回だけ作る（List を IReadOnlyList のまま返すと、キャストで書き換えられる）。
+        [System.NonSerialized] List<string> viewedMaps;
+        [System.NonSerialized] IReadOnlyList<string> mapsView;
         [Tooltip("Map 名の選択と重なるキーの確認に使う資産（実行時は使わない）。")]
         [SerializeField] InputActionAsset reference;
 
         /// <summary>優先順位に並べた Map 名。先頭が最優先。</summary>
-        public IReadOnlyList<string> Maps => maps;
+        public IReadOnlyList<string> Maps => mapsView != null && ReferenceEquals(viewedMaps, maps) ? mapsView : mapsView = (viewedMaps = maps).AsReadOnly();
 
         /// <summary>Inspector での補助用。実行時の判定には使わない。</summary>
         public InputActionAsset Reference => reference;

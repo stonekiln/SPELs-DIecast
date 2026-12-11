@@ -47,9 +47,9 @@ namespace DIecast.Scopes
         public RegistrationBuilder ComponentInChild<T>() where T : MonoBehaviour
         {
             // 最初に型が一致したものを使う（LINQ の列挙子を作らない）。破棄済みでも一致したら、下で未保存と同じ扱いにする。
-            IReadOnlyList<MonoBehaviour> components = Metadata.Components;
+            MonoBehaviour[] components = Metadata.ComponentArray;
             T target = null;
-            for (int index = 0; index < components.Count; index++)
+            for (int index = 0; index < components.Length; index++)
             {
                 if (components[index] is T match)
                 {
