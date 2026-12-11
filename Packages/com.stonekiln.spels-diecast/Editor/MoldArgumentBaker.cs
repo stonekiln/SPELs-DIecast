@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using UnityEditor.Build;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Editor
 {
@@ -18,18 +19,18 @@ namespace DIecast.Editor
             if (!metadata || string.IsNullOrEmpty(metadata.ScopeTypeName)) return null;
             Type scope = metadata.ScopeType;
             if (scope == null || !typeof(LifetimeObject).IsAssignableFrom(scope) || scope.IsAbstract || scope.ContainsGenericParameters)
-                throw new BuildFailedException(location + ": スコープ型に生成可能な LifetimeObject の派生型を設定してください: " + metadata.ScopeTypeName);
+                throw new BuildFailedException(SpelsMessage.Format(6, location + ": Set a concrete, non-generic LifetimeObject subclass as the scope type: " + metadata.ScopeTypeName));
 
             var types = new List<Type>();
             foreach (MoldArgumentAttribute declaration in scope.GetCustomAttributes<MoldArgumentAttribute>(inherit: true))
             {
                 Type type = declaration.Type;
                 if (type == typeof(LifetimeArguments) || type == typeof(LifecycleEventHub))
-                    throw new BuildFailedException(location + ": SPELs-DIecast 管理用の型を Mold 引数にできません: " + type.FullName);
+                    throw new BuildFailedException(SpelsMessage.Format(32, location + ": A type managed by SPELs-DIecast cannot be a Mold argument: " + type.FullName));
                 if (type == null)
-                    throw new BuildFailedException(location + ": Mold 引数の型が null です。");
+                    throw new BuildFailedException(SpelsMessage.Format(36, location + ": A Mold argument type is null."));
                 if (types.Contains(type))
-                    throw new BuildFailedException(location + ": 同じ Mold 引数型が複数宣言されています: " + type.FullName);
+                    throw new BuildFailedException(SpelsMessage.Format(33, location + ": The same Mold argument type is declared more than once: " + type.FullName));
                 types.Add(type);
             }
             return types.ToArray();
@@ -64,7 +65,7 @@ namespace DIecast.Editor
         static Type FindRuntimeOnly(Type[] declaration) => declaration?.FirstOrDefault(type => !CanHoldValue(type));
 
         static string RuntimeOnlyReason(Type type)
-            => "引数 " + type.FullName + " は Unity でシリアライズできないので、この Mold はシーンに置けません。Factory で生成してください。";
+            => SpelsMessage.Format(58, "The argument " + type.FullName + " cannot be serialized by Unity, so this Mold cannot be placed in a scene. Spawn it from a Factory instead.");
 
         /// <summary>
         /// 置く前・置いた直後に知らせるための診断。Play やビルドの検査（ValidatePlaced）と同じ理由を、例外にせず文字列で返す。
@@ -111,23 +112,23 @@ namespace DIecast.Editor
         {
             // PrefabRoot 配下の Prefab には MoldMetadata が自動で付く。無いのは Bake 前の状態で、スコープ型の未設定とは別の原因。
             if (!metadata)
-                throw new BuildFailedException(location + ": " + moldAssetPath + " に MoldMetadata が付いていません。Mold の事前生成を Editor で実行してください。");
+                throw new BuildFailedException(SpelsMessage.Format(10, location + ": " + moldAssetPath + " has no MoldMetadata. Bake the Mold in the Editor."));
             Type[] declaration = ReadDeclaration(metadata, location);
             if (declaration == null)
-                throw new BuildFailedException(location + ": 配置した Mold のスコープ型が未設定です。");
+                throw new BuildFailedException(SpelsMessage.Format(4, location + ": The scope type of the placed Mold is not set."));
             if (!metadata.IsBaked)
-                throw new BuildFailedException(location + ": Mold の事前生成情報を Editor で再生成してください。");
+                throw new BuildFailedException(SpelsMessage.Format(1, location + ": The Mold has not been baked. In the Editor, run SPELs-DIecast > Rebuild open scenes."));
             Type runtimeOnly = FindRuntimeOnly(declaration);
             if (runtimeOnly != null)
                 throw new BuildFailedException(location + ": " + RuntimeOnlyReason(runtimeOnly));
             if (metadata.ArgumentSlots.Count != declaration.Length)
-                throw new BuildFailedException(location + ": 配置した Mold の引数スロットが宣言と一致しません。Prefab の再生成とシーン側の上書きを確認してください。");
+                throw new BuildFailedException(SpelsMessage.Format(11, location + ": The argument slots of the placed Mold do not match its declaration. Rebuild the Prefab and check the scene overrides."));
 
             foreach (Type type in declaration)
             {
                 Type slotType = typeof(MoldViewValue<>).MakeGenericType(type);
                 if (!metadata.ArgumentSlots.Any(slot => slot?.TypeId == type.AssemblyQualifiedName && slot.Slot?.GetType() == slotType && slot.IsAssigned))
-                    throw new BuildFailedException(location + ": 配置した Mold の引数 " + type.FullName + " が未入力です。");
+                    throw new BuildFailedException(SpelsMessage.Format(12, location + ": The argument " + type.FullName + " of the placed Mold has not been filled in."));
             }
         }
     }

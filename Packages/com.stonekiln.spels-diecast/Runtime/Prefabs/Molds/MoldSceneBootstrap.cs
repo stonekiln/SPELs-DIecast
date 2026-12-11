@@ -6,6 +6,7 @@ using DIecast.Scopes.Roots;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using DIecast.Scopes.Messages;
 namespace DIecast.Prefabs.Molds
 {
     [DefaultExecutionOrder(-10000)]
@@ -17,7 +18,7 @@ namespace DIecast.Prefabs.Molds
         bool attached;
         void Awake()
         {
-            if (!metadata || !catalog) throw new InvalidOperationException("SPELs-DIecastのシーン情報をEditorで生成してください。");
+            if (!metadata || !catalog) throw new InvalidOperationException(SpelsMessage.Format(9, "The scene data has not been generated. In the Editor, run SPELs-DIecast > Rebuild open scenes."));
             MoldObjects.Attach(catalog);
             attached = true;
             RootLifetimeScope scope = null;
@@ -64,19 +65,19 @@ namespace DIecast.Prefabs.Molds
         {
             Type scopeType = mold.ScopeType;
             if (scopeType == null || !typeof(LifetimeObject).IsAssignableFrom(scopeType) || scopeType.IsAbstract || scopeType.ContainsGenericParameters)
-                throw new InvalidOperationException($"{mold.name}: 配置した Mold のスコープ型を解決できません。Editor で設定と再生成を確認してください。");
+                throw new InvalidOperationException(SpelsMessage.Format(6, $"{mold.name}: The scope type of the placed Mold cannot be resolved. Check its settings in the Editor and rebuild."));
 
             var arguments = LifetimeArguments.Create();
             foreach (MoldArgumentSlot slot in mold.ArgumentSlots)
             {
                 if (slot == null || !slot.IsAssigned)
-                    throw new InvalidOperationException($"{mold.name}: 配置した Mold の引数 {slot?.TypeId} が未入力です。");
+                    throw new InvalidOperationException(SpelsMessage.Format(12, $"{mold.name}: The argument {slot?.TypeId} of the placed Mold has not been filled in."));
                 slot.Slot.AddArgumentTo(arguments);
             }
 
             // Mold 自身がスコープを持つので、Release で配置した階層ごと破棄できる。
             var scope = (LifetimeObject)mold.gameObject.AddComponent(scopeType);
-            if (!scope) throw new InvalidOperationException($"{mold.name}: スコープ型 {scopeType.FullName} を追加できません。");
+            if (!scope) throw new InvalidOperationException(SpelsMessage.Format(13, $"{mold.name}: The scope type {scopeType.FullName} could not be added."));
             try
             {
                 scope.PreparePlaced(parent, mold, catalog, arguments);

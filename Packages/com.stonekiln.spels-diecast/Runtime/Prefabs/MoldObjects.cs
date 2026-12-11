@@ -4,6 +4,7 @@ using DIecast.Prefabs.Molds;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Prefabs
 {
@@ -24,11 +25,11 @@ namespace DIecast.Prefabs
             foreach (MoldEntry entry in catalog.Entries)
             {
                 string path = MoldPath.Normalize(entry.Path);
-                if (!entry.Prefab) throw new InvalidOperationException("Mold参照がありません: " + path);
+                if (!entry.Prefab) throw new InvalidOperationException(SpelsMessage.Format(43, "The Mold reference is missing: " + path));
                 if ((lookup.TryGetValue(path, out MoldMetadata existing) && existing != entry.Prefab) ||
                     (additions.TryGetValue(path, out existing) && existing != entry.Prefab))
                 {
-                    throw new InvalidOperationException("シーン間でMoldパスが衝突しています: " + path);
+                    throw new InvalidOperationException(SpelsMessage.Format(44, "The same Mold path points to different Prefabs across scenes: " + path));
                 }
                 additions[path] = entry.Prefab;
             }
@@ -50,7 +51,7 @@ namespace DIecast.Prefabs
         {
             path = MoldPath.Normalize(path);
             return lookup.TryGetValue(path, out MoldMetadata prefab) && prefab
-                ? prefab.gameObject : throw new InvalidOperationException("Moldが登録されていません: " + path);
+                ? prefab.gameObject : throw new InvalidOperationException(SpelsMessage.Format(45, "The Mold is not registered: " + path));
         }
     }
 }

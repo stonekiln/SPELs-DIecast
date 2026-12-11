@@ -121,13 +121,13 @@ namespace DIecast.Editor
         {
             GameObject unbaked = Instantiate(MakePrefab(prefabFolder, "Unbaked", null));
             Assert.That(Assert.Throws<BuildFailedException>(() => MoldBaker.SceneComponents(scene, out _)).Message,
-                Does.Contain("MoldMetadata が付いていません"));
+                Does.Contain("SPELS0010"));
             Object.DestroyImmediate(unbaked);
 
             GameObject placed = Instantiate(MakePrefab(prefabFolder, "Mold", typeof(NoArgumentsScope)));
             placed.AddComponent<MoldInspectorDemoView>();
             Assert.That(Assert.Throws<BuildFailedException>(() => MoldBaker.SceneComponents(scene, out _)).Message,
-                Does.Contain("元の Prefab"));
+                Does.Contain("SPELS0075"));
         }
 
         [Test]
@@ -136,7 +136,7 @@ namespace DIecast.Editor
             var placed = Instantiate(MakePrefab(prefabFolder, "Mold", typeof(TwoArgumentsScope))).GetComponent<MoldMetadata>();
             Assert.That(placed.ScopeType, Is.EqualTo(typeof(TwoArgumentsScope)));
             Assert.That(placed.ArgumentSlots.Count, Is.EqualTo(2));
-            Assert.That(Assert.Throws<BuildFailedException>(() => MoldBaker.SceneComponents(scene, out _)).Message, Does.Contain("未入力"));
+            Assert.That(Assert.Throws<BuildFailedException>(() => MoldBaker.SceneComponents(scene, out _)).Message, Does.Contain("SPELS0012"));
             using (var serialized = new SerializedObject(placed))
             {
                 using SerializedProperty slots = serialized.FindProperty("argumentSlots");
@@ -174,7 +174,7 @@ namespace DIecast.Editor
             GameObject mold = MakePrefab(prefabFolder, "RuntimeOnlyMold", typeof(UnsupportedArgumentScope));
             Instantiate(mold);
             Assert.That(Assert.Throws<BuildFailedException>(() => MoldBaker.SceneComponents(scene, out _)).Message,
-                Does.Contain("シーンに置けません"));
+                Does.Contain("SPELS0058"));
         }
 
         [Test]
@@ -182,7 +182,7 @@ namespace DIecast.Editor
         {
             var runtimeOnly = MakeObject("RuntimeOnly").AddComponent<MoldMetadata>();
             SetScopeType(runtimeOnly, typeof(UnsupportedArgumentScope));
-            Assert.That(MoldArgumentBaker.DiagnoseRuntimeOnly(runtimeOnly, out bool invalid), Does.Contain("シーンに置けません").And.Contain("Dictionary"));
+            Assert.That(MoldArgumentBaker.DiagnoseRuntimeOnly(runtimeOnly, out bool invalid), Does.Contain("SPELS0058").And.Contain("Dictionary"));
             Assert.That(invalid, Is.False);
 
             var ordinary = MakeObject("Ordinary").AddComponent<MoldMetadata>();
@@ -203,7 +203,7 @@ namespace DIecast.Editor
             Assert.That(PlacedMoldChecker.Check(), Is.Zero);
 
             GameObject placed = Instantiate(runtimeOnly);
-            LogAssert.Expect(LogType.Error, new Regex("シーンに置けません"));
+            LogAssert.Expect(LogType.Error, new Regex("SPELS0058"));
             Assert.That(PlacedMoldChecker.Check(), Is.EqualTo(1));
             // 同じ内容は繰り返さない。2回目にもエラーが出れば、LogAssert の期待が無いのでこのテストは失敗する。
             Assert.That(PlacedMoldChecker.Check(), Is.EqualTo(1));
@@ -240,7 +240,7 @@ namespace DIecast.Editor
             Assert.That(error, Does.Contain("System.Single").And.Contain("System.String"));
             declarations["Mold"] = null;
             Assert.That(Assert.Throws<BuildFailedException>(() => MoldBaker.ValidateType(typeof(FactoryOwner), paths, declarations)).Message,
-                Does.Contain("スコープ型が未設定"));
+                Does.Contain("SPELS0004"));
         }
 
         GameObject MakeObject(string name)

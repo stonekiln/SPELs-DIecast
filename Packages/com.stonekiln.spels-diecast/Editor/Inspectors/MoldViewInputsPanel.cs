@@ -25,12 +25,12 @@ namespace DIecast.Editor.Inspectors
             bool canPreview = CanPreview();
             bool isPreviewing = MoldScenePreview.IsPreviewing(metadata);
             if (!canPreview)
-                EditorGUILayout.HelpBox("Edit Mode で、Prefab モードで開いた Mold か、シーンに置いた Mold を選ぶと、プレビューを切り替えられます。", MessageType.Info);
+                EditorGUILayout.HelpBox("In Edit Mode, select a Mold opened in Prefab Mode or a Mold placed in a scene to toggle the preview.", MessageType.Info);
 
             // プレビューは切り替えだけをユーザーが行う。入力や元の Prefab を変えたときの描き直しは自動で行う。
             using (new EditorGUI.DisabledScope(!canPreview))
             {
-                string caption = isPreviewing ? "プレビュー表示: オン（押すと元の見た目に戻す）" : "プレビュー表示: オフ（押すと入力を反映した見た目にする）";
+                string caption = isPreviewing ? "Preview: On (click to restore the original look)" : "Preview: Off (click to show the look with the inputs applied)";
                 bool wantPreview = GUILayout.Toggle(isPreviewing, caption, "Button");
                 if (wantPreview != isPreviewing)
                 {
@@ -60,7 +60,7 @@ namespace DIecast.Editor.Inspectors
             }
             catch (Exception exception)
             {
-                openError = "プレビューを表示できません。 " + exception.GetBaseException().Message;
+                openError = "The preview cannot be shown. " + exception.GetBaseException().Message;
             }
         }
 
@@ -73,7 +73,7 @@ namespace DIecast.Editor.Inspectors
             foreach (var failure in MoldScenePreview.FailuresOf(metadata))
                 EditorGUILayout.HelpBox(failure.Component + ": " + failure.Message, MessageType.Error);
             if (canPreview)
-                EditorGUILayout.HelpBox("Scene ビューに反映中です。入力や元を変えると自動で描き直します。置いた Mold では、引数だけで描ける部品は引数の値で、それ以外の部品は表示入力で描きます。入力が空（None・初期値）の部品は何も変えません。オフにするか、再生・シーンや Prefab のモードの終了で元の表示に戻ります（保存の間は一時的に外れます）。", MessageType.None);
+                EditorGUILayout.HelpBox("Showing in the Scene view. It is redrawn automatically when the inputs or the original change. On a placed Mold, components that can be drawn from the arguments alone use the argument values, and the other components use their view inputs. Components whose inputs are empty (None or the default) are left unchanged. The original look returns when you turn the preview off, enter Play Mode, or leave the scene or Prefab Mode (it is detached temporarily while saving).", MessageType.None);
         }
 
         void DrawRows(bool isPreviewing)
@@ -116,7 +116,7 @@ namespace DIecast.Editor.Inspectors
                 using var field = slot.FindPropertyRelative("value");
                 if (field == null)
                 {
-                    EditorGUILayout.HelpBox(input.Name + " の入力が見つかりません。Mold を再生成してください。", MessageType.Warning);
+                    EditorGUILayout.HelpBox("The input " + input.Name + " was not found. Rebuild the Mold.", MessageType.Warning);
                     return;
                 }
                 EditorGUILayout.PropertyField(field, new GUIContent(input.Name + " (" + input.TypeName + ")"), true);

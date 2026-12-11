@@ -8,6 +8,7 @@ using System.Runtime.ExceptionServices;
 using UnityEngine;
 using VContainer;
 using VContainer.Diagnostics;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Lifetimes.Lifecycle
 {
@@ -52,7 +53,7 @@ namespace DIecast.Lifetimes.Lifecycle
         static bool Prepare(MonoBehaviour component, PreviewResolver dummy, Func<ViewBinding, bool> apply)
         {
             if (!component || component is not IViewBindable bindable)
-                throw new ArgumentException("IViewBindable を実装した部品が必要です。", nameof(component));
+                throw new ArgumentException(SpelsMessage.Format(29, "A component that implements IViewBindable is required."), nameof(component));
 
             using var release = new EventPort<EndRequest>();
             using var destroy = new EventPort<DestroyRequest>();
@@ -66,7 +67,7 @@ namespace DIecast.Lifetimes.Lifecycle
             injected.Publish();
             if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
 
-            var binding = bindable.View ?? throw new InvalidOperationException(component.GetType().Name + ".View が null です。");
+            var binding = bindable.View ?? throw new InvalidOperationException(SpelsMessage.Format(28, component.GetType().Name + ".View is null."));
             return apply(binding);
         }
 
@@ -103,7 +104,7 @@ namespace DIecast.Lifetimes.Lifecycle
 
             public object Resolve(Registration registration) => Resolve(registration.ImplementationType);
             public IScopedObjectResolver CreateScope(Action<IContainerBuilder> installation = null)
-                => throw new NotSupportedException("プレビューでは子スコープを作成できません。");
+                => throw new NotSupportedException(SpelsMessage.Format(30, "A child scope cannot be created in a preview."));
 
             public void Inject(object instance) { }
 

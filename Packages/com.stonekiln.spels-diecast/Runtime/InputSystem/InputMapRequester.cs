@@ -15,11 +15,11 @@ namespace DIecast.Events
     public sealed class InputMapRequester : MonoBehaviour, ISubscriberComponent
     {
 #if UNITY_EDITOR
-        [Tooltip("Map を選ぶための参照です。実行時に借りる資産は DI で決まります。")]
+        [Tooltip("A reference used only to pick Maps. The asset that is leased at run time is decided by DI.")]
         [SerializeField] InputActionAsset actionReference;
 #endif
         [SerializeField] string[] maps = Array.Empty<string>();
-        [Tooltip("true にすると、排他で借りる。それ以外の Map は返されるまで一時停止する。")]
+        [Tooltip("When true, the Maps are leased exclusively. All other Maps are paused until they are returned.")]
         [SerializeField] bool exclusive;
         InputMapLeases leases;
 

@@ -10,7 +10,7 @@ namespace DIecast.Events
     /// </summary>
     public sealed class InputUiGate : MonoBehaviour, ISubscriberComponent
     {
-        [Tooltip("true: クリックやドラッグを受ける UI だけを対象にする。false: Raycast の的になる UI を何でも対象にする。")]
+        [Tooltip("true: only UI that receives clicks or drags is covered. false: any UI that can be hit by a raycast is covered.")]
         [SerializeField] bool onlyInteractive = true;
         InputMapLeases leases;
 

@@ -2,6 +2,7 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Editor.InputSystem
 {
@@ -46,7 +47,8 @@ namespace DIecast.Editor.InputSystem
             {
                 string text = reader.ReadLine();
                 if (text == null) break;
-                if (text.StartsWith(InputEventGenerator.GeneratedMarker, System.StringComparison.Ordinal)) return true;
+                if (text.StartsWith(InputEventGenerator.GeneratedMarker, System.StringComparison.Ordinal)
+                    || text.StartsWith(InputEventGenerator.LegacyGeneratedMarker, System.StringComparison.Ordinal)) return true;
             }
             return false;
         }
@@ -59,7 +61,7 @@ namespace DIecast.Editor.InputSystem
             // 出力は .inputactions の隣に書く。Packages の中（読み取り専用の資産）には書かない。
             if (!assetPath.StartsWith("Assets/", System.StringComparison.Ordinal))
             {
-                Debug.LogWarning("[SPELs-DIecast] " + assetPath + " は Assets の外にあるため、生成しません。Assets の下へ複製してから生成してください。");
+                Debug.LogWarning(SpelsMessage.Format(96, "[SPELs-DIecast] " + assetPath + " is outside Assets, so no events are generated. Copy it under Assets first."));
                 return;
             }
             var asset = AssetDatabase.LoadAssetAtPath<InputActionAsset>(assetPath);
@@ -72,7 +74,7 @@ namespace DIecast.Editor.InputSystem
                 string occupied = OutputPath(assetPath, file.Key);
                 if (File.Exists(FullPath(occupied)) && !IsGeneratedFile(occupied))
                 {
-                    Debug.LogWarning("[SPELs-DIecast] " + occupied + " は生成器が書いたファイルではないため、上書きしません。名前を変えるか、削除してから生成してください。");
+                    Debug.LogWarning(SpelsMessage.Format(97, "[SPELs-DIecast] " + occupied + " was not written by the generator, so it is not overwritten. Rename it, or delete it and generate again."));
                     return;
                 }
             }
@@ -90,7 +92,7 @@ namespace DIecast.Editor.InputSystem
             foreach (string warning in result.Warnings) Debug.LogWarning("[SPELs-DIecast] " + assetPath + " " + warning);
             // 自動の再生成でも、書き込んだことは Console に残す（資産の再インポートだけで、コードが静かに変わらないようにする）。
             if (reportToConsole || written > 0)
-                Debug.Log("[SPELs-DIecast] " + assetPath + " から " + result.EventTypes.Count + " 個のイベントを生成しました（書き込み " + written + " ファイル）。");
+                Debug.Log("[SPELs-DIecast] " + assetPath + ": generated " + result.EventTypes.Count + " event(s) (" + written + " file(s) written).");
         }
     }
 

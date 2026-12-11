@@ -24,7 +24,7 @@ namespace DIecast.Editor.InputSystem
             reference = serializedObject.FindProperty("reference");
             list = new ReorderableList(serializedObject, maps, draggable: true, displayHeader: true, displayAddButton: true, displayRemoveButton: true)
             {
-                drawHeaderCallback = rect => EditorGUI.LabelField(rect, "優先順位（上が優先）"),
+                drawHeaderCallback = rect => EditorGUI.LabelField(rect, "Priority (higher wins)"),
                 drawElementCallback = DrawElement,
                 elementHeight = EditorGUIUtility.singleLineHeight + 4,
             };
@@ -48,7 +48,7 @@ namespace DIecast.Editor.InputSystem
             var options = new List<string>(names);
             if (current < 0)
             {
-                options.Add(element.stringValue + "（資産にない）");
+                options.Add(element.stringValue + "(not in the asset)");
                 current = options.Count - 1;
             }
             int selected = EditorGUI.Popup(fieldRect, current, options.ToArray());
@@ -75,7 +75,7 @@ namespace DIecast.Editor.InputSystem
             var priority = (InputMapPriority)target;
             if (!priority.Reference)
             {
-                EditorGUILayout.HelpBox("Action 資産を指定すると、Map 名の選択と、重なるキーの確認ができます。", MessageType.Info);
+                EditorGUILayout.HelpBox("Set an Action asset to pick Map names and to check keys that overlap.", MessageType.Info);
                 return;
             }
             DrawUnlistedMaps(priority);
@@ -90,8 +90,8 @@ namespace DIecast.Editor.InputSystem
                 if (!Contains(priority, name)) unlisted.Add(name);
             }
             if (unlisted.Count == 0) return;
-            EditorGUILayout.HelpBox("一覧にない Map は一番下（同順位）として扱います: " + string.Join(", ", unlisted), MessageType.None);
-            if (GUILayout.Button("一覧にない Map を末尾へ追加"))
+            EditorGUILayout.HelpBox("Maps that are not in the list are treated as the lowest priority (all equal): " + string.Join(", ", unlisted), MessageType.None);
+            if (GUILayout.Button("Add Maps that are not in the list to the end"))
             {
                 serializedObject.Update();
                 foreach (string name in unlisted)
@@ -117,11 +117,11 @@ namespace DIecast.Editor.InputSystem
             List<InputBindingOverlap> overlaps = InputBindingOverlap.Find(priority.Reference, priority);
             if (overlaps.Count == 0) return;
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("同じキーを bind している Map（同時に有効なとき、上位が押下を受ける）", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Maps that bind the same key (when active at the same time, the higher one receives the press)", EditorStyles.boldLabel);
             foreach (InputBindingOverlap overlap in overlaps)
             {
                 string line = overlap.IsTied
-                    ? overlap.Path + "   " + overlap.HigherMap + " = " + overlap.LowerMap + "（同順位: 両方に届く）"
+                    ? overlap.Path + "   " + overlap.HigherMap + " = " + overlap.LowerMap + "(same priority: both receive it)"
                     : overlap.Path + "   " + overlap.HigherMap + " > " + overlap.LowerMap;
                 EditorGUILayout.HelpBox(line, overlap.IsTied ? MessageType.Warning : MessageType.None);
             }
