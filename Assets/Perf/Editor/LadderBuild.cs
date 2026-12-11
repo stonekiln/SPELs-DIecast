@@ -35,7 +35,8 @@ namespace Layer1Perf
             ladder.Configure(one, many, spawner, parent);
             string scenePath = Generated + "/Layer1.unity";
             if (!EditorSceneManager.SaveScene(scene, scenePath)) throw new BuildFailedException("Could not save the Ladder scene.");
-            if (mold) MoldBaker.RebuildOpenScenes();
+            // Baker はビルドする全シーンにカタログの整合を求める（Spawner の無い P0〜P2 のシーンも空のカタログが要る）。
+            MoldBaker.RebuildOpenScenes();
             Layer1PlayerBuild.Run(scenePath);
         }
 
