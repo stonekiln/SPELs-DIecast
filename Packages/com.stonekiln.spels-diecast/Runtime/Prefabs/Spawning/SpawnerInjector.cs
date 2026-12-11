@@ -2,6 +2,7 @@ using DIecast.Lifetimes;
 using DIecast.Lifetimes.Pooling;
 using System;
 using VContainer;
+using DIecast.Scopes.Messages;
 namespace DIecast.Prefabs.Spawning
 {
     /// <summary>
@@ -22,7 +23,7 @@ namespace DIecast.Prefabs.Spawning
         Func<LifetimeArguments, IObjectResolver> Pooled(Type factoryType, string fieldName, int maxRetained)
             => bind(factoryType, fieldName, maxRetained > 0
                 ? maxRetained
-                : throw new ArgumentOutOfRangeException(nameof(maxRetained), "プールの保持数は1以上にしてください。"));
+                : throw new ArgumentOutOfRangeException(nameof(maxRetained), SpelsMessage.Format(16, "The retained count of a pool must be 1 or more.")));
 
         // 生成のたびに個体を作る。
         public void Inject(out Factory<Action> factory, string fieldName = null)

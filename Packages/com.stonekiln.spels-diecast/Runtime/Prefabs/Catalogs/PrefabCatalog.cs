@@ -3,6 +3,7 @@ using DIecast.Prefabs.Molds;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Prefabs.Catalogs
 {
@@ -27,15 +28,15 @@ namespace DIecast.Prefabs.Catalogs
                 Dictionary<string, MoldMetadata> next = new(StringComparer.Ordinal);
                 foreach (MoldEntry entry in entries)
                 {
-                    if (entry == null || !entry.Prefab) throw new InvalidOperationException("カタログのMold参照がありません。");
+                    if (entry == null || !entry.Prefab) throw new InvalidOperationException(SpelsMessage.Format(37, "A catalog entry has no Mold reference."));
                     string entryPath = MoldPath.Normalize(entry.Path);
                     if (!next.TryAdd(entryPath, entry.Prefab))
-                        throw new InvalidOperationException("Moldパスが重複しています: " + entry.Path);
+                        throw new InvalidOperationException(SpelsMessage.Format(38, "The Mold path is duplicated: " + entry.Path));
                 }
                 lookup = next;
             }
             return lookup.TryGetValue(path, out MoldMetadata prefab) && prefab
-                ? prefab : throw new InvalidOperationException("実行用カタログにMoldがありません: " + path);
+                ? prefab : throw new InvalidOperationException(SpelsMessage.Format(39, "The Mold is not in the runtime catalog: " + path));
         }
 #if UNITY_EDITOR
         public void EditorSetEntries(MoldEntry[] entries, MoldDependency[] dependencies = null)
@@ -49,14 +50,14 @@ namespace DIecast.Prefabs.Catalogs
 
         public static string Normalize(string path)
         {
-            if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Moldパスは空にできません。", nameof(path));
+            if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException(SpelsMessage.Format(40, "A Mold path cannot be empty."), nameof(path));
             path = path.Replace('\\', '/');
             if (path != path.Trim() || path.StartsWith("/") || path.EndsWith("/") || path.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("Moldパスは拡張子なしの相対パスにしてください: " + path);
+                throw new ArgumentException(SpelsMessage.Format(41, "A Mold path must be a relative path without a file extension: " + path));
             foreach (string segment in path.Split('/'))
             {
                 if (segment.Length == 0 || segment == "." || segment == ".." || segment.IndexOfAny(InvalidSegmentCharacters) >= 0)
-                    throw new ArgumentException("不正なMoldパス: " + path);
+                    throw new ArgumentException(SpelsMessage.Format(42, "The Mold path is invalid: " + path));
             }
             return path;
         }

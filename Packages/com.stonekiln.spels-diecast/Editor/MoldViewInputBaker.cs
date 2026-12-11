@@ -6,6 +6,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Editor
 {
@@ -25,7 +26,7 @@ namespace DIecast.Editor
             }
             if (metadata.ViewInputs.Any(row => !row.Owner && row.Inputs.Count != 0)
                 || previous.Values.Any(row => row.Inputs.Count != 0))
-                Debug.LogWarning("部品の構成が変わったため、保存済みのプレビュー入力を破棄しました。", metadata);
+                Debug.LogWarning(SpelsMessage.Format(88, "Saved preview inputs were discarded because the components changed."), metadata);
             return result.ToArray();
         }
 
@@ -34,11 +35,11 @@ namespace DIecast.Editor
             ViewBinding binding;
             try
             {
-                binding = bindable.View ?? throw new InvalidOperationException("View が null です。");
+                binding = bindable.View ?? throw new InvalidOperationException(SpelsMessage.Format(28, "View is null."));
             }
             catch (Exception exception)
             {
-                string error = component.GetType().Name + ".View を取得できません。 " + exception.Message;
+                string error = SpelsMessage.Format(89, component.GetType().Name + ".View could not be read. " + exception.Message);
                 if (prior?.Error != error) Debug.LogWarning(error, component);
                 if (prior != null) return new MoldViewInputs(component, prior.Inputs.ToArray(), error);
                 return new MoldViewInputs(component, Array.Empty<MoldViewInput>(), error);
@@ -53,8 +54,8 @@ namespace DIecast.Editor
                 var oldInput = prior != null && prior.Inputs.Count > index ? prior.Inputs[index] : null;
                 MoldViewValue slot = CreateValue(input.Type);
                 if (slot == null)
-                    throw new BuildFailedException(component.GetType().Name + "." + input.Name
-                        + " の型 " + input.Type.FullName + " は Unity の Inspector でシリアライズできません。");
+                    throw new BuildFailedException(SpelsMessage.Format(90, component.GetType().Name + "." + input.Name
+                        + ": the type " + input.Type.FullName + " cannot be serialized in the Unity Inspector."));
 
                 if (oldInput != null && oldInput.Name == input.Name && oldInput.TypeId == input.Type.AssemblyQualifiedName
                     && oldInput.Slot?.GetType() == slot.GetType())
@@ -68,7 +69,7 @@ namespace DIecast.Editor
                 }
             }
             if (discarded)
-                Debug.LogWarning("引数の構成が変わったため、" + component.GetType().Name + " の古いプレビュー入力を破棄しました。", component);
+                Debug.LogWarning(SpelsMessage.Format(91, "Old preview inputs of " + component.GetType().Name + " were discarded because the argument set changed."), component);
             return new MoldViewInputs(component, inputs);
         }
 

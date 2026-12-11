@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Scopes
 {
@@ -57,7 +58,7 @@ namespace DIecast.Scopes
                     break;
                 }
             }
-            if (!target) throw new InvalidOperationException(typeof(T).Name + " が事前保存一覧にありません。");
+            if (!target) throw new InvalidOperationException(SpelsMessage.Format(25, typeof(T).Name + " is not in the baked component list."));
             return Builder.RegisterComponent(target);
         }
     }

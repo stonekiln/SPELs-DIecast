@@ -2,6 +2,7 @@ using DIecast.Scopes;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Lifetimes.Lifecycle
 {
@@ -36,7 +37,7 @@ namespace DIecast.Lifetimes.Lifecycle
                 if (participant is IViewBindable bindable)
                 {
                     if (participant is IViewUpdatable)
-                        throw new InvalidOperationException(participant.GetType().Name + " は IViewBindable と IViewUpdatable を同時に実装できません。");
+                        throw new InvalidOperationException(SpelsMessage.Format(27, participant.GetType().Name + " cannot implement both IViewBindable and IViewUpdatable."));
                     views.Add(new BoundView(bindable));
                 }
                 else if (participant is IViewUpdatable updatable)
@@ -58,7 +59,7 @@ namespace DIecast.Lifetimes.Lifecycle
             {
                 if (component is UnityEngine.Object unityObject && !unityObject) return;
                 // 同じ個体の再使用時にも、最初に取得したデリゲートを使う。
-                binding ??= component.View ?? throw new InvalidOperationException(component.GetType().Name + ".View が null です。");
+                binding ??= component.View ?? throw new InvalidOperationException(SpelsMessage.Format(28, component.GetType().Name + ".View is null."));
                 binding.ApplyFromSource();
                 if (binding.Updated != null) context.UpdatedView.Subscribe(binding.Updated);
             }

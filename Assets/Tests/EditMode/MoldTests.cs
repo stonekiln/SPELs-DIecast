@@ -33,14 +33,14 @@ namespace DIecast.Editor
 
         [TestCase(typeof(MissingMold), "Mold属性がありません")]
         [TestCase(typeof(EmptyMold), "空にできません")]
-        [TestCase(typeof(UnknownMold), "対応するPrefabがありません")]
-        [TestCase(typeof(WrongOwner), "ILifetimeSpawnerが必要")]
-        [TestCase(typeof(StaticMold), "インスタンスフィールド")]
-        [TestCase(typeof(ReadonlyMold), "インスタンスフィールド")]
-        [TestCase(typeof(RepeatedParameters), "同じ型の引数")]
-        [TestCase(typeof(AttributeOnDelegate), "対応するFactoryフィールド")]
-        [TestCase(typeof(CustomDelegateMold), "Action か Func")]
-        [TestCase(typeof(TooManyParametersMold), "Action か Func")]
+        [TestCase(typeof(UnknownMold), "SPELS0066")]
+        [TestCase(typeof(WrongOwner), "SPELS0060")]
+        [TestCase(typeof(StaticMold), "SPELS0061")]
+        [TestCase(typeof(ReadonlyMold), "SPELS0061")]
+        [TestCase(typeof(RepeatedParameters), "SPELS0033")]
+        [TestCase(typeof(AttributeOnDelegate), "SPELS0059")]
+        [TestCase(typeof(CustomDelegateMold), "SPELS0064")]
+        [TestCase(typeof(TooManyParametersMold), "SPELS0064")]
         public void InvalidFactoryFieldsHaveActionableErrors(Type componentType, string message)
             => Assert.That(Assert.Throws<BuildFailedException>(() => MoldBaker.ValidateType(componentType, known)).Message,
                 Does.Contain(message));

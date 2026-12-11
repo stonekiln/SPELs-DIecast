@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Prefabs.Molds
 {
@@ -98,18 +99,18 @@ namespace DIecast.Prefabs.Molds
         }
         internal FactoryBinding Select(MonoBehaviour owner, Type factoryType, string fieldName)
         {
-            if (!IsBaked) throw new InvalidOperationException("Moldの事前生成情報がありません。Editorで再生成してください。");
+            if (!IsBaked) throw new InvalidOperationException(SpelsMessage.Format(1, "The Mold has not been baked. In the Editor, run SPELs-DIecast > Rebuild open scenes."));
             FactoryBinding match = null;
             string factoryTypeName = factoryType.AssemblyQualifiedName;
             foreach (FactoryBinding binding in bindings)
             {
                 if (binding.Owner == owner && binding.FactoryType == factoryTypeName && (fieldName == null || binding.FieldName == fieldName))
                 {
-                    if (match != null) throw new InvalidOperationException(owner.GetType().Name + ": 同型Factoryが複数あります。Inject(out factory, nameof(factory))で指定してください。");
+                    if (match != null) throw new InvalidOperationException(SpelsMessage.Format(7, owner.GetType().Name + ": There are several Factories of the same type. Select one with Inject(out factory, nameof(factory))."));
                     match = binding;
                 }
             }
-            return match ?? throw new InvalidOperationException(owner.GetType().Name + ": Factory対応表がありません。Mold属性と再生成を確認してください。");
+            return match ?? throw new InvalidOperationException(SpelsMessage.Format(8, owner.GetType().Name + ": No factory binding was found. Check the Mold attribute and rebuild."));
         }
 #if UNITY_EDITOR
         // 実行時の参照と同じ順序で保存し、参照先のスクリプトを失っても名前を表示する。

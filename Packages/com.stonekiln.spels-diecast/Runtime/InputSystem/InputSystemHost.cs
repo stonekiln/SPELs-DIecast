@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using VContainer;
 using VContainer.Unity;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Events
 {
@@ -22,7 +23,7 @@ namespace DIecast.Events
 
         InputMapLeases Create()
         {
-            if (!actions) throw new InvalidOperationException(name + ": InputSystemHost に Action 資産が設定されていません。");
+            if (!actions) throw new InvalidOperationException(SpelsMessage.Format(56, name + ": No Action asset is set on the InputSystemHost."));
             return new InputMapLeases(actions, priority);
         }
 

@@ -131,8 +131,8 @@ public ViewBinding View => ViewBinding.Of(
 ### Prefab モードで表示を確認する
 
 1. **SPELs-DIecast > Rebuild open scenes** で Mold を再生成し、対象の Prefab を開きます。
-2. Mold ルートの `MoldMetadata` を開き、**表示入力**に並ぶ、その Mold（DI スコープ）の `IViewBindable` の入力を編集します。部品ツリーをたどる必要はありません。
-3. **プレビュー表示**をオンにすると、Mold 内の全部品の描画結果が、1つの複製にまとめて Scene ビューへ出ます。入力が None・初期値のままの部品は、何も変えず元の表示のままです。1つの部品が失敗しても、他の部品は反映され、失敗した部品が一覧に出ます。
+2. Mold ルートの `MoldMetadata` を開き、**View inputs**（表示入力）に並ぶ、その Mold（DI スコープ）の `IViewBindable` の入力を編集します。部品ツリーをたどる必要はありません。
+3. **Preview** のトグルをオンにすると、Mold 内の全部品の描画結果が、1つの複製にまとめて Scene ビューへ出ます。入力が None・初期値のままの部品は、何も変えず元の表示のままです。1つの部品が失敗しても、他の部品は反映され、失敗した部品が一覧に出ます。
 4. 入力や元の Prefab（部品、名前、有効状態、Transform など）を変えると、複製が自動で描き直されます。Prefab の保存（Auto Save を含む）の間は複製を一時的に取り除きますが、プレビューはオンのままで、保存の後に描き直します。オフにする、Prefab モードを閉じる、再生、コンパイルで、元の表示に戻ります。
 
 シーンに置いた Mold でも、`MoldMetadata` の同じ切り替えで、置いた場所にプレビューを重ねられます。メニューの **SPELs-DIecast > Preview > Show placed Molds in open scenes** で、開いているシーンに置いた Mold すべてに同時に重ね、**Hide all previews** で外せます。引数だけで依存が解決できる部品は、置いた Mold に入力した引数の値で、実行時と同じ `source` から描きます。イベントなど引数以外の依存を持つ部品は、表示入力で描きます。重ねた複製はシーンに保存されず、保存の間は外れて保存後に描き直され、再生の前に破棄されます。
@@ -167,7 +167,7 @@ Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同
 }
 ```
 
-`Assets` の下のフォルダに限ります。フォルダが無いときは、Project Settings の「フォルダを作成…」か、設定を「適用」するときのダイアログで、確認のうえ作れます（確認なしには作りません）。フォルダが無くても Play やビルドは止まりません（Mold を参照するのにフォルダが無いときだけ、参照ごとにエラーになります）。設定ファイルは、プロジェクトのメンバーで共有するためにコミットしてください。変えたあとは、メニューの **SPELs-DIecast > Rebuild open scenes** で開いているシーンを再生成します。
+`Assets` の下のフォルダに限ります。フォルダが無いときは、Project Settings の「Create folder...」か、設定を「Apply」するときのダイアログで、確認のうえ作れます（確認なしには作りません）。フォルダが無くても Play やビルドは止まりません（Mold を参照するのにフォルダが無いときだけ、参照ごとにエラーになります）。設定ファイルは、プロジェクトのメンバーで共有するためにコミットしてください。変えたあとは、メニューの **SPELs-DIecast > Rebuild open scenes** で開いているシーンを再生成します。
 
 ### 生成物
 
@@ -176,6 +176,7 @@ Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同
 ### その他
 
 - Mold の事前生成は、Prefab の変更、再コンパイル、再生の直前、ビルドの直前に自動で行われます。不備があると再生・ビルドは止まります。
+- 例外と Console の警告・エラーの文章は英語だけで、`SPELS0007` のような ID と解説ページの URL が付きます。日本語の意味・原因・直し方は、Reference サイトの [errors](https://stonekiln.github.io/SPELs-DIecast_Reference/errors) にあります。Editor の Inspector と設定画面の文言も英語です。
 - Enter Play Mode Settings で Disable Scene Reload を有効にしないでください（再生が止まります）。Reload Domain は任意です。
 - イベントは `record` で定義します。Unity には `record` と `init` に必要な `System.Runtime.CompilerServices.IsExternalInit` が無いため、`DIecast.Runtime` が公開で定義しています。`DIecast.Runtime` を参照するアセンブリは、自前で定義する必要がありません（自前の定義が残っていても警告が出るだけです）。
 - VContainer の `VContainerSettings` の Root Lifetime Scope に、SPELs-DIecast の `RootLifetimeScope` を設定しないでください。シーンのルートは、シーンのデータから SPELs-DIecast が作ります。設定されていると検証が止まります。

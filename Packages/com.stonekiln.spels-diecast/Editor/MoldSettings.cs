@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Editor
 {
@@ -50,20 +51,20 @@ namespace DIecast.Editor
             string[] segments = path.Split('/');
             if (segments.Length < 2 || segments[0] != "Assets")
             {
-                error = "Assets の下のフォルダを指定してください（例: " + DefaultPrefabRoot + "）。";
+                error = SpelsMessage.Format(83, "Specify a folder under Assets (for example: " + DefaultPrefabRoot + ").");
                 return false;
             }
             foreach (string segment in segments)
             {
                 if (segment.Length == 0 || segment == "." || segment == "..")
                 {
-                    error = "パスに空の区切り、「.」、「..」は使えません。";
+                    error = SpelsMessage.Format(84, "The path cannot contain empty separators, \".\" or \"..\".");
                     return false;
                 }
             }
             if (path == MoldBaker.GeneratedRoot || path.StartsWith(MoldBaker.GeneratedRoot + "/", StringComparison.Ordinal))
             {
-                error = "生成物のフォルダ（" + MoldBaker.GeneratedRoot + "）の中には置けません。";
+                error = SpelsMessage.Format(85, "The Mold folder cannot be inside the generated folder (" + MoldBaker.GeneratedRoot + ").");
                 return false;
             }
             normalized = path;
@@ -109,12 +110,12 @@ namespace DIecast.Editor
             }
             catch (Exception exception)
             {
-                Debug.LogError(FilePath + " を読めないため、既定の " + DefaultPrefabRoot + " を使います: " + exception.Message);
+                Debug.LogError(SpelsMessage.Format(86, FilePath + " cannot be read, so the default " + DefaultPrefabRoot + " is used: " + exception.Message));
                 return DefaultPrefabRoot;
             }
             if (data == null || string.IsNullOrWhiteSpace(data.prefabRoot)) return DefaultPrefabRoot;
             if (TryNormalize(data.prefabRoot, out string root, out string error)) return root;
-            Debug.LogError(FilePath + " の prefabRoot が不正なため、既定の " + DefaultPrefabRoot + " を使います: " + error);
+            Debug.LogError(SpelsMessage.Format(87, FilePath + ": prefabRoot is invalid, so the default " + DefaultPrefabRoot + " is used: " + error));
             return DefaultPrefabRoot;
         }
     }
