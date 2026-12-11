@@ -19,7 +19,8 @@ namespace Layer1Perf
             bool mold = stage is "P3" or "P4";
             string moldDirectory = MoldSettings.PrefabRoot + "/Layer1";
             Directory.CreateDirectory(Generated);
-            if (mold) Directory.CreateDirectory(moldDirectory);
+            // Baker は Player アセンブリの全 [Mold] を検査するので、P0〜P2 でも Mold の Prefab は作る（シーンから参照しないので Player には入らない）。
+            Directory.CreateDirectory(moldDirectory);
             AssetDatabase.Refresh();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var ladder = new GameObject("Layer 1 Ladder").AddComponent<LadderRunner>();
@@ -28,16 +29,14 @@ namespace Layer1Perf
             LadderSpawner spawner = null;
             LifetimeScope parent = null;
             if (stage == "P2") parent = new GameObject("VContainer Root").AddComponent<LifetimeScope>();
-            if (mold)
-            {
-                Make(moldDirectory + "/Parts1.prefab", 1, true);
-                Make(moldDirectory + "/Parts32.prefab", 32, true);
-                spawner = new GameObject("Mold Spawn").AddComponent<LadderSpawner>();
-            }
+            Make(moldDirectory + "/Parts1.prefab", 1, true);
+            Make(moldDirectory + "/Parts32.prefab", 32, true);
+            if (mold) spawner = new GameObject("Mold Spawn").AddComponent<LadderSpawner>();
             ladder.Configure(one, many, spawner, parent);
             string scenePath = Generated + "/Layer1.unity";
             if (!EditorSceneManager.SaveScene(scene, scenePath)) throw new BuildFailedException("Could not save the Ladder scene.");
-            if (mold) MoldBaker.RebuildOpenScenes();
+            // Baker はビルドする全シーンにカタログの整合を求める（Spawner の無い P0〜P2 のシーンも空のカタログが要る）。
+            MoldBaker.RebuildOpenScenes();
             Layer1PlayerBuild.Run(scenePath);
         }
 
