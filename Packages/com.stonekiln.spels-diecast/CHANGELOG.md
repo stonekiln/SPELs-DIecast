@@ -2,6 +2,15 @@
 
 正式版（1.0.0 以降）の変更履歴です。正式版前の変更は [0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。
 
+## 1.1.3
+
+**1.1.2 のコンパイルエラーを直す版です。** Input System（`com.unity.inputsystem`）が入っているプロジェクトでは、1.1.2 はコンパイルできません（`'SpelsMessage' is inaccessible due to its protection level`、`CS0122`）。Input System を使っていないプロジェクトには影響しません。**1.1.2 を使っている場合は、1.1.3 に上げてください。** 公開 API・保存形式（5）・実行時の挙動は変わらず、再生成は要りません。
+
+- **原因と修正。** 1.1.2 で、例外メッセージの書式 `SpelsMessage`（`DIecast.Runtime` の `internal`）を、別アセンブリの `DIecast.Runtime.InputSystem` と `DIecast.Editor.InputSystem` からも使うようにした。しかし、この2つのアセンブリには `internal` を見せる設定（`InternalsVisibleTo`）が無かった。`Runtime/AssemblyInfo.cs` に足した。Player にも入る `DIecast.Runtime.InputSystem` の分は、Editor 限定にしていない。
+- 1.1.2 の「確認の範囲」には、リリース前に PC で Unity のコンパイルとテストを行う前提と書いたが、タグ（1.1.2）の前には行えていなかった。1.1.3 以降は、**タグを打つ前に PC でのコンパイルとテストの実行を必須**にする。
+
+**確認の範囲。** 原因の特定は、1.1.2 のコンパイルエラーの Console 表示（`InputSystemHost.cs`・`InputLeaseTable.cs` の `CS0122`・`CS1503`）と、コードの照合（`SpelsMessage` を使う別アセンブリの洗い出し）で行った。**修正後の Unity でのコンパイルとテストの実行は、タグの前に PC で行う。**
+
 ## 1.1.2
 
 **例外のメッセージと Editor の案内を英語にした版です。** 公開 API・保存形式（5）・実行時の挙動は 1.1.1 のままで、再生成は要りません。変わるのは文字列だけです。
