@@ -59,7 +59,7 @@ Play Mode ではシーンから Container、続いて Container から Item が�
    git fetch origin main && git tag -a <版> -m "SPELs-DIecast <版>" <統合したコミット> && git push origin <版>
    ```
 4. タグを打つまでの間は、README の導入例の版が存在しません。統合の直後に打ってください。
-5. OpenUPM は、タグを検出して自動でビルドします（15〜30 分）。<https://openupm.com/packages/com.stonekiln.spels-diecast/> の版の履歴とビルドの問題で、公開されたことを確認します。
+5. OpenUPM は、タグを検出して自動でビルドします（15〜30 分）。パッケージページの README は、タグではなく、OpenUPM の登録（`readme`）が指すブランチのパッケージ README（`Packages/com.stonekiln.spels-diecast/README.md`）を、数時間おきに取り込んで表示します。README は日本語と英語の両方を持つので、変えるときは両方を直します。<https://openupm.com/packages/com.stonekiln.spels-diecast/> の版の履歴とビルドの問題で、公開されたことを確認します。
 6. 導入を確認します。別の Unity プロジェクトで、Package Manager の My Registries に新しい版が出ることと、manifest に `"<版>"` を書いて解決できることを確かめます。
 7. 利用するプロジェクト（AetherAlmachina など）は、更新手順（パッケージ README の「更新する」）で版を上げます。
 
