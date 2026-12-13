@@ -28,7 +28,7 @@ VContainer の DI と R3 のイベントの上に、Unity の個体ごとのス�
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.0.0"
+    "com.stonekiln.spels-diecast": "1.1.2"
   },
   "scopedRegistries": [
     {
@@ -52,10 +52,10 @@ Unity エディターからは、Edit > Project Settings > Package Manager の S
 OpenUPM を使わずに、GitHub のタグを直接参照することもできます。`scopedRegistries` は、上と同じものが要ります（`com.stonekiln` のスコープは不要）。
 
 ```json
-"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.0.0"
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.2"
 ```
 
-リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#1.0.0` は版のタグです。Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
+リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#1.1.2` は版のタグです。Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
 
 ### 参照先の選び方
 
@@ -63,8 +63,8 @@ OpenUPM を使わずに、GitHub のタグを直接参照することもでき�
 
 | 参照先 | 向いている場面 | 更新のしかた |
 |---|---|---|
-| OpenUPM（`"1.0.0"`） | 通常の利用。版が変わらないので、再現できる。Package Manager に新しい版が表示される | Package Manager の **Update**（下の「更新する」） |
-| Git URL のタグ（`#1.0.0`） | OpenUPM を使えないとき | manifest のタグを書き換える |
+| OpenUPM（`"1.1.2"`） | 通常の利用。版が変わらないので、再現できる。Package Manager に新しい版が表示される | Package Manager の **Update**（下の「更新する」） |
+| Git URL のタグ（`#1.1.2`） | OpenUPM を使えないとき | manifest のタグを書き換える |
 | Git URL の `#main` | SPELs-DIecast の開発と並行して、最新を試すとき | Package Manager の更新か、ロックの削除 |
 | Git URL のコミット ID（`#b1202f9…`） | 特定のコミットに固定して不具合を再現するとき | manifest の ID を書き換える |
 
@@ -95,7 +95,7 @@ R3 と VContainer を別の方法で入れている場合は、`org.nuget`・`jp
 | 0.3.0 | 5（スコープ型と引数スロットを `MoldMetadata` が持つ） | 0.2.x から更新するとき |
 | 0.5.0 | 5（変わらない） | 0.4.x から更新するとき（`FactoryType` を型名の文字列で持つため） |
 
-0.6.1 から 1.1.0 へ（1.0.0〜1.0.4 を経由する場合も）、再生成は要りません。ただし 1.1.0 は新規生成の Mold の `Awake` の時期が変わります（[変更履歴](CHANGELOG.md)）。
+0.6.1 から 1.1.2 へ（1.0.0〜1.1.1 を経由する場合も）、再生成は要りません。ただし、1.1.0 は新規生成の Mold の `Awake` の時期が変わります。1.1.2 は例外と Console のメッセージが英語になり ID が付くので、日本語の語句でメッセージを調べているテストやログの監視は、ID で調べる形に直してください（[変更履歴](CHANGELOG.md)）。
 
 ## 0.2.x から 0.3.0 への移行
 

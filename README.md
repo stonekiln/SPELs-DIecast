@@ -52,6 +52,7 @@ Play Mode ではシーンから Container、続いて Container から Item が�
    - `Packages/com.stonekiln.spels-diecast/CHANGELOG.md` の新しい節
    - パッケージ README の導入例の版
    - このファイルの「現状」
+   - [リファレンスサイト](https://github.com/stonekiln/SPELs-DIecast_Reference)の導入例の版と、変更点の表（`docs/getting-started.md`、`docs/api-and-changelog.md`。メッセージや API の説明が変わるときは、該当ページも）
 2. PR を作り、`main` へ統合します。
 3. 統合したコミットに、注釈付きタグを打って push します。クラウドのセッションはタグを push できないので、所有者が PC で行います。
    ```
@@ -74,6 +75,6 @@ Play Mode ではシーンから Container、続いて Container から Item が�
 
 ## 現状
 
-最新の版は 1.1.0 です。変更は[変更履歴](Packages/com.stonekiln.spels-diecast/CHANGELOG.md)、導入・更新の方法は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md)、使い方は[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)を参照してください。
+最新の版は 1.1.2 です。変更は[変更履歴](Packages/com.stonekiln.spels-diecast/CHANGELOG.md)、導入・更新の方法は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md)、使い方は[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)を参照してください。
 
 ライセンスは MIT です（[LICENSE](LICENSE)）。
