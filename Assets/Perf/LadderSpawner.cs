@@ -14,10 +14,10 @@ namespace Layer1Perf
         public void SpawnConfigure(SpawnerBuilder builder)
         {
             int retained = Math.Max(1, Layer1Run.IntArg("n", 100));
-            builder.Register().Inject(out plain1);
-            builder.Register().Inject(out plain32);
-            builder.Register().Inject(out pooled1, maxRetained: retained);
-            builder.Register().Inject(out pooled32, maxRetained: retained);
+            builder.Register().Inject(out plain1, nameof(plain1));
+            builder.Register().Inject(out plain32, nameof(plain32));
+            builder.Register().Inject(out pooled1, nameof(pooled1), maxRetained: retained);
+            builder.Register().Inject(out pooled32, nameof(pooled32), maxRetained: retained);
         }
 
         internal Func<LadderPayload, LadderPart> Select(bool pooled, int count)
