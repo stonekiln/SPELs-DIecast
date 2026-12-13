@@ -16,7 +16,7 @@ namespace DIecast.Editor.Inspectors
         {
             var errors = new List<string>();
             MoldScenePreview.OpenAllPlaced(errors);
-            foreach (string error in errors) Debug.LogError("SPELs-DIecast プレビュー: " + error);
+            foreach (string error in errors) Debug.LogError("SPELs-DIecast preview: " + error);
         }
 
         [MenuItem(ShowPath, true)]

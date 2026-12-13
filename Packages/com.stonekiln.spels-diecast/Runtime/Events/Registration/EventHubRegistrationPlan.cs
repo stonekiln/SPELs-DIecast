@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Events.Registration
 {
@@ -23,12 +24,12 @@ namespace DIecast.Events.Registration
             void Visit(Type currentHub)
             {
                 if (hubPath.Contains(currentHub))
-                    throw new InvalidOperationException($"Hubが循環参照しています: {DescribePath(currentHub)}");
+                    throw new InvalidOperationException(SpelsMessage.Format(48, $"The EventHub references itself in a cycle: {DescribePath(currentHub)}"));
                 if (completedHubs.Contains(currentHub)) return;
 
                 // 型引数が毎回変わる再帰でも無制限に型情報を生成しない。
                 if (hubPath.Count >= 8)
-                    throw new InvalidOperationException($"Hubの階層が8段を超えています: {DescribePath(currentHub)}");
+                    throw new InvalidOperationException(SpelsMessage.Format(49, $"The EventHub nesting exceeds 8 levels: {DescribePath(currentHub)}"));
 
                 hubPath.Add(currentHub);
                 EventHubMetadata metadata = EventHubMetadata.Get(currentHub);
@@ -50,7 +51,7 @@ namespace DIecast.Events.Registration
                 {
                     if (existing.Lifetime != lifetime)
                         throw new InvalidOperationException(
-                            $"{serviceType} のLifetimeが競合しています: {existing.Lifetime} ({existing.Origin}) / {lifetime} ({DescribePath(serviceType)})");
+                            SpelsMessage.Format(47, $"{serviceType} has conflicting Lifetimes: {existing.Lifetime} ({existing.Origin}) / {lifetime} ({DescribePath(serviceType)})"));
                     return;
                 }
 

@@ -4,6 +4,7 @@ using DIecast.Scopes;
 using R3;
 using System;
 using System.Collections.Generic;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Lifetimes.Lifecycle
 {
@@ -66,7 +67,7 @@ namespace DIecast.Lifetimes.Lifecycle
         public void Run(InjectableResolver resolver)
         {
             if (State != LifecycleState.Created && !(State == LifecycleState.Released && returnToPool != null))
-                throw new InvalidOperationException("この個体は開始できる状態ではありません。");
+                throw new InvalidOperationException(SpelsMessage.Format(26, "This instance is not in a state where it can be started."));
             if (resolver == null) throw new ArgumentNullException(nameof(resolver));
             usage = new UsageLifetime();
             usageEvents = CreateUsageEvents(usage);

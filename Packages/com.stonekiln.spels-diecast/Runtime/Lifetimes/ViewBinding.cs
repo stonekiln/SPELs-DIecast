@@ -1,6 +1,7 @@
 using System;
 #if UNITY_EDITOR
 using System.Collections.Generic;
+using DIecast.Scopes.Messages;
 #endif
 
 namespace DIecast.Lifetimes
@@ -61,7 +62,7 @@ namespace DIecast.Lifetimes
         static void RequireCount(IReadOnlyList<object> values, int count)
         {
             if (values == null) throw new ArgumentNullException(nameof(values));
-            if (values.Count != count) throw new ArgumentException($"表示入力は{count}個必要です。", nameof(values));
+            if (values.Count != count) throw new ArgumentException(SpelsMessage.Format(31, $"Exactly {count} view input(s) are required."), nameof(values));
         }
 #endif
 

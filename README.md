@@ -52,13 +52,14 @@ Play Mode ではシーンから Container、続いて Container から Item が�
    - `Packages/com.stonekiln.spels-diecast/CHANGELOG.md` の新しい節
    - パッケージ README の導入例の版
    - このファイルの「現状」
+   - [リファレンスサイト](https://github.com/stonekiln/SPELs-DIecast_Reference)の導入例の版と、変更点の表（`docs/getting-started.md`、`docs/api-and-changelog.md`。メッセージや API の説明が変わるときは、該当ページも）
 2. PR を作り、`main` へ統合します。
 3. 統合したコミットに、注釈付きタグを打って push します。クラウドのセッションはタグを push できないので、所有者が PC で行います。
    ```
    git fetch origin main && git tag -a <版> -m "SPELs-DIecast <版>" <統合したコミット> && git push origin <版>
    ```
 4. タグを打つまでの間は、README の導入例の版が存在しません。統合の直後に打ってください。
-5. OpenUPM は、タグを検出して自動でビルドします（15〜30 分）。<https://openupm.com/packages/com.stonekiln.spels-diecast/> の版の履歴とビルドの問題で、公開されたことを確認します。
+5. OpenUPM は、タグを検出して自動でビルドします（15〜30 分）。パッケージページの README は、タグではなく、OpenUPM の登録（`readme`）が指すブランチのパッケージ README（`Packages/com.stonekiln.spels-diecast/README.md`）を、数時間おきに取り込んで表示します。README は日本語と英語の両方を持つので、変えるときは両方を直します。<https://openupm.com/packages/com.stonekiln.spels-diecast/> の版の履歴とビルドの問題で、公開されたことを確認します。
 6. 導入を確認します。別の Unity プロジェクトで、Package Manager の My Registries に新しい版が出ることと、manifest に `"<版>"` を書いて解決できることを確かめます。
 7. 利用するプロジェクト（AetherAlmachina など）は、更新手順（パッケージ README の「更新する」）で版を上げます。
 
@@ -74,6 +75,6 @@ Play Mode ではシーンから Container、続いて Container から Item が�
 
 ## 現状
 
-最新の版は 1.1.0 です。変更は[変更履歴](Packages/com.stonekiln.spels-diecast/CHANGELOG.md)、導入・更新の方法は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md)、使い方は[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)を参照してください。
+最新の版は 1.1.3 です。変更は[変更履歴](Packages/com.stonekiln.spels-diecast/CHANGELOG.md)、導入・更新の方法は[パッケージの README](Packages/com.stonekiln.spels-diecast/README.md)、使い方は[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)を参照してください。
 
 ライセンスは MIT です（[LICENSE](LICENSE)）。

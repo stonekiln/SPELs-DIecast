@@ -17,7 +17,7 @@ namespace DIecast.Events
         // 読み取り専用の窓は、リストごとに1回だけ作る（List を IReadOnlyList のまま返すと、キャストで書き換えられる）。
         [System.NonSerialized] List<string> viewedMaps;
         [System.NonSerialized] IReadOnlyList<string> mapsView;
-        [Tooltip("Map 名の選択と重なるキーの確認に使う資産（実行時は使わない）。")]
+        [Tooltip("An asset used to pick Map names and to check overlapping keys (not used at run time).")]
         [SerializeField] InputActionAsset reference;
 
         /// <summary>優先順位に並べた Map 名。先頭が最優先。</summary>

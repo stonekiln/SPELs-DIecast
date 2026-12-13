@@ -3,6 +3,7 @@ using DIecast.Scopes;
 using System;
 using UnityEngine;
 using VContainer;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Lifetimes.Pooling
 {
@@ -17,7 +18,7 @@ namespace DIecast.Lifetimes.Pooling
 
         internal void Configure(LifetimeObject owner, Func<LifetimeArguments, LifetimeObject> create, int maxRetained)
         {
-            if (storage != null || disposed) throw new InvalidOperationException("プールは設定済みです。");
+            if (storage != null || disposed) throw new InvalidOperationException(SpelsMessage.Format(17, "The pool has already been configured."));
             this.owner = owner ? owner : throw new ArgumentNullException(nameof(owner));
             storage = new LifetimePoolStorage<LifetimeObject>(create,
                 (scope, arguments) => scope.BeginUse(arguments),
@@ -29,7 +30,7 @@ namespace DIecast.Lifetimes.Pooling
         internal IObjectResolver Rent(LifetimeArguments arguments)
         {
             if (disposed || !owner || !owner.AcceptsSpawning)
-                throw new InvalidOperationException("所有元のLifetimeが終了しているため、取得できません。");
+                throw new InvalidOperationException(SpelsMessage.Format(14, "Cannot spawn because the owner Lifetime has already ended."));
             return storage.Rent(arguments).Container;
         }
 

@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Threading;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Events.Registration
 {
@@ -20,13 +21,13 @@ namespace DIecast.Events.Registration
         EventHubMetadata(Type hubType)
         {
             if (!hubType.IsClass || hubType.IsAbstract)
-                throw new InvalidOperationException($"{hubType} は生成可能なHubクラスではありません。");
+                throw new InvalidOperationException(SpelsMessage.Format(50, $"{hubType} is not an instantiable Hub class."));
 
             EventHubAttribute hubAttribute = hubType.GetCustomAttribute<EventHubAttribute>(false)
-                ?? throw new InvalidOperationException($"{hubType} にEventHub属性がありません。");
+                ?? throw new InvalidOperationException(SpelsMessage.Format(51, $"{hubType} has no EventHub attribute."));
 
             if (!Enum.IsDefined(typeof(VContainer.Lifetime), hubAttribute.Lifetime))
-                throw new InvalidOperationException($"{hubType} のLifetimeが不正です: {hubAttribute.Lifetime}");
+                throw new InvalidOperationException(SpelsMessage.Format(52, $"{hubType} has an invalid Lifetime: {hubAttribute.Lifetime}"));
 
             const BindingFlags memberFlags = BindingFlags.Instance | BindingFlags.Public |
                                              BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
@@ -41,7 +42,7 @@ namespace DIecast.Events.Registration
                 if (constructor.IsDefined(typeof(VContainer.InjectAttribute), false))
                 {
                     if (hasInjectConstructor)
-                        throw new InvalidOperationException($"{hubType} に[Inject]付きコンストラクタが複数あります。");
+                        throw new InvalidOperationException(SpelsMessage.Format(53, $"{hubType} has more than one constructor marked [Inject]."));
                     hasInjectConstructor = true;
                     injectionConstructor = constructor;
                     constructorParameters = parameters;
@@ -75,7 +76,7 @@ namespace DIecast.Events.Registration
             int injectionParameterCount = (constructorParameters?.Length ?? 0) + injectMethodParameterCount;
             if (injectionParameterCount < 2)
                 throw new InvalidOperationException(
-                    $"{hubType} は、選択されたコンストラクタと基底型を含む[Inject]付きインスタンスメソッドの引数が合計2つ以上必要です。");
+                    SpelsMessage.Format(54, $"{hubType} needs at least two parameters in total across the selected constructor and the [Inject] instance methods, including those of base types."));
 
             List<Type> dependencies = new();
             HashSet<Type> dependencyTypes = new();
@@ -92,7 +93,7 @@ namespace DIecast.Events.Registration
                     Type dependencyType = parameter.ParameterType;
                     if (!IsEventPort(dependencyType) && !dependencyType.IsDefined(typeof(EventHubAttribute), false))
                         throw new InvalidOperationException(
-                            $"{hubType} の {member.Name} の引数 {parameter.Name} ({dependencyType}) はEventPortまたは属性付きHubである必要があります。");
+                            SpelsMessage.Format(55, $"The parameter {parameter.Name} ({dependencyType}) of {member.Name} in {hubType} must be an EventPort or a Hub with the EventHub attribute."));
 
                     if (dependencyTypes.Add(dependencyType)) dependencies.Add(dependencyType);
                 }

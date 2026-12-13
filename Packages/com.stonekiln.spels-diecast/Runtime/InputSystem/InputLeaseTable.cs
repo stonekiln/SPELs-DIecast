@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Events
 {
@@ -19,7 +20,7 @@ namespace DIecast.Events
 
         public IDisposable Acquire(string mapName, bool exclusive = false)
         {
-            if (string.IsNullOrEmpty(mapName)) throw new ArgumentException("Map 名が空です。", nameof(mapName));
+            if (string.IsNullOrEmpty(mapName)) throw new ArgumentException(SpelsMessage.Format(57, "The Map name is empty."), nameof(mapName));
             if (exclusive) exclusiveStack.Add(mapName);
             else shared[mapName] = (shared.TryGetValue(mapName, out int count) ? count : 0) + 1;
             Changed?.Invoke();

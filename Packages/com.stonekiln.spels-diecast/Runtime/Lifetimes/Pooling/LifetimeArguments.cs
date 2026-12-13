@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using VContainer;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Lifetimes.Pooling
 {
@@ -47,9 +48,9 @@ namespace DIecast.Lifetimes.Pooling
         {
             Type argumentType = typeof(T);
             if (argumentType == typeof(LifetimeArguments) || argumentType == typeof(LifecycleEventHub))
-                throw new ArgumentException($"{argumentType} はSPELs-DIecastの管理用の型です。");
+                throw new ArgumentException(SpelsMessage.Format(32, $"{argumentType} is a type managed by SPELs-DIecast and cannot be used as an argument."));
             if (arguments.ContainsKey(argumentType))
-                throw new ArgumentException($"ファクトリー引数の型 {argumentType} が重複しています。");
+                throw new ArgumentException(SpelsMessage.Format(33, $"The factory argument type {argumentType} is duplicated."));
             arguments.Add(argumentType, new Argument<T>(value));
             return this;
         }
@@ -66,11 +67,11 @@ namespace DIecast.Lifetimes.Pooling
             if (next == null) throw new ArgumentNullException(nameof(next));
             if (ReferenceEquals(this, next)) return;
             if (arguments.Count != next.arguments.Count)
-                throw new ArgumentException("ファクトリー引数の組み合わせが異なります。", nameof(next));
+                throw new ArgumentException(SpelsMessage.Format(34, "The factory argument sets differ."), nameof(next));
             foreach (Type argumentType in arguments.Keys)
             {
                 if (!next.arguments.ContainsKey(argumentType))
-                    throw new ArgumentException($"ファクトリー引数 {argumentType} がありません。", nameof(next));
+                    throw new ArgumentException(SpelsMessage.Format(35, $"The factory argument {argumentType} is missing."), nameof(next));
             }
             foreach (KeyValuePair<Type, IArgument> argument in arguments) argument.Value.CopyFrom(next.arguments[argument.Key]);
         }

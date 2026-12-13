@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Scopes
 {
@@ -59,8 +60,8 @@ namespace DIecast.Scopes
 
         void PrepareCore(LifetimeObject parent, MoldMetadata metadata, PrefabCatalog catalog, LifetimeArguments arguments, ScopeKind kind)
         {
-            if (prepared || Container != null) throw new InvalidOperationException("Lifetimeは設定済みです。");
-            if (!metadata || !metadata.IsBaked) throw new InvalidOperationException("Moldの事前生成情報がないか旧形式です。Editorで SPELs-DIecast/Rebuild open scenes を実行してください。");
+            if (prepared || Container != null) throw new InvalidOperationException(SpelsMessage.Format(20, "The Lifetime has already been prepared."));
+            if (!metadata || !metadata.IsBaked) throw new InvalidOperationException(SpelsMessage.Format(1, "The Mold has not been baked, or its baked data is in an old format. In the Editor, run SPELs-DIecast > Rebuild open scenes."));
             this.metadata = metadata;
             this.catalog = catalog;
             // Factory が使い回す入れ物は、次の Spawn で書き換わるので、個体が自分のものとして複製して持つ。
@@ -78,9 +79,9 @@ namespace DIecast.Scopes
 
         internal void BuildPrepared()
         {
-            if (!prepared || Container != null) throw new InvalidOperationException("初期設定前または構築済みです。");
+            if (!prepared || Container != null) throw new InvalidOperationException(SpelsMessage.Format(21, "The scope is not prepared yet, or its container has already been built."));
             if (parentReference.Object && parentReference.Object.Container == null)
-                throw new InvalidOperationException("親コンテナを先に構築してください。");
+                throw new InvalidOperationException(SpelsMessage.Format(22, "Build the parent container first."));
             using (LifetimeMarkers.Build.Auto())
             {
                 using (EnqueueParent(parentReference.Object)) Build();
@@ -105,7 +106,7 @@ namespace DIecast.Scopes
 
         protected sealed override void Configure(IContainerBuilder builder)
         {
-            if (!prepared) throw new InvalidOperationException("Prepareの前に構築できません。");
+            if (!prepared) throw new InvalidOperationException(SpelsMessage.Format(23, "The container cannot be built before the scope is prepared."));
             builder.RegisterEventHub<LifecycleEventHub>();
             builder.RegisterInstance(ownership);
             arguments ??= LifetimeArguments.Create();
@@ -117,7 +118,7 @@ namespace DIecast.Scopes
 
         void BuildCallback(IObjectResolver container)
         {
-            if (!prepared) throw new InvalidOperationException("Prepareの前に構築できません。");
+            if (!prepared) throw new InvalidOperationException(SpelsMessage.Format(23, "The container cannot be built before the scope is prepared."));
             if (model) model.transform.SetParent(modelParent, false);
             // 配置した Mold の DI 上の親は、シーンの Transform の親とは独立している。
             if (scopeKind != ScopeKind.Placed && Parent) transform.SetParent(Parent.transform, false);
@@ -143,7 +144,7 @@ namespace DIecast.Scopes
                 arguments.Replace(next);
                 if (model && model.transform.parent != modelParent) model.transform.SetParent(modelParent, false);
                 lifecycle.Run(new InjectableResolver(Container));
-                if (!IsInitialized) throw new InvalidOperationException($"{GetType().Name} の使用開始が完了しませんでした。");
+                if (!IsInitialized) throw new InvalidOperationException(SpelsMessage.Format(24, $"{GetType().Name}: Starting use did not finish."));
             }
         }
 

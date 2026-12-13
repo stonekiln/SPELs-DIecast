@@ -45,7 +45,7 @@ namespace DIecast.Editor
 
             string message = Assert.Throws<BuildFailedException>(() => MoldBaker.PrepareBuild(Array.Empty<string>())).Message;
             Assert.That(message, Does.Contain(inner));
-            Assert.That(message, Does.Contain("入れ子"));
+            Assert.That(message, Does.Contain("SPELS0071"));
             Assert.That(message, Does.Contain(prefabFolder + "/Outer.prefab"));
         }
 

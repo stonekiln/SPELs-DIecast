@@ -2,6 +2,26 @@
 
 正式版（1.0.0 以降）の変更履歴です。正式版前の変更は [0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。
 
+## 1.1.3
+
+**1.1.2 のコンパイルエラーを直す版です。** Input System（`com.unity.inputsystem`）が入っているプロジェクトでは、1.1.2 はコンパイルできません（`'SpelsMessage' is inaccessible due to its protection level`、`CS0122`）。Input System を使っていないプロジェクトには影響しません。**1.1.2 を使っている場合は、1.1.3 に上げてください。** 公開 API・保存形式（5）・実行時の挙動は変わらず、再生成は要りません。
+
+- **原因と修正。** 1.1.2 で、例外メッセージの書式 `SpelsMessage`（`DIecast.Runtime` の `internal`）を、別アセンブリの `DIecast.Runtime.InputSystem` と `DIecast.Editor.InputSystem` からも使うようにした。しかし、この2つのアセンブリには `internal` を見せる設定（`InternalsVisibleTo`）が無かった。`Runtime/AssemblyInfo.cs` に足した。Player にも入る `DIecast.Runtime.InputSystem` の分は、Editor 限定にしていない。
+- 1.1.2 の「確認の範囲」には、リリース前に PC で Unity のコンパイルとテストを行う前提と書いたが、タグ（1.1.2）の前には行えていなかった。1.1.3 以降は、**タグを打つ前に PC でのコンパイルとテストの実行を必須**にする。
+
+**確認の範囲。** 原因の特定は、1.1.2 のコンパイルエラーの Console 表示（`InputSystemHost.cs`・`InputLeaseTable.cs` の `CS0122`・`CS1503`）と、コードの照合（`SpelsMessage` を使う別アセンブリの洗い出し）で行った。**修正後の Unity でのコンパイルとテストの実行は、タグの前に PC で行う。**
+
+## 1.1.2
+
+**例外のメッセージと Editor の案内を英語にした版です。** 公開 API・保存形式（5）・実行時の挙動は 1.1.1 のままで、再生成は要りません。変わるのは文字列だけです。
+
+- **例外・Console の警告とエラーの文章を、英語だけにした。** 各メッセージの先頭に `SPELS0007` のような ID を付け、末尾に解説ページ（Reference サイトの `errors`）の URL を付けた。日本語の意味・発生条件・原因・直し方は解説ページに置く。メッセージを `Contains` で調べているテストやログの監視は、日本語の語句から ID（例: `SPELS0058`）へ直す。同じ原因の複数の箇所は同じ ID を使う。ID は一度出したら番号を変えず、欠番も再利用しない。
+- **Editor の Inspector・設定画面・メニュー・ツールチップの文言も英語にした。** Inspector の案内のうち、メッセージ ID が付く原因（スコープ型の未設定・未入力の引数・事前生成の漏れ）は、HelpBox にも同じ ID を付けた。README の画面名の記述もそれに合わせた。
+- **Input System のイベント生成が書く印とコメントを英語にした。** 生成物の先頭の印は英語に変わるが、1.1.1 以前の日本語の印のファイルも、生成器が書いたものとして認識し続ける（上書き保護は変わらない）。生成したファイルは、次の再生成で英語の印に置き換わる。
+- 変えていないもの: コード内のコメント、Samples~ と Documentation~ の日本語、設定ファイル `ProjectSettings/SPELs-DIecast.json` の形式。
+
+**確認の範囲。** C# の構文は解析器で確認し、Unity でのコンパイルとテストの実行は、リリース前に PC で行う前提で作った。追加したテストは ID の形式1件と、生成の印の新旧の認識3件。メッセージを日本語の語句で調べていた既存のテストは、ID で調べる形に直した。
+
 ## 1.1.1
 
 セキュリティと堅牢性の修正版です。**公開 API・保存形式（5）・実行時の挙動は 1.1.0 のままで、再生成は要りません。** 監査（AIWorkSpace の `docs/spels-security-audit/`）で見つかった指摘のうち、利用者のコードを壊さないものだけを入れました。公開 API の整理は、評価実験の報告書に基づく次の版で、機能追加と一緒に行います。

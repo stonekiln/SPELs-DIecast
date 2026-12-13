@@ -13,6 +13,7 @@ using UnityEditor.Build.Reporting;
 using UnityEditor.Compilation;
 using UnityEditor.UnityLinker;
 using UnityEngine;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Editor.Processing
 {
@@ -43,7 +44,7 @@ namespace DIecast.Editor.Processing
             }
             catch (InvalidOperationException exception)
             {
-                throw new BuildFailedException($"EventHubの保持設定を生成できません: {exception.Message}");
+                throw new BuildFailedException(SpelsMessage.Format(82, $"Cannot generate the EventHub retention settings: {exception.Message}"));
             }
 
             // 既存のlink.xmlとAssetsを変更せず、このビルドの追加設定として渡す。

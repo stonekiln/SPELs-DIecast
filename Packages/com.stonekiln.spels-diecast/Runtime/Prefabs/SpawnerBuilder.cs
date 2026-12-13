@@ -7,6 +7,7 @@ using DIecast.Scopes;
 using System;
 using UnityEngine;
 using VContainer;
+using DIecast.Scopes.Messages;
 namespace DIecast.Prefabs
 {
     public sealed class SpawnerBuilder
@@ -28,18 +29,18 @@ namespace DIecast.Prefabs
         Func<Type, string, int, Func<LifetimeArguments, IObjectResolver>> Declared()
             => (factoryType, fieldName, maxRetained) =>
             {
-                if (!spawner || !metadata || !parent) throw new InvalidOperationException("Spawnerの所有者・対応表・親Lifetimeがありません。");
+                if (!spawner || !metadata || !parent) throw new InvalidOperationException(SpelsMessage.Format(3, "The Spawner has no owner component, factory table or parent Lifetime."));
                 FactoryBinding binding = metadata.Select(spawner, factoryType, fieldName);
                 return Bind(parent.Catalog.GetNormalized(binding.Path), maxRetained > 0, maxRetained);
             };
         Func<LifetimeArguments, IObjectResolver> Bind(MoldMetadata prefab, bool pooled, int maxRetained)
         {
-            if (!spawnerTransform || !prefab || !prefab.IsBaked) throw new InvalidOperationException("生成先またはMoldの事前生成情報がありません。");
+            if (!spawnerTransform || !prefab || !prefab.IsBaked) throw new InvalidOperationException(SpelsMessage.Format(2, "The spawn target is missing, or the Mold has not been baked."));
             // 最初の生成まで待たず、スコープの起動時に型の設定漏れが分かるようにする。
             Type scopeType = RequireScopeType(prefab);
             if (pooled)
             {
-                if (!parent || maxRetained <= 0) throw new InvalidOperationException("Poolには有効な所有Lifetimeと保持数が必要です。");
+                if (!parent || maxRetained <= 0) throw new InvalidOperationException(SpelsMessage.Format(15, "A pool needs a live owner Lifetime and a retained count of 1 or more."));
                 LifetimePool pool = spawnerTransform.gameObject.AddComponent<LifetimePool>();
                 pool.Configure(parent, arguments => CreateScope(scopeType, prefab, arguments, pool), maxRetained);
                 // マーカーで包むため、pool.Rent を直接返さずラムダにする。ラムダは束縛時に1回作るだけで、呼び出しごとの割当は増えない。
@@ -53,7 +54,7 @@ namespace DIecast.Prefabs
                 using (LifetimeMarkers.Spawn.Auto())
                 {
                     if (!parent || !parent.AcceptsSpawning)
-                        throw new InvalidOperationException("所有元のLifetimeが終了しているため、生成できません。");
+                        throw new InvalidOperationException(SpelsMessage.Format(14, "Cannot spawn because the owner Lifetime has already ended."));
                     LifetimeObject scope = CreateScope(scopeType, prefab, arguments, null);
                     try { scope.BeginUse(arguments); return scope.Container; }
                     catch { scope.DestroyForOwner(); throw; }
@@ -62,16 +63,16 @@ namespace DIecast.Prefabs
         }
         static MoldMetadata RequireMetadata(GameObject prefab)
             => prefab && prefab.TryGetComponent(out MoldMetadata metadata) && metadata.IsBaked
-                ? metadata : throw new InvalidOperationException("PrefabのMoldMetadataをEditorで生成してください。");
+                ? metadata : throw new InvalidOperationException(SpelsMessage.Format(1, "The prefab has no baked MoldMetadata. In the Editor, run SPELs-DIecast > Rebuild open scenes."));
         // 型はMoldが持つので、設定漏れ・型の改名・LifetimeObject 以外の型は、Spawner の登録時に分かるエラーにする。
         static Type RequireScopeType(MoldMetadata prefab)
         {
             if (string.IsNullOrEmpty(prefab.ScopeTypeName))
-                throw new InvalidOperationException(prefab.name + ": Moldのスコープ型が未設定です。MoldMetadata の Inspector で設定してください。");
+                throw new InvalidOperationException(SpelsMessage.Format(4, prefab.name + ": The Mold's scope type is not set. Set it in the MoldMetadata Inspector."));
             Type scopeType = prefab.ScopeType
-                ?? throw new InvalidOperationException(prefab.name + ": Moldのスコープ型が見つかりません（改名や削除の可能性があります）: " + prefab.ScopeTypeName);
+                ?? throw new InvalidOperationException(SpelsMessage.Format(5, prefab.name + ": The Mold's scope type was not found (it may have been renamed or deleted): " + prefab.ScopeTypeName));
             if (!typeof(LifetimeObject).IsAssignableFrom(scopeType) || scopeType.IsAbstract || scopeType.ContainsGenericParameters)
-                throw new InvalidOperationException(prefab.name + ": Moldのスコープ型は生成可能な LifetimeObject の派生型にしてください: " + scopeType.FullName);
+                throw new InvalidOperationException(SpelsMessage.Format(6, prefab.name + ": The scope type must be a concrete, non-generic LifetimeObject subclass: " + scopeType.FullName));
             return scopeType;
         }
         LifetimeObject CreateScope(Type scopeType, MoldMetadata prefab, LifetimeArguments arguments, LifetimePool pool)

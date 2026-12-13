@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using VContainer;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Events
 {
@@ -16,7 +17,7 @@ namespace DIecast.Events
         {
             if (builder == null) throw new ArgumentNullException(nameof(builder));
             if (!Enum.IsDefined(typeof(VContainer.Lifetime), lifetime))
-                throw new ArgumentOutOfRangeException(nameof(lifetime), lifetime, "未定義のLifetimeです。");
+                throw new ArgumentOutOfRangeException(nameof(lifetime), lifetime, SpelsMessage.Format(46, "The Lifetime value is undefined."));
 
             RegistrationState registrations = Registrations.GetValue(builder, CreateState);
             lock (registrations)
@@ -62,7 +63,7 @@ namespace DIecast.Events
             {
                 if (Services.TryGetValue(serviceType, out RegisteredService existing) && existing.Lifetime != lifetime)
                     throw new InvalidOperationException(
-                        $"{serviceType} のLifetimeが競合しています: {existing.Lifetime} ({existing.Origin}) / {lifetime} ({origin})");
+                        SpelsMessage.Format(47, $"{serviceType} has conflicting Lifetimes: {existing.Lifetime} ({existing.Origin}) / {lifetime} ({origin})"));
             }
 
             internal RegistrationBuilder Register(IContainerBuilder builder, Type serviceType, VContainer.Lifetime lifetime, string origin)

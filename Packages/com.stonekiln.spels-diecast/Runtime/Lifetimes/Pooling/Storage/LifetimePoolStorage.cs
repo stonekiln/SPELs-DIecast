@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using UnityEngine.Pool;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Lifetimes.Pooling.Storage
 {
@@ -44,7 +45,7 @@ namespace DIecast.Lifetimes.Pooling.Storage
                 if (!Alive(entry.Instance))
                 {
                     RemoveInstance(entry);
-                    T instance = create(arguments) ?? throw new InvalidOperationException("個体の生成に失敗しました。");
+                    T instance = create(arguments) ?? throw new InvalidOperationException(SpelsMessage.Format(18, "The pool failed to create an instance."));
                     if (disposed)
                     {
                         destroy(instance);
@@ -55,7 +56,7 @@ namespace DIecast.Lifetimes.Pooling.Storage
                 }
                 begin(entry.Instance, arguments);
                 if (disposed || !entry.Rented || !Alive(entry.Instance))
-                    throw new InvalidOperationException("使用開始処理中に個体が終了しました。");
+                    throw new InvalidOperationException(SpelsMessage.Format(19, "The instance ended while it was being started."));
                 return entry.Instance;
             }
             catch (Exception failure)

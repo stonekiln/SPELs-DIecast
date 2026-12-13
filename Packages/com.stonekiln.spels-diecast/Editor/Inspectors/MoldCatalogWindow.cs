@@ -15,7 +15,7 @@ namespace DIecast.Editor.Inspectors
         static void Open() => GetWindow<MoldCatalogWindow>("Mold catalog");
         void OnGUI()
         {
-            if (GUILayout.Button("再生成（開いているシーン）")) MoldBaker.RebuildOpenScenes();
+            if (GUILayout.Button("Rebuild (open scenes)")) MoldBaker.RebuildOpenScenes();
             scroll = EditorGUILayout.BeginScrollView(scroll);
             if (AssetDatabase.IsValidFolder(MoldBaker.PrefabRoot))
             foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { MoldBaker.PrefabRoot }))

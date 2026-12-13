@@ -30,7 +30,7 @@ namespace DIecast.Editor
             GameObject untyped = Mold(null);
 
             var exception = Assert.Throws<InvalidOperationException>(() => builder.Register(untyped).Inject(out Factory<Action> _));
-            Assert.That(exception.Message, Does.Contain("未設定"));
+            Assert.That(exception.Message, Does.Contain("SPELS0004"));
         }
 
         [Test]
@@ -40,7 +40,7 @@ namespace DIecast.Editor
             GameObject wrong = Mold(typeof(NotAScope));
 
             var exception = Assert.Throws<InvalidOperationException>(() => builder.Register(wrong).Inject(out Factory<Action> _));
-            Assert.That(exception.Message, Does.Contain("LifetimeObject"));
+            Assert.That(exception.Message, Does.Contain("SPELS0006").And.Contain("LifetimeObject"));
         }
 
         [Test]

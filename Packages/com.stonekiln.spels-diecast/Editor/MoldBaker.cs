@@ -18,6 +18,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using VContainer.Unity;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Editor
 {
@@ -44,7 +45,7 @@ namespace DIecast.Editor
         internal static void ValidateType(Type componentType, ISet<string> knownPaths, IReadOnlyDictionary<string, Type[]> argumentsByPath)
         {
             if (typeof(IViewBindable).IsAssignableFrom(componentType) && typeof(IViewUpdatable).IsAssignableFrom(componentType))
-                throw new BuildFailedException(componentType.FullName + ": IViewBindable と IViewUpdatable を同時に実装できません。");
+                throw new BuildFailedException(SpelsMessage.Format(27, componentType.FullName + ": cannot implement both IViewBindable and IViewUpdatable."));
 
             HashSet<string> factoryNames = new(StringComparer.Ordinal);
             foreach (FieldInfo field in Fields(componentType))
@@ -54,28 +55,28 @@ namespace DIecast.Editor
                 if (!isFactory && attribute == null) continue;
                 string location = componentType.FullName + "." + field.Name;
                 if (!isFactory || field.FieldType.IsInterface || field.FieldType.IsAbstract)
-                    throw new BuildFailedException(location + ": Mold属性は対応するFactoryフィールドに付けてください。");
+                    throw new BuildFailedException(SpelsMessage.Format(59, location + ": The Mold attribute must be placed on a Factory field."));
                 if (!typeof(ILifetimeSpawner).IsAssignableFrom(componentType))
-                    throw new BuildFailedException(location + ": 所有コンポーネントにILifetimeSpawnerが必要です。");
+                    throw new BuildFailedException(SpelsMessage.Format(60, location + ": The owning component must implement ILifetimeSpawner."));
                 if (field.IsStatic || field.IsInitOnly || field.IsLiteral)
-                    throw new BuildFailedException(location + ": Factoryは書き込み可能なインスタンスフィールドにしてください。");
-                if (attribute == null) throw new BuildFailedException(location + ": Mold属性がありません。");
+                    throw new BuildFailedException(SpelsMessage.Format(61, location + ": A Factory must be a writable instance field."));
+                if (attribute == null) throw new BuildFailedException(SpelsMessage.Format(62, location + ": The Mold attribute is missing."));
                 Type definition = field.FieldType.IsGenericType ? field.FieldType.GetGenericTypeDefinition() : field.FieldType;
                 if (definition != typeof(Factory<>) && definition != typeof(PooledFactory<>))
-                    throw new BuildFailedException(location + ": 未対応のFactory型です。Factory<TDelegate> か PooledFactory<TDelegate> を使ってください。");
+                    throw new BuildFailedException(SpelsMessage.Format(63, location + ": Unsupported Factory type. Use Factory<TDelegate> or PooledFactory<TDelegate>."));
                 if (!TryFactoryParameters(field.FieldType.GetGenericArguments()[0], out Type[] parameters))
-                    throw new BuildFailedException(location + ": Factory の型引数は Action か Func（引数0〜3個）にしてください。");
+                    throw new BuildFailedException(SpelsMessage.Format(64, location + ": The Factory type argument must be an Action or Func with 0 to 3 parameters."));
                 if (parameters.Distinct().Count() != parameters.Length)
-                    throw new BuildFailedException(location + ": 同じ型の引数は複数指定できません。意味ごとの型で包んでください。");
+                    throw new BuildFailedException(SpelsMessage.Format(33, location + ": The same argument type cannot appear twice. Wrap each value in a type that names its meaning."));
                 if (parameters.Any(parameter => parameter == typeof(global::DIecast.Lifetimes.Pooling.LifetimeArguments) || parameter == typeof(global::DIecast.Lifetimes.LifecycleEventHub)))
-                    throw new BuildFailedException(location + ": SPELs-DIecast管理用の型を引数にできません。");
-                if (!factoryNames.Add(field.Name)) throw new BuildFailedException(location + ": 基底クラスのFactoryフィールドを同名で隠蔽できません。");
+                    throw new BuildFailedException(SpelsMessage.Format(32, location + ": A type managed by SPELs-DIecast cannot be a Factory argument."));
+                if (!factoryNames.Add(field.Name)) throw new BuildFailedException(SpelsMessage.Format(65, location + ": A Factory field of a base class cannot be hidden by a field with the same name."));
                 string logicalPath;
                 try { logicalPath = MoldPath.Normalize(attribute.Path); }
                 catch (ArgumentException exception) { throw new BuildFailedException(location + ": " + exception.Message); }
                 if (!knownPaths.Contains(logicalPath))
-                    throw new BuildFailedException(location + ": 対応するPrefabがありません: " + logicalPath + "（Moldを置くフォルダ: " + PrefabRoot
-                        + (AssetDatabase.IsValidFolder(PrefabRoot) ? "）" : "、このフォルダがありません。Project Settings > SPELs-DIecast で作成できます）"));
+                    throw new BuildFailedException(SpelsMessage.Format(66, location + ": No Prefab matches the Mold path: " + logicalPath + " (Mold folder: " + PrefabRoot
+                        + (AssetDatabase.IsValidFolder(PrefabRoot) ? ")" : "; this folder does not exist. You can create it in Project Settings > SPELs-DIecast.)")));
                 if (argumentsByPath != null) ValidateFactoryArguments(location, logicalPath, parameters, argumentsByPath[logicalPath]);
             }
         }
@@ -109,13 +110,13 @@ namespace DIecast.Editor
         static void ValidateFactoryArguments(string location, string logicalPath, Type[] parameters, Type[] declaration)
         {
             if (declaration == null)
-                throw new BuildFailedException(location + ": Factory が参照する Mold " + logicalPath + " のスコープ型が未設定です。");
+                throw new BuildFailedException(SpelsMessage.Format(4, location + ": The scope type of the Mold " + logicalPath + " referenced by the Factory is not set."));
             if (new HashSet<Type>(declaration).SetEquals(parameters)) return;
 
             string missing = string.Join(", ", declaration.Except(parameters).Select(type => type.FullName));
             string extra = string.Join(", ", parameters.Except(declaration).Select(type => type.FullName));
-            throw new BuildFailedException(location + ": Mold " + logicalPath + " の [MoldArgument] と Factory 引数が一致しません。"
-                + "不足: [" + missing + "]、宣言なし: [" + extra + "]。");
+            throw new BuildFailedException(SpelsMessage.Format(67, location + ": The [MoldArgument] declarations of Mold " + logicalPath + " do not match the Factory arguments. "
+                + "Missing: [" + missing + "], undeclared: [" + extra + "]."));
         }
 
         static Dictionary<string, string> Index()
@@ -133,7 +134,7 @@ namespace DIecast.Editor
                 string logicalPath = assetPath.Substring(PrefabRoot.Length + 1);
                 logicalPath = logicalPath.Substring(0, logicalPath.Length - ".prefab".Length);
                 logicalPath = MoldPath.Normalize(logicalPath);
-                if (!portableNames.Add(logicalPath)) throw new BuildFailedException("大小文字だけ異なるMoldパスがあります: " + logicalPath);
+                if (!portableNames.Add(logicalPath)) throw new BuildFailedException(SpelsMessage.Format(68, "There are Mold paths that differ only by case: " + logicalPath));
                 index.Add(logicalPath, assetPath);
             }
             return index;
@@ -154,7 +155,7 @@ namespace DIecast.Editor
             {
                 VContainerSettings settings = AssetDatabase.LoadAssetAtPath<VContainerSettings>(AssetDatabase.GUIDToAssetPath(guid));
                 if (settings && settings.RootLifetimeScope is RootLifetimeScope)
-                    throw new BuildFailedException("VContainerSettingsのRootLifetimeScopeにSPELs-DIecastのRootLifetimeScopeが設定されています。Rootはシーンのデータから作られるため、この設定を解除してください: " + AssetDatabase.GetAssetPath(settings));
+                    throw new BuildFailedException(SpelsMessage.Format(69, "The RootLifetimeScope of SPELs-DIecast is set in VContainerSettings. Clear this setting, because the Root is created from the scene data: " + AssetDatabase.GetAssetPath(settings)));
             }
             HashSet<string> playerAssemblies = new(CompilationPipeline.GetAssemblies(AssembliesType.Player).Select(assembly => assembly.name));
             HashSet<string> paths = new(index.Keys, StringComparer.Ordinal);
@@ -171,7 +172,7 @@ namespace DIecast.Editor
             HashSet<string> paths = new(argumentsByPath.Keys, StringComparer.Ordinal);
             foreach (MonoBehaviour component in targets)
             {
-                if (!component) throw new BuildFailedException("Missing ScriptがあるためMoldを生成できません。");
+                if (!component) throw new BuildFailedException(SpelsMessage.Format(70, "The Mold cannot be baked because it contains a Missing Script."));
                 ValidateOnce(component.GetType(), paths, argumentsByPath, validatedTypes);
                 foreach (FieldInfo field in Fields(component.GetType()))
                 {
@@ -195,8 +196,8 @@ namespace DIecast.Editor
                 if (node == root.transform || !PrefabUtility.IsAnyPrefabInstanceRoot(node.gameObject)) continue;
                 string nestedMoldPath = NestedMoldInSourceChain(node.gameObject, prefabFolder);
                 if (nestedMoldPath != null)
-                    throw new BuildFailedException(assetPath + ": " + HierarchyPath(node) + ": Mold の中に別の Mold（" + nestedMoldPath
-                        + "）が Prefab の入れ子として入っています。入れ子にする Prefab は " + PrefabRoot + " の外へ移すか、独立した Mold としてシーンに置いてください。");
+                    throw new BuildFailedException(SpelsMessage.Format(71, assetPath + ": " + HierarchyPath(node) + ": A Mold is nested inside a Mold as a nested Prefab (" + nestedMoldPath
+                        + "). Move the nested Prefab outside " + PrefabRoot + ", or place it as an independent Mold."));
             }
         }
 
@@ -257,7 +258,7 @@ namespace DIecast.Editor
                     ValidateNoNestedMold(root, assetPath);
                     MonoBehaviour[] components = Components(root);
                     if (components.Any(component => component is global::DIecast.Scopes.LifetimeObject))
-                        throw new BuildFailedException(assetPath + ": Mold内にLifetimeObjectを直接配置しないでください。");
+                        throw new BuildFailedException(SpelsMessage.Format(72, assetPath + ": Do not place a LifetimeObject directly inside a Mold."));
                     FactoryBinding[] bindings = Bindings(components, argumentsByPath, validatedTypes);
                     bool added = !root.TryGetComponent(out MoldMetadata metadata);
                     if (added) metadata = root.AddComponent<MoldMetadata>();
@@ -284,7 +285,7 @@ namespace DIecast.Editor
                 string logicalPath = MoldPath.Normalize(pending.Dequeue());
                 if (!visited.Add(logicalPath)) continue;
                 if (!prefabs.TryGetValue(logicalPath, out MoldMetadata prefab) || !prefab)
-                    throw new BuildFailedException("依存先Moldがありません: " + logicalPath);
+                    throw new BuildFailedException(SpelsMessage.Format(73, "The dependency Mold is missing: " + logicalPath));
                 foreach (FactoryBinding binding in prefab.Bindings) pending.Enqueue(binding.Path);
             }
             return visited.OrderBy(path => path, StringComparer.Ordinal).Select(path => new MoldEntry(path, prefabs[path])).ToArray();
@@ -292,7 +293,7 @@ namespace DIecast.Editor
 
         static string CatalogPath(Scene scene)
         {
-            if (string.IsNullOrEmpty(scene.path)) throw new BuildFailedException("SPELs-DIecastを使うシーンを保存してください。");
+            if (string.IsNullOrEmpty(scene.path)) throw new BuildFailedException(SpelsMessage.Format(74, "Save the scene that uses SPELs-DIecast first."));
             return GeneratedRoot + "/Catalog_" + AssetDatabase.AssetPathToGUID(scene.path) + ".asset";
         }
 
@@ -317,8 +318,8 @@ namespace DIecast.Editor
                 // 子スコープにもならない。曖昧に動かすより、Mold を PrefabRoot の外へ出すよう止める。
                 string nestedMoldPath = parent ? NestedMoldAssetPath(instance, prefabFolder) : null;
                 if (nestedMoldPath != null)
-                    throw new BuildFailedException(scene.path + ": " + HierarchyPath(node) + ": 配置した Mold の中に Mold（" + nestedMoldPath
-                        + "）が Prefab の入れ子として入っています。入れ子にする Prefab は " + PrefabRoot + " の外へ移すか、シーンに独立して置いてください。");
+                    throw new BuildFailedException(SpelsMessage.Format(71, scene.path + ": " + HierarchyPath(node) + ": A Mold is nested inside a placed Mold as a nested Prefab (" + nestedMoldPath
+                        + "). Move the nested Prefab outside " + PrefabRoot + ", or place it in the scene as an independent Mold."));
                 string moldAssetPath;
                 if (builtRoots == null)
                     moldAssetPath = PlacedMoldAssetPath(instance, prefabFolder);
@@ -339,7 +340,7 @@ namespace DIecast.Editor
                     if (!parent)
                         components.Add(component);
                     else if (builtRoots == null && (!component || !PrefabUtility.GetCorrespondingObjectFromSourceAtPath(component, parentAssetPath)))
-                        throw new BuildFailedException(scene.path + ": " + HierarchyPath(node) + ": 配置した Mold の部品は元の Prefab に追加してください。");
+                        throw new BuildFailedException(SpelsMessage.Format(75, scene.path + ": " + HierarchyPath(node) + ": Add components of a placed Mold to the original Prefab."));
                 }
                 foreach (Transform child in node)
                     Visit(child, parent, parentAssetPath);
@@ -377,9 +378,9 @@ namespace DIecast.Editor
             int position = sourceSiblings.Where(IsBuilt).ToList().IndexOf(source.gameObject);
             GameObject found = builtSiblings.Where(IsBuilt).ElementAtOrDefault(position);
             if (!found || found.name != source.name)
-                throw new BuildFailedException(built.path + ": " + HierarchyPath(source)
-                    + ": ビルド中のシーンと保存したシーンの階層が一致しないため、置いた Mold を特定できません。"
-                    + "SPELs-DIecast より先にシーンの階層を変えるビルド処理がないか確認してください。");
+                throw new BuildFailedException(SpelsMessage.Format(76, built.path + ": " + HierarchyPath(source)
+                    + ": The placed Mold cannot be identified because the hierarchy of the scene being built differs from the saved scene. "
+                    + "Check for build steps that change the scene hierarchy before SPELs-DIecast runs."));
             return found;
 
             static bool IsBuilt(GameObject instance) => !IsDontSave(instance) && !IsEditorOnly(instance);
@@ -468,7 +469,7 @@ namespace DIecast.Editor
             {
                 // 型付きの読み込みに失敗しても、別の型の資産が同じパスにあるかもしれない。CreateAsset は既存の資産を上書きするので、先に確かめる。
                 if (AssetDatabase.LoadMainAssetAtPath(catalogPath))
-                    throw new BuildFailedException(catalogPath + " に PrefabCatalog ではない資産があります。上書きしないため停止しました。退避または削除してから、もう一度実行してください。");
+                    throw new BuildFailedException(SpelsMessage.Format(77, catalogPath + " holds an asset that is not a PrefabCatalog. Stopped to avoid overwriting it. Move or delete it, then run again."));
                 Directory.CreateDirectory(Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, GeneratedRoot)));
                 AssetDatabase.Refresh();
                 catalog = ScriptableObject.CreateInstance<PrefabCatalog>();
@@ -508,7 +509,7 @@ namespace DIecast.Editor
         [MenuItem("SPELs-DIecast/Rebuild open scenes")]
         public static void RebuildOpenScenes()
         {
-            if (EditorApplication.isPlaying) throw new InvalidOperationException("Editモードで実行してください。");
+            if (EditorApplication.isPlaying) throw new InvalidOperationException(SpelsMessage.Format(78, "Run this in Edit Mode."));
             if (Baking) return;
             Baking = true;
             try
@@ -530,7 +531,7 @@ namespace DIecast.Editor
                     {
                         MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements);
                         if (placements.Length != 0 || components.Any(component => component is ILifetimeSpawner))
-                            throw new BuildFailedException("SPELs-DIecastを使うシーンを先に保存してください。");
+                            throw new BuildFailedException(SpelsMessage.Format(74, "Save the scene that uses SPELs-DIecast first."));
                     }
                 }
                 AssetDatabase.SaveAssets();
@@ -554,7 +555,7 @@ namespace DIecast.Editor
         public static void ProcessScene(Scene scene)
         {
             PrefabCatalog catalog = AssetDatabase.LoadAssetAtPath<PrefabCatalog>(CatalogPath(scene));
-            if (!catalog) throw new BuildFailedException("先にMoldBaker.PrepareBuild(options.scenes)を実行してください: " + scene.path);
+            if (!catalog) throw new BuildFailedException(SpelsMessage.Format(79, "Run MoldBaker.PrepareBuild(options.scenes) first: " + scene.path));
             Dictionary<string, string> index = Index();
             MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements,
                 forBuild: true, builtRoots: BuiltPlacedMolds(scene));
@@ -563,7 +564,7 @@ namespace DIecast.Editor
             var sceneBindings = roots.Concat(placements.SelectMany(placement => placement.Metadata.Bindings));
             MoldEntry[] expected = Collect(sceneBindings.Select(binding => binding.Path), prefabs);
             if (!expected.Select(entry => entry.Path).SequenceEqual(catalog.Entries.Select(entry => entry.Path)))
-                throw new BuildFailedException("シーンとカタログが一致しません。シーンを保存して再構築してください: " + scene.path);
+                throw new BuildFailedException(SpelsMessage.Format(80, "The scene and its catalog do not match. Save the scene and rebuild: " + scene.path));
             StampScene(scene, catalog, components, roots, placements);
         }
     }
@@ -579,7 +580,7 @@ namespace DIecast.Editor
                 try
                 {
                     if (EditorSettings.enterPlayModeOptionsEnabled && (EditorSettings.enterPlayModeOptions & EnterPlayModeOptions.DisableSceneReload) != 0)
-                        throw new InvalidOperationException("SPELs-DIecastの起動にはReload Sceneが必要です。Enter Play Mode Settingsを確認してください。");
+                        throw new InvalidOperationException(SpelsMessage.Format(81, "SPELs-DIecast needs Reload Scene on entering Play Mode. Check Enter Play Mode Settings."));
                     MoldBaker.RebuildOpenScenes();
                 }
                 catch (Exception exception)

@@ -73,7 +73,7 @@ Stage のスコープの使用期間に Map を合わせます。Stage に `Inpu
 #2 Gameplay
 ```
 
-Inspector は、同じキーを bind している Map の組を「Menu > Gameplay  <Keyboard>/enter」のように示します。Host の「優先順位」に設定すると、メニューが開いている間、Enter はメニューだけに届き、Space（Gameplay だけが使うキー）は Gameplay に届き続けます。完全に止めたいときは、例 2 の排他にします。
+Inspector は、同じキーを bind している Map の組を「Menu > Gameplay  <Keyboard>/enter」のように示します。Host の **Priority**（優先順位）に設定すると、メニューが開いている間、Enter はメニューだけに届き、Space（Gameplay だけが使うキー）は Gameplay に届き続けます。完全に止めたいときは、例 2 の排他にします。
 
 ### 4. UI の上のクリックを Gameplay に通さない
 

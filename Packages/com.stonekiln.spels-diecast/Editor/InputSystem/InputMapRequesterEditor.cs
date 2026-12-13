@@ -39,9 +39,9 @@ namespace DIecast.Editor.InputSystem
             mapNames = asset ? asset.actionMaps.Select(map => map.name).ToArray() : Array.Empty<string>();
             mapList.DoLayoutList();
             if (!asset)
-                EditorGUILayout.HelpBox("InputSystemHost と同じ Action 資産を指定すると Map を一覧から選べます。", MessageType.Info);
+                EditorGUILayout.HelpBox("Set the same Action asset as the InputSystemHost to pick Maps from a list.", MessageType.Info);
             else if (mapNames.Length == 0)
-                EditorGUILayout.HelpBox("Action 資産に Map がありません。", MessageType.Warning);
+                EditorGUILayout.HelpBox("The Action asset has no Maps.", MessageType.Warning);
             EditorGUILayout.PropertyField(exclusive);
             serializedObject.ApplyModifiedProperties();
         }
@@ -62,7 +62,7 @@ namespace DIecast.Editor.InputSystem
             if (current < 0)
             {
                 current = options.Length;
-                string missing = string.IsNullOrEmpty(map.stringValue) ? "未選択" : map.stringValue + "（資産にない）";
+                string missing = string.IsNullOrEmpty(map.stringValue) ? "None selected" : map.stringValue + "(not in the asset)";
                 options = mapNames.Append(missing).ToArray();
             }
 

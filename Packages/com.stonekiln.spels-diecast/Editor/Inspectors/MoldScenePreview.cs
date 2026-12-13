@@ -237,7 +237,7 @@ namespace DIecast.Editor.Inspectors
             {
                 // 作り直せないときは、直前の複製を残して理由を表示する。
                 found.Clear();
-                found.Add(("プレビュー", exception.GetBaseException().Message));
+                found.Add(("Preview", exception.GetBaseException().Message));
             }
 
             if (created)

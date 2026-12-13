@@ -98,15 +98,15 @@ namespace DIecast.Editor
             var panel = new MoldScopePanel(metadata);
 
             panel.ApplyScopeType(typeof(UnsupportedScope));
-            Assert.That(MoldArgumentBaker.DiagnoseRuntimeOnly(metadata, out bool invalid), Does.Contain("シーンに置けません"));
+            Assert.That(MoldArgumentBaker.DiagnoseRuntimeOnly(metadata, out bool invalid), Does.Contain("SPELS0058"));
             Assert.That(invalid, Is.False);
-            Assert.That(MoldArgumentBaker.DiagnoseRuntimeOnly(metadata, out _), Does.Contain("シーンに置けません"), "2回目（覚えた結果）も同じ");
+            Assert.That(MoldArgumentBaker.DiagnoseRuntimeOnly(metadata, out _), Does.Contain("SPELS0058"), "2回目（覚えた結果）も同じ");
 
             panel.ApplyScopeType(typeof(IntScope));
             Assert.That(MoldArgumentBaker.DiagnoseRuntimeOnly(metadata, out _), Is.Null, "シリアライズできる型に変えたら診断が消える");
 
             panel.ApplyScopeType(typeof(UnsupportedScope));
-            Assert.That(MoldArgumentBaker.DiagnoseRuntimeOnly(metadata, out _), Does.Contain("シーンに置けません"), "戻せば再び出る");
+            Assert.That(MoldArgumentBaker.DiagnoseRuntimeOnly(metadata, out _), Does.Contain("SPELS0058"), "戻せば再び出る");
         }
 
         [Test]

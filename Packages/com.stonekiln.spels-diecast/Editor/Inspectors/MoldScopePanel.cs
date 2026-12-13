@@ -8,6 +8,7 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Compilation;
 using UnityEngine;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Editor.Inspectors
 {
@@ -55,22 +56,22 @@ namespace DIecast.Editor.Inspectors
 
             // 0 番目は「未設定」。設定済みでも型が見つからない（改名・削除）ときは、その名前を残して示す。
             int selected = current == null ? 0 : Array.IndexOf(choices, current) + 1;
-            string first = "(未設定)";
-            if (hasName && current == null) first = "(見つかりません) " + metadata.ScopeTypeName;
-            else if (current != null && selected == 0) first = "(選べない型) " + current.FullName;
+            string first = "(not set)";
+            if (hasName && current == null) first = "(not found) " + metadata.ScopeTypeName;
+            else if (current != null && selected == 0) first = "(not selectable) " + current.FullName;
             popupLabels[0] = first;
 
             using (new EditorGUI.DisabledScope(isInstance))
             {
                 EditorGUI.BeginChangeCheck();
-                int next = EditorGUILayout.Popup("スコープ型", Mathf.Max(selected, 0), popupLabels);
+                int next = EditorGUILayout.Popup("Scope type", Mathf.Max(selected, 0), popupLabels);
                 if (EditorGUI.EndChangeCheck() && next != selected) ApplyScopeType(next == 0 ? null : choices[next - 1]);
             }
 
             if (isInstance)
-                EditorGUILayout.HelpBox("スコープ型は元の Prefab で設定します。", MessageType.None);
+                EditorGUILayout.HelpBox("The scope type is set on the original Prefab.", MessageType.None);
             else if (current == null)
-                EditorGUILayout.HelpBox(hasName ? "設定されたスコープ型が見つかりません。選び直してください。" : "スコープ型が未設定です。Factory で生成する Mold と、シーンに置く Mold には必須です。", MessageType.Warning);
+                EditorGUILayout.HelpBox(hasName ? SpelsMessage.Format(5, "The configured scope type was not found. Select it again.") : SpelsMessage.Format(4, "The scope type is not set. It is required for Molds spawned by a Factory and for Molds placed in a scene."), MessageType.Warning);
             if (error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
         }
 
@@ -101,14 +102,14 @@ namespace DIecast.Editor.Inspectors
             if (!placed)
             {
                 // Factory で生成する Mold は Spawn の引数だけを使うので、Prefab 側には値を入力させず、宣言された型だけを示す。
-                EditorGUILayout.LabelField("引数（置いた Mold で入力）", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("Arguments (entered on the placed Mold)", EditorStyles.boldLabel);
                 foreach (MoldArgumentSlot slot in metadata.ArgumentSlots)
                     EditorGUILayout.LabelField(Type.GetType(slot.TypeId, throwOnError: false)?.Name ?? slot.TypeId);
-                EditorGUILayout.HelpBox("値はシーンに置いた Mold の Inspector で入力します。Factory で生成するときは Spawn の引数が使われ、ここには値を入れません。", MessageType.None);
+                EditorGUILayout.HelpBox("Values are entered in the Inspector of the Mold placed in the scene. When a Factory spawns the Mold, the arguments passed to Spawn are used, so no values are entered here.", MessageType.None);
                 return;
             }
 
-            EditorGUILayout.LabelField("引数（置いた Mold の入力）", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Arguments (inputs of the placed Mold)", EditorStyles.boldLabel);
             using var serialized = new SerializedObject(metadata);
             using var slots = serialized.FindProperty("argumentSlots");
             bool missing = false;
@@ -117,9 +118,9 @@ namespace DIecast.Editor.Inspectors
             serialized.ApplyModifiedProperties();
 
             if (!metadata.ArgumentSlots.All(slot => slot.IsAssigned))
-                EditorGUILayout.HelpBox("未入力の引数があります。置いた Mold は、全部の引数の入力が必要です（左のチェックが入力済みの印です）。", MessageType.Warning);
+                EditorGUILayout.HelpBox(SpelsMessage.Format(12, "Some arguments are not filled in. A placed Mold needs every argument to be filled in (the checkbox on the left marks a filled one)."), MessageType.Warning);
             if (missing)
-                EditorGUILayout.HelpBox("引数の入力が見つかりません。Mold を再生成してください。", MessageType.Warning);
+                EditorGUILayout.HelpBox("The input for an argument was not found. Rebuild the Mold.", MessageType.Warning);
         }
 
         // 入力できたら true。値を変えたら、0 や false を入れた場合も区別できるよう、入力済みにする。

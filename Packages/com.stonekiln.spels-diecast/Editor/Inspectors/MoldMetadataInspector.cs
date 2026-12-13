@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Editor.Inspectors
 {
@@ -37,22 +38,22 @@ namespace DIecast.Editor.Inspectors
             scopePanel.Draw();
             if (!metadata.IsBaked)
             {
-                EditorGUILayout.HelpBox("Moldの事前生成情報がないか、保存形式が古くなっています。SPELs-DIecast メニューの Rebuild open scenes で再生成してください。", MessageType.Warning);
+                EditorGUILayout.HelpBox(SpelsMessage.Format(1, "The Mold has not been baked, or its baked data is in an old format. Run SPELs-DIecast > Rebuild open scenes to bake it again."), MessageType.Warning);
                 return;
             }
 
-            EditorGUILayout.LabelField("事前生成", "生成済み");
+            EditorGUILayout.LabelField("Baked", "Yes");
             if (!Foldout("mold", "Mold", true)) return;
             using (new EditorGUI.IndentLevelScope())
             {
                 // この Mold(DI スコープ)の可変部分を、部品ツリーをたどらずにルートで見られるようにする。
                 // 入力が無いときは開く中身が無いので、プルダウンにせず件数だけを部品の見出しに揃えて示す。
                 if (metadata.ViewInputs.Count == 0)
-                    DrawEmptySection("表示入力 (0)");
-                else if (Foldout("viewInputs", $"表示入力 ({metadata.ViewInputs.Count})", true))
+                    DrawEmptySection("View inputs (0)");
+                else if (Foldout("viewInputs", $"View inputs ({metadata.ViewInputs.Count})", true))
                     DrawViewInputs();
                 int supportedCount = Enumerable.Range(0, metadata.EditorComponents.Count).Count(index => IsListed(metadata, index));
-                if (Foldout("components", $"部品 ({supportedCount})", true)) DrawComponents(metadata);
+                if (Foldout("components", $"Components ({supportedCount})", true)) DrawComponents(metadata);
                 if (Foldout("factories", $"Factory → Mold ({metadata.Bindings.Count})", true)) DrawFactories(metadata.Bindings);
             }
         }
@@ -159,9 +160,9 @@ namespace DIecast.Editor.Inspectors
         public override void OnInspectorGUI()
         {
             PrefabCatalog catalog = (PrefabCatalog)target;
-            EditorGUILayout.LabelField("シーンから到達できるMold", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Molds reachable from the scene", EditorStyles.boldLabel);
             foreach (MoldEntry entry in catalog.Entries) EditorGUILayout.ObjectField(entry.Path, entry.Prefab, typeof(MoldMetadata), false);
-            EditorGUILayout.HelpBox("SPELs-DIecast/Mold catalogで参照元を確認できます。内容は再生成で更新されます。", MessageType.Info);
+            EditorGUILayout.HelpBox("You can see where each Mold is referenced in SPELs-DIecast > Mold catalog. The contents are updated when you rebuild.", MessageType.Info);
         }
     }
 

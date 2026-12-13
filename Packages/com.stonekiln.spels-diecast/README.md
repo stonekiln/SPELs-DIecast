@@ -1,17 +1,152 @@
 # SPELs-DIecast
 
-> 使い方・概念・各機能・API と移行の説明は、**[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)が主**です（[English](https://stonekiln.github.io/SPELs-DIecast_Reference/en/)）。この README は、導入と更新の案内です。
+**English** | [日本語](#日本語)
 
-VContainer の DI と R3 のイベントの上に、Unity の個体ごとのスコープ・Prefab の事前生成・型付きイベント通信・使用期間とプーリングを載せたフレームワークです。名前は Scopes、Prefabs、Events、Lifetimes の頭文字（SPEL）に由来し、「スペルズ」と読みます。DIecast は、依存性注入（DI）と、金型（die）で形を作る鋳造（cast）を合わせた名前です。
+> **Documentation lives on the [Reference site](https://stonekiln.github.io/SPELs-DIecast_Reference/)** ([English portal](https://stonekiln.github.io/SPELs-DIecast_Reference/en/)). This README covers installing and updating the package only.
+
+---
+
+## English
+
+A Unity framework built on VContainer (DI) and R3 (events): per-instance scopes, prefab pre-baking with factories, typed event messaging, and usage lifetimes with pooling. The name comes from **S**copes, **P**refabs, **E**vents and **L**ifetimes (SPEL); *DIecast* combines dependency injection (DI) with die casting.
+
+| Pillar | Namespace | What it gives you |
+|---|---|---|
+| Scopes | `DIecast.Scopes` | A DI scope per instance (`LifetimeObject`), with registration and injection of the components inside it |
+| Prefabs | `DIecast.Prefabs` | Prefabs baked as Molds, spawned through typed `Factory` / `PooledFactory` with arguments |
+| Events | `DIecast.Events` | Typed event messaging inside a scope with `EventPort<T>` and `EventObject` |
+| Lifetimes | `DIecast.Lifetimes` | Per-usage subscription lifetime (`UsageLifetime`), usage start/end, and pooling |
+
+### The API is still evolving
+
+This package is in active development, **and further feature additions and changes are expected. Some are API changes** (renamed or reorganized public types and members). Please keep the following in mind.
+
+- Releases follow [SemVer](https://semver.org/) from 1.0.0. A change that breaks compatibility goes into a new major version, and every release is described in the [CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md), including whether you need to regenerate Molds or change your code.
+- **Pin an exact version** (for example `"1.1.3"`) and read the CHANGELOG before you update. Published versions are never moved or deleted.
+- The Input System integration is experimental.
+- Documentation is written for the current version. Behavior of 0.x releases is not documented here; if you must look at one, use the [0.6.1 tag](https://github.com/stonekiln/SPELs-DIecast/tree/0.6.1) (history only).
+
+### Requirements
+
+- Unity 6000.3 or later
+- VContainer 1.18.0 (`jp.hadashikick.vcontainer`)
+- R3 1.3.1 (`org.nuget.r3`)
+
+The library itself does not use R3.Unity (`com.cysharp.r3`). If your own code uses operators that depend on Unity time or frames, such as `Observable.Interval`, install `com.cysharp.r3` as well.
+
+### Install
+
+#### From OpenUPM (recommended)
+
+Add the OpenUPM registry and the dependency to `Packages/manifest.json`. VContainer and R3 are also resolved from OpenUPM, so the same registry is enough (a package's dependencies are not resolved without the registry settings in your project).
+
+```json
+{
+  "dependencies": {
+    "com.stonekiln.spels-diecast": "1.1.3"
+  },
+  "scopedRegistries": [
+    {
+      "name": "OpenUPM",
+      "url": "https://package.openupm.com",
+      "scopes": [
+        "com.stonekiln",
+        "org.nuget",
+        "jp.hadashikick.vcontainer",
+        "com.cysharp"
+      ]
+    }
+  ]
+}
+```
+
+In the Unity Editor you can register the same four scopes (including `com.stonekiln`) under Edit > Project Settings > Package Manager > Scoped Registries, then install SPELs-DIecast from Window > Package Manager > **My Registries**.
+
+#### From a Git URL
+
+If you cannot use OpenUPM, reference a GitHub tag directly. You need the same `scopedRegistries` as above (without the `com.stonekiln` scope).
+
+```json
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.3"
+```
+
+The repository is public, so no authentication is needed. `?path=` is the package folder inside the repository and `#1.1.3` is the version tag. In Package Manager, **+** > **Install package from git URL** accepts the same URL.
+
+#### Which reference to use
+
+| Reference | When | How to update |
+|---|---|---|
+| OpenUPM (`"1.1.3"`) | Normal use. Reproducible, and Package Manager shows newer versions | **Update** in Package Manager |
+| Git URL tag (`#1.1.3`) | When OpenUPM is unavailable | Edit the tag in the manifest |
+| Git URL `#main` | Trying the latest alongside development | Update in Package Manager, or delete the lock entry |
+
+A Git URL `#main` does not follow `main` by itself: Unity records the resolved commit in `Packages/packages-lock.json` (`hash`) and keeps it until you update.
+
+### Update
+
+1. Read the [CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) first. A release that needs regeneration says so at the top.
+2. **OpenUPM**: press **Update** for SPELs-DIecast under **My Registries** in Package Manager, or edit the version in the manifest. **Git URL tag**: change the text after `#`. **Git URL `#main`**: update in Package Manager; if nothing appears, delete the `com.stonekiln.spels-diecast` block (including `hash`) from `Packages/packages-lock.json` and let Unity resolve again.
+3. Commit `manifest.json` and `packages-lock.json` together.
+4. Open the target scenes and run **SPELs-DIecast > Rebuild open scenes**, then save the scenes.
+
+Available versions are listed on the [OpenUPM page](https://openupm.com/packages/com.stonekiln.spels-diecast/) and in the repository's Tags.
+
+#### Regeneration and notable changes (1.0.0 and later)
+
+The saved format of baked Molds is **5**. Releases from 1.0.0 to 1.1.3 do not change it, so they need no regeneration. The CHANGELOG states "regeneration required" whenever that changes.
+
+- **1.1.0**: a newly spawned Mold is created inactive, so its components' `Awake` runs at the display step (after injection, view update and subscription). Code that assumed `Awake` runs before injection must be reviewed.
+- **1.1.2**: exception and Console messages are English only and carry an ID such as `SPELS0007` and a link to an explanation page. If your tests or log monitoring match Japanese message text, match the ID instead.
+- **1.1.3**: fixes a compile error in 1.1.2 that occurs when the Input System package (`com.unity.inputsystem`) is installed (`CS0122`: `SpelsMessage` is inaccessible). **If you use 1.1.2, update to 1.1.3.**
+
+Updating from a 0.x release: see the [0.6.1 tag's CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) and the Reference site's [API & migration page](https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog).
+
+### First steps
+
+Import the **Basic** sample from the package's Samples in Package Manager and follow its README: it uses one scope, one event and one Mold to print a greeting to the Console. With the new Input System, the **InputSystem** sample and the [Input System guide](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/Documentation~/InputSystem.md) show how to connect Actions to events (experimental). The Reference site's [Getting Started](https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started) is the full walkthrough.
+
+### Project settings
+
+- **Mold folder**: `Assets/DIecastMolds` by default. Change it in **Project Settings > SPELs-DIecast** or in `ProjectSettings/SPELs-DIecast.json` (`{ "prefabRoot": "Assets/MyGame/Molds" }`, a folder under `Assets`). Commit the file. After changing it, run **SPELs-DIecast > Rebuild open scenes**.
+- **Generated data**: `Assets/SPELs-DIecast/Generated` (fixed location). Scenes reference it, so **commit it**. If your `.gitignore` excludes `Assets` subfolders, add `!/Assets/SPELs-DIecast/`.
+- Do **not** enable Disable Scene Reload in Enter Play Mode Settings (Play will stop). Reload Domain is optional.
+- Do **not** set SPELs-DIecast's `RootLifetimeScope` as the Root Lifetime Scope in VContainer's `VContainerSettings`; validation stops if you do.
+- Events are `record`s. `DIecast.Runtime` defines `System.Runtime.CompilerServices.IsExternalInit` publicly, so assemblies that reference it do not need their own copy.
+- Messages and Editor UI are English. Japanese explanations of each message ID are on the Reference site's [errors](https://stonekiln.github.io/SPELs-DIecast_Reference/errors) page.
+
+### Documentation
+
+Concepts, each feature, the API and migration notes are on the **[Reference site](https://stonekiln.github.io/SPELs-DIecast_Reference/)**. For AI tools, a single-file version is available as [llms-full.txt](https://stonekiln.github.io/SPELs-DIecast_Reference/llms-full.txt). The Reference's main text is currently in Japanese, with an English portal; a full English translation is planned.
+
+### Status and license
+
+Tests are not shipped in the package; they live in the development project in the same repository (`Assets/Tests`). Licensed under MIT ([LICENSE](https://github.com/stonekiln/SPELs-DIecast/blob/main/LICENSE)). To report a vulnerability, see [SECURITY.md](https://github.com/stonekiln/SPELs-DIecast/blob/main/SECURITY.md).
+
+---
+
+## 日本語
+
+VContainer（DI）と R3（イベント）の上に、Unity の個体ごとのスコープ・Prefab の事前生成と Factory・型付きイベント通信・使用期間とプーリングを載せたフレームワークです。名前は Scopes、Prefabs、Events、Lifetimes の頭文字（SPEL）に由来し、「スペルズ」と読みます。DIecast は、依存性注入（DI）と、金型（die）で形を作る鋳造（cast）を合わせた名前です。
 
 | 柱 | 名前空間 | できること |
 |---|---|---|
 | Scopes | `DIecast.Scopes` | 個体ごとの DI スコープ（`LifetimeObject`）と、スコープ内の Component の登録・注入 |
-| Prefabs | `DIecast.Prefabs` | Prefab を Mold として事前生成し、引数付きの `Factory` で個体を作る |
+| Prefabs | `DIecast.Prefabs` | Prefab を Mold として事前生成し、引数付きの `Factory` / `PooledFactory` で個体を作る |
 | Events | `DIecast.Events` | `EventPort<T>` と `EventObject` による、スコープ内の型付きイベント通信 |
 | Lifetimes | `DIecast.Lifetimes` | 使用ごとの購読の寿命（`UsageLifetime`）、使用開始・終了、プーリング |
 
-## 要件
+> 使い方・概念・各機能・API と移行の説明は、**[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)が主**です（[English](https://stonekiln.github.io/SPELs-DIecast_Reference/en/)）。この README は、導入と更新の案内です。
+
+### API は今後も変わります
+
+このパッケージは開発の途中にあり、**今後も機能の追加や変更が多くあります。API の変更（公開する型やメンバーの名前・構成の見直し）も予定しています。** 次の点に注意してください。
+
+- 1.0.0 から [SemVer](https://semver.org/lang/ja/) に従います。互換を壊す変更は新しい major 版で出し、各版の [CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) に、再生成やコードの修正が要るかを書きます。
+- **版を固定して**（例: `"1.1.3"`）導入し、更新の前に CHANGELOG を読んでください。公開済みの版は動かさず、削除もしません。
+- Input System 連携は実験的です。
+- ドキュメントは現行の版を基準に書いています。0.x の説明はここには載せません。どうしても見る場合は、[0.6.1 のタグ](https://github.com/stonekiln/SPELs-DIecast/tree/0.6.1)を履歴として参照してください。
+
+### 要件
 
 - Unity 6000.3 以降
 - VContainer 1.18.0（`jp.hadashikick.vcontainer`）
@@ -19,16 +154,16 @@ VContainer の DI と R3 のイベントの上に、Unity の個体ごとのス�
 
 ライブラリ自体は R3.Unity（`com.cysharp.r3`）を使いません。ただし、`Observable.Interval` のように Unity の時間・フレームを基準にする演算子をあなたのコードで使うなら、`com.cysharp.r3` も入れてください。
 
-## インストール
+### インストール
 
-### OpenUPM から導入する（標準）
+#### OpenUPM から導入する（標準）
 
 `Packages/manifest.json` に、OpenUPM のレジストリと依存の宣言を足します。VContainer と R3 も OpenUPM から入るので、同じレジストリで足ります（パッケージの依存は、プロジェクト側のレジストリ設定がないと解決されません）。
 
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.0.0"
+    "com.stonekiln.spels-diecast": "1.1.3"
   },
   "scopedRegistries": [
     {
@@ -47,144 +182,62 @@ VContainer の DI と R3 のイベントの上に、Unity の個体ごとのス�
 
 Unity エディターからは、Edit > Project Settings > Package Manager の Scoped Registries に、同じ内容（`com.stonekiln` を含む4つのスコープ）を登録し、Window > Package Manager の **Packages: My Registries** から SPELs-DIecast を Install しても導入できます。
 
-### Git URL から導入する
+#### Git URL から導入する
 
-OpenUPM を使わずに、GitHub のタグを直接参照することもできます。`scopedRegistries` は、上と同じものが要ります（`com.stonekiln` のスコープは不要）。
+OpenUPM を使えないときは、GitHub のタグを直接参照できます。`scopedRegistries` は、上と同じものが要ります（`com.stonekiln` のスコープは不要）。
 
 ```json
-"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.0.0"
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.3"
 ```
 
-リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#1.0.0` は版のタグです。Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
+リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#1.1.3` は版のタグです。Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
 
-### 参照先の選び方
-
-利用するプロジェクトでは、**OpenUPM（版を固定して導入）を標準にしてください。**
+#### 参照先の選び方
 
 | 参照先 | 向いている場面 | 更新のしかた |
 |---|---|---|
-| OpenUPM（`"1.0.0"`） | 通常の利用。版が変わらないので、再現できる。Package Manager に新しい版が表示される | Package Manager の **Update**（下の「更新する」） |
-| Git URL のタグ（`#1.0.0`） | OpenUPM を使えないとき | manifest のタグを書き換える |
-| Git URL の `#main` | SPELs-DIecast の開発と並行して、最新を試すとき | Package Manager の更新か、ロックの削除 |
-| Git URL のコミット ID（`#b1202f9…`） | 特定のコミットに固定して不具合を再現するとき | manifest の ID を書き換える |
+| OpenUPM（`"1.1.3"`） | 通常の利用。版が変わらないので、再現できる。Package Manager に新しい版が表示される | Package Manager の **Update** |
+| Git URL のタグ（`#1.1.3`） | OpenUPM を使えないとき | manifest のタグを書き換える |
+| Git URL の `#main` | 開発と並行して、最新を試すとき | Package Manager の更新か、ロックの削除 |
 
-Git URL の `#main` は「常に最新」ではありません。Unity は Git URL の参照先を、解決した時点のコミット ID にして `Packages/packages-lock.json`（`hash`）に記録します。ロックがある間は、リモートの `main` が進んでも更新されません。
+Git URL の `#main` は「常に最新」ではありません。Unity は参照先を、解決した時点のコミット ID にして `Packages/packages-lock.json`（`hash`）に記録し、更新するまで動かしません。
 
-## 更新する
+### 更新する
 
-新しい版の内容は、先に [CHANGELOG](CHANGELOG.md) で確認してください。1.0.0 未満の変更は [0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。「再生成が必要」と書かれた版を越えるときは、手順の最後の再生成が要ります。
+1. 先に [CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を読みます。再生成が要る版は、先頭にそう書いてあります。
+2. **OpenUPM**: Package Manager の **My Registries** で SPELs-DIecast の **Update** を押すか、manifest の版を書き換えます。**Git URL のタグ**: `#` の後ろを新しいタグに書き換えます。**Git URL の `#main`**: Package Manager で更新します。出ないときは、`Packages/packages-lock.json` の `com.stonekiln.spels-diecast` のエントリ（`hash` を含むブロック全体）を削除し、Unity に再解決させます。
+3. `manifest.json` と `packages-lock.json` を、まとめてコミットします。
+4. 対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存します。
 
-1. **OpenUPM の場合**: Window > Package Manager の **Packages: My Registries** で SPELs-DIecast を開き、新しい版があれば **Update** を押します。manifest の版と `Packages/packages-lock.json` が更新されます。manifest の版を直接書き換えてもかまいません。
-2. **Git URL のタグ固定の場合**: `Packages/manifest.json` の `#` の後ろを、新しいタグに書き換えます。Unity が再解決して、`Packages/packages-lock.json` の `hash` が更新されます。
-3. **Git URL の `#main` の場合**: Package Manager の SPELs-DIecast で更新します。更新が出ないときは、`Packages/packages-lock.json` の `com.stonekiln.spels-diecast` のエントリ（`hash` を含むブロック全体）を削除し、Unity に戻って再解決させます。
-4. `manifest.json` と `packages-lock.json` を、まとめてコミットします。
-5. 対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存します（[Mold の再生成](#mold-の再生成)）。
+導入できる版は、[OpenUPM のページ](https://openupm.com/packages/com.stonekiln.spels-diecast/)と、リポジトリの Tags で確認できます。
 
-導入できる版の一覧は、OpenUPM のパッケージページ（<https://openupm.com/packages/com.stonekiln.spels-diecast/>）と、リポジトリの Tags で確認できます。公開済みの版は、動かしたり削除したりしません。修正は新しい版で出します。
+#### 再生成と主な変更（1.0.0 以降）
 
-R3 と VContainer を別の方法で入れている場合は、`org.nuget`・`jp.hadashikick.vcontainer`・`com.cysharp` のスコープは不要です（SPELs-DIecast 自体のための `com.stonekiln` は要ります）。アセンブリは `DIecast.Runtime`（実行時）と `DIecast.Editor`（Editor 拡張）に分かれ、どちらも `autoReferenced` なので、`Assembly-CSharp` からそのまま使えます。独自の asmdef からは、`DIecast.Runtime` を参照に足してください。
+事前生成した Mold の保存形式は **5** です。1.0.0 から 1.1.3 までは変わらないので、再生成は要りません。変わる版は、CHANGELOG に「再生成が必要」と書きます。
 
-## Mold の再生成
+- **1.1.0**: 新規生成の Mold は非 active で作るので、そのコンポーネントの `Awake` は、表示の段階（注入・UpdateView・購読のあと）で走ります。注入より前に `Awake` が走ることを前提にしたコードは見直してください。
+- **1.1.2**: 例外と Console のメッセージが英語だけになり、`SPELS0007` のような ID と解説ページへのリンクが付きます。日本語の語句でメッセージを調べているテストやログの監視は、ID で調べる形に直してください。
+- **1.1.3**: Input System（`com.unity.inputsystem`）が入っているプロジェクトで、1.1.2 がコンパイルできない不具合（`CS0122`: `SpelsMessage` にアクセスできない）を直しました。**1.1.2 を使っている場合は、1.1.3 に上げてください。**
 
-更新で事前生成のデータが変わる版では、対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンを保存してください。設定した Mold フォルダの Prefab と、開いているシーンのメタデータが更新されます。再生成が要る版は、CHANGELOG に「再生成が必要」または「再ベイクが必要」と書きます。
+0.x から更新するときは、[0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md)と、リファレンスサイトの[API・移行](https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog)を参照してください。
 
-| 版 | 保存形式 | 再生成 |
-|---|---|---|
-| 0.1.0 | 2 | |
-| 0.2.0、0.2.1 | 4 | 0.1.0 から更新するとき |
-| 0.3.0 | 5（スコープ型と引数スロットを `MoldMetadata` が持つ） | 0.2.x から更新するとき |
-| 0.5.0 | 5（変わらない） | 0.4.x から更新するとき（`FactoryType` を型名の文字列で持つため） |
+### 最初の一歩
 
-0.6.1 から 1.1.0 へ（1.0.0〜1.0.4 を経由する場合も）、再生成は要りません。ただし 1.1.0 は新規生成の Mold の `Awake` の時期が変わります（[変更履歴](CHANGELOG.md)）。
+Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同梱の README の手順に従ってください。スコープ、イベント、Mold を1つずつ使って、Console にあいさつを出せます。新 Input System を使うプロジェクトでは、Samples の **InputSystem** と [Input System の解説](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/Documentation~/InputSystem.md)で、Action をイベントへつなぐ連携を使えます（実験的）。全体の手順は、リファレンスサイトの [Getting Started](https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started) にあります。
 
-## 0.2.x から 0.3.0 への移行
+### プロジェクトの設定
 
-`SpawnerBuilder` の `Register<TScope>()` と `RegisterPooled<TScope>(max)` は廃止しました。生成するスコープの型は、Spawner ではなく Mold の Prefab（`MoldMetadata`）が持ちます。
-
-1. スコープ型のクラスに、受け取る引数の型を `[MoldArgument(typeof(T))]`（複数可）で宣言します。`[Mold("パス")]` を付けた `Factory` の引数（戻り値の型を除く）と集合で一致させてください。過不足は事前生成のエラーになります。引数の型は Unity がシリアライズできない型（実行時に作るデータなど）でも宣言できます。
-2. 生成される Mold の Prefab を開き、ルートの `MoldMetadata` で、そのスコープ型をプルダウンから選びます。未設定の Mold を `Factory` で生成するとエラーになります。
-3. `SpawnConfigure` の `builder.Register<MyScope>()` を `builder.Register()`、`builder.RegisterPooled<MyScope>(max)` を `builder.RegisterPooled(max)` に書き換えます（0.5.0 で `RegisterPooled` も廃止し、`PooledFactory` の `Inject` に変わりました。[0.5.0 の変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md#050) を参照）。
-4. **SPELs-DIecast > Rebuild open scenes** で Mold とシーンを再生成し、差分をコミットします。
-
-### Mold をシーンに置く
-
-Stage のように、読み込み時から存在する Mold は、Spawner を使わずにシーンへ置けます。置いた Mold は、実行前から Scene ビューに見え、実行時はそのままの位置で Root の子スコープとして起動します。別の置いた Mold の下に置いた Mold は、最寄りの親 Mold の子スコープになります。
-
-- スコープ型は Prefab の `MoldMetadata` で選びます。シーン側で変えることはできません。
-- 引数は、置いた Mold の `MoldMetadata` の引数スロットに Inspector で入力します。すべてのスロットを埋めないと再生・ビルドが止まります。Unity がシリアライズできない型を引数に宣言した Mold は、置けません（`Factory` で生成してください）。
-- 置いた Mold はプールされません。Release で破棄され、非アクティブなら起動しません。
-- 置いた Mold の部品を、シーン側で追加することはできません。部品は元の Prefab に追加してください。
-- カードやポインターのように、数が多くプールするものは、従来どおり `Factory` で生成します。
-
-## 表示処理を View として定義する
-
-`IViewBindable` を実装し、`ViewBinding.Of` で現在の値を取得する `source` と、値を UI に反映する `update` を登録します。値を2〜3個使う場合は、`source1`、`source2`、`source3` を並べます。
-
-```csharp
-public ViewBinding View => ViewBinding.Of(
-    source: () => owner.Status.Resource.Cost,
-    update: cost => textMeshPro.text = cost.ToString());
-```
-
-`View` の取得時はデリゲートだけを組み立て、DI された値は `source` の中で読みます。`updated` を登録した場合は、同じ使用期間の全部品の表示更新の後に呼ばれます。1つの部品には `IViewBindable` または `IViewUpdatable` のどちらかを実装します。
-
-### Prefab モードで表示を確認する
-
-1. **SPELs-DIecast > Rebuild open scenes** で Mold を再生成し、対象の Prefab を開きます。
-2. Mold ルートの `MoldMetadata` を開き、**表示入力**に並ぶ、その Mold（DI スコープ）の `IViewBindable` の入力を編集します。部品ツリーをたどる必要はありません。
-3. **プレビュー表示**をオンにすると、Mold 内の全部品の描画結果が、1つの複製にまとめて Scene ビューへ出ます。入力が None・初期値のままの部品は、何も変えず元の表示のままです。1つの部品が失敗しても、他の部品は反映され、失敗した部品が一覧に出ます。
-4. 入力や元の Prefab（部品、名前、有効状態、Transform など）を変えると、複製が自動で描き直されます。Prefab の保存（Auto Save を含む）の間は複製を一時的に取り除きますが、プレビューはオンのままで、保存の後に描き直します。オフにする、Prefab モードを閉じる、再生、コンパイルで、元の表示に戻ります。
-
-シーンに置いた Mold でも、`MoldMetadata` の同じ切り替えで、置いた場所にプレビューを重ねられます。メニューの **SPELs-DIecast > Preview > Show placed Molds in open scenes** で、開いているシーンに置いた Mold すべてに同時に重ね、**Hide all previews** で外せます。引数だけで依存が解決できる部品は、置いた Mold に入力した引数の値で、実行時と同じ `source` から描きます。イベントなど引数以外の依存を持つ部品は、表示入力で描きます。重ねた複製はシーンに保存されず、保存の間は外れて保存後に描き直され、再生の前に破棄されます。
-
-プレビューはダミーの DI で `Injection` と `Injected` を実行した後、入力欄の値を `update` に渡します。DI で受け取るゲームデータの既定値は `null` または型の既定値です。Scene に出るのは Prefab に保存されない複製で、元の Prefab は Scene ビュー上でだけ隠します。プレビュー対応の初期化や表示更新では、複製内の表示用コンポーネントを操作してください。入力欄で選んだ Sprite などの共有アセットは参照として扱います。
-
-入力値は Mold の Editor 用データに保存され、再生成後も引数の位置・名前・型が一致すれば引き継がれます。
-
-## 最初の一歩
-
-Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同梱の README の手順に従ってください。スコープ、イベント、Mold を1つずつ使って、Console にあいさつを出せます。
-
-新 Input System を使うプロジェクトでは、Action をイベントへつなぐ連携（Map の貸出・排他・優先順位・UI の貫通対策・イベント生成）も使えます（実験的）。[Documentation~/InputSystem.md](Documentation~/InputSystem.md) と、Samples の **InputSystem** を参照してください。
-
-基本の流れは次のとおりです。
-
-1. `LifetimeObject` を継承したクラスを作り、`Install` でイベントなどの DI を、`Register` でスコープ内の Component を登録する。
-2. スコープ内の Component は `ISubscriberComponent` などを実装し、`Injection(InjectableResolver)` で依存を受け取り、`Subscribe(SubscriptionContext)` で購読する。購読は `.AddTo(context.Lifetime)` に登録する。
-3. スコープのルートとなる Prefab を、Mold を置くフォルダに入れ、`MoldMetadata` の Inspector で、その Mold のスコープ型（`LifetimeObject` の派生型）を選ぶ。スコープ型は Prefab が持ち、Spawner は指定しない。
-4. 生成元の MonoBehaviour に `ILifetimeSpawner` を実装し、`[Mold("論理パス")]` を付けたフィールドを宣言して、`SpawnConfigure` で `builder.Register().Inject(out factory)` する。フィールドの型は `Factory<TDelegate>`、プールするなら `PooledFactory<TDelegate>` にして `builder.Register().Inject(out factory, maxRetained: 最大保持数)` する（プールの有無は型で決まる）。`TDelegate` は `Action` / `Func<…>` の引数0〜3個で、結果が要らなければ `Action<引数…>`、要るなら `Func<引数…, 結果>` にする（例: `Factory<Func<SkillData, CardBase>>`）。型を取り違えると、`Inject` の呼び出しがコンパイルエラーになる。
-5. `factory.Spawn(引数)` で個体を生成する。どちらの型も呼び出しは `Spawn` で、プールした個体は使用終了（`EndRequest`）で自分でプールへ戻る（呼び出し側は返却しない）。親がプール対象のときは、親の返却で子が先に終了し、`PooledFactory` の子は子のプールへ戻り、`Factory` の子は破棄される。親は使用のたびに `Spawn` を呼び直す。
-
-## プロジェクトの設定
-
-### Mold を置くフォルダ
-
-既定は `Assets/DIecastMolds` です。変えるには、**Project Settings > SPELs-DIecast** で指定するか、`ProjectSettings/SPELs-DIecast.json` を直接書きます。
-
-```json
-{
-    "prefabRoot": "Assets/MyGame/Molds"
-}
-```
-
-`Assets` の下のフォルダに限ります。フォルダが無いときは、Project Settings の「フォルダを作成…」か、設定を「適用」するときのダイアログで、確認のうえ作れます（確認なしには作りません）。フォルダが無くても Play やビルドは止まりません（Mold を参照するのにフォルダが無いときだけ、参照ごとにエラーになります）。設定ファイルは、プロジェクトのメンバーで共有するためにコミットしてください。変えたあとは、メニューの **SPELs-DIecast > Rebuild open scenes** で開いているシーンを再生成します。
-
-### 生成物
-
-シーンごとの事前生成データ（カタログ）は `Assets/SPELs-DIecast/Generated` に作られます。この場所は固定です。カタログはシーンから参照されるので、**コミットしてください**。`.gitignore` で `Assets` の直下を除外している場合は、`!/Assets/SPELs-DIecast/` を足します。
-
-### その他
-
-- Mold の事前生成は、Prefab の変更、再コンパイル、再生の直前、ビルドの直前に自動で行われます。不備があると再生・ビルドは止まります。
+- **Mold を置くフォルダ**: 既定は `Assets/DIecastMolds` です。**Project Settings > SPELs-DIecast** か `ProjectSettings/SPELs-DIecast.json`（`{ "prefabRoot": "Assets/MyGame/Molds" }`、`Assets` の下のフォルダ）で変えます。設定ファイルはコミットしてください。変えたあとは **SPELs-DIecast > Rebuild open scenes** を実行します。
+- **生成物**: `Assets/SPELs-DIecast/Generated`（場所は固定）。シーンから参照されるので、**コミットしてください**。`.gitignore` で `Assets` の下を除外している場合は、`!/Assets/SPELs-DIecast/` を足します。
 - Enter Play Mode Settings で Disable Scene Reload を有効にしないでください（再生が止まります）。Reload Domain は任意です。
-- イベントは `record` で定義します。Unity には `record` と `init` に必要な `System.Runtime.CompilerServices.IsExternalInit` が無いため、`DIecast.Runtime` が公開で定義しています。`DIecast.Runtime` を参照するアセンブリは、自前で定義する必要がありません（自前の定義が残っていても警告が出るだけです）。
-- VContainer の `VContainerSettings` の Root Lifetime Scope に、SPELs-DIecast の `RootLifetimeScope` を設定しないでください。シーンのルートは、シーンのデータから SPELs-DIecast が作ります。設定されていると検証が止まります。
+- VContainer の `VContainerSettings` の Root Lifetime Scope に、SPELs-DIecast の `RootLifetimeScope` を設定しないでください。設定されていると検証が止まります。
+- イベントは `record` で定義します。`DIecast.Runtime` が `System.Runtime.CompilerServices.IsExternalInit` を公開で定義しているので、`DIecast.Runtime` を参照するアセンブリは自前で定義する必要がありません。
+- メッセージと Editor の画面の文言は英語です。各 ID の日本語の解説は、リファレンスサイトの [errors](https://stonekiln.github.io/SPELs-DIecast_Reference/errors) にあります。
 
-## ドキュメント
+### ドキュメント
 
-詳しい説明は、**[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)**を見てください（[Getting Started](https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started)、[API・移行](https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog)）。AI ツール向けに、全文を1つにまとめた [llms-full.txt](https://stonekiln.github.io/SPELs-DIecast_Reference/llms-full.txt) もあります。
+概念・各機能・API・移行の説明は、**[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)**にあります。AI ツール向けに、全文を1つにまとめた [llms-full.txt](https://stonekiln.github.io/SPELs-DIecast_Reference/llms-full.txt) もあります。リファレンスの本文は現在日本語が中心で、英語は入口のページがあります（全文の英訳は予定です）。
 
-## 現状と制限
+### 現状とライセンス
 
-- テストはパッケージに含めていません。同じリポジトリの開発用 Unity プロジェクト（`Assets/Tests`）にあります。
-- ライセンスは MIT です（[LICENSE.md](LICENSE.md)）。
+テストはパッケージに含めていません。同じリポジトリの開発用 Unity プロジェクト（`Assets/Tests`）にあります。ライセンスは MIT です（[LICENSE](https://github.com/stonekiln/SPELs-DIecast/blob/main/LICENSE)）。脆弱性の報告は [SECURITY.md](https://github.com/stonekiln/SPELs-DIecast/blob/main/SECURITY.md) を参照してください。
