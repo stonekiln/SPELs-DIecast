@@ -21,6 +21,10 @@ namespace Layer1Perf
         readonly List<float> frameMs = new(3000);
         readonly List<string> errors = new();
         readonly ProfilerRecorder[] recorders;
+        readonly bool gcTrack;
+        ProfilerRecorder frameGcBytes, frameGcCount;
+        readonly List<long> gcFrameBytes = new(3300);
+        readonly List<long> gcFrameCounts = new(3300);
         readonly long[] markerTimes = new long[MarkerNames.Length];
         readonly long[] markerCounts = new long[MarkerNames.Length];
         (long ns, long gc)? cold;
@@ -28,7 +32,18 @@ namespace Layer1Perf
 
         public Layer1Run(int capacity)
         {
+            Application.runInBackground = true;
             samples = new(capacity);
+            gcTrack = Arg("track") == "gc";
+            if (gcTrack)
+            {
+                if (!UnityEngine.Debug.isDebugBuild || Application.isEditor)
+                    throw new InvalidOperationException("Frame GC runs require a Development Player.");
+                // These counters include the whole completed frame, not just the Spawn call.
+                frameGcBytes = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
+                frameGcCount = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocation In Frame Count", 1);
+                return;
+            }
             try
             {
                 // A backend that always returns zero cannot distinguish unavailable from zero allocation.
@@ -74,6 +89,13 @@ namespace Layer1Perf
         public void Frame(float delta, bool measured)
         {
             if (measured) frameMs.Add(delta * 1000f);
+            if (gcTrack && measured)
+            {
+                // Frame() is called after the measured workload frame has completed.
+                // TODO(verify): Confirm both counter names and completed-frame alignment in IL2CPP.
+                gcFrameBytes.Add(frameGcBytes.Valid && frameGcBytes.Count > 0 ? frameGcBytes.LastValue : -1);
+                gcFrameCounts.Add(frameGcCount.Valid && frameGcCount.Count > 0 ? frameGcCount.LastValue : -1);
+            }
             if (recorders == null) return;
             for (int i = 0; i < recorders.Length; i++)
             {
@@ -110,6 +132,9 @@ namespace Layer1Perf
                     markerJson.Add(Q(name) + ":{\"count\":" + N(markerCounts[i]) + ",\"totalNs\":" + N(markerTimes[i]) + "}");
                 }
             }
+            if (gcTrack && (!frameGcBytes.Valid || !frameGcCount.Valid || gcFrameBytes.Count == 0 ||
+                gcFrameBytes.Any(value => value < 0) || gcFrameCounts.Any(value => value < 0)))
+                Error("Unavailable or incomplete frame GC counters.");
             string output = Arg("out");
             Directory.CreateDirectory(output);
             string file = Path.Combine(output,
@@ -133,6 +158,12 @@ namespace Layer1Perf
                 writer.Write(string.Join(",", objects.Select(pair => Q(pair.Key) + ":" + N(pair.Value))));
                 writer.Write("}}");
                 if (recorders != null) writer.Write(",\"markers\":{" + string.Join(",", markerJson) + "}");
+                if (gcTrack)
+                {
+                    writer.Write(",\"gcFrames\":{\"unit\":\"whole-frame\",\"bytes\":[" +
+                        string.Join(",", gcFrameBytes.Select(Gc)) + "],\"count\":[" +
+                        string.Join(",", gcFrameCounts.Select(Gc)) + "]}");
+                }
                 writer.Write(",\"errors\":[" + string.Join(",", errors.Select(Q)) + "]}\n");
             }
             File.Move(temp, file);
@@ -181,6 +212,11 @@ namespace Layer1Perf
 
         public void Dispose()
         {
+            if (gcTrack)
+            {
+                frameGcBytes.Dispose();
+                frameGcCount.Dispose();
+            }
             if (recorders == null) return;
             for (int i = 0; i < recorders.Length; i++) recorders[i].Dispose();
         }
