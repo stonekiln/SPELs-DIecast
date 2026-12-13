@@ -31,8 +31,8 @@ namespace DIecast.Editor
         public void WindowsSeparatorsBecomeLogicalSeparators()
             => Assert.That(MoldPath.Normalize("Stage\\Debug"), Is.EqualTo("Stage/Debug"));
 
-        [TestCase(typeof(MissingMold), "Mold属性がありません")]
-        [TestCase(typeof(EmptyMold), "空にできません")]
+        [TestCase(typeof(MissingMold), "SPELS0062")]
+        [TestCase(typeof(EmptyMold), "SPELS0040")]
         [TestCase(typeof(UnknownMold), "SPELS0066")]
         [TestCase(typeof(WrongOwner), "SPELS0060")]
         [TestCase(typeof(StaticMold), "SPELS0061")]
