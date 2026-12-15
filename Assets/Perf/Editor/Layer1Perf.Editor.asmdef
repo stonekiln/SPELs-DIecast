@@ -1,0 +1,23 @@
+{
+    "name": "Layer1Perf.Editor",
+    "rootNamespace": "Layer1Perf",
+    "references": [
+        "Layer1Perf",
+        "DIecast.Runtime",
+        "DIecast.Editor",
+        "VContainer"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "LAYER1_PERF"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

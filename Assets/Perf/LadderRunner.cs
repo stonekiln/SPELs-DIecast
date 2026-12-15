@@ -1,0 +1,185 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using DIecast.Lifetimes;
+using UnityEngine;
+using UnityEngine.Pool;
+using VContainer;
+using VContainer.Unity;
+
+namespace Layer1Perf
+{
+    public sealed class LadderRunner : MonoBehaviour
+    {
+        [SerializeField] GameObject template1, template32;
+        [SerializeField] LadderSpawner spawner;
+        [SerializeField] LifetimeScope parent;
+        readonly LadderPayload payload = new();
+        ObjectPool<GameObject> pool;
+        GameObject template;
+        Layer1Run run;
+        bool first = true;
+        bool checkedWorkload;
+        int completedCount;
+
+        public void Configure(GameObject one, GameObject many, LadderSpawner spawner, LifetimeScope parent)
+        {
+            template1 = one;
+            template32 = many;
+            this.spawner = spawner;
+            this.parent = parent;
+        }
+
+        IEnumerator Start()
+        {
+            if (Layer1Run.Arg("out") == null) yield break;
+            string stage = Layer1Run.Arg("stage", "P0");
+            string repeat = Layer1Run.Arg("r", "once");
+            int n = Layer1Run.IntArg("n", 100);
+            int parts = Layer1Run.IntArg("p", 1);
+            int warmup = Layer1Run.IntArg("warmup", 300);
+            int frames = Layer1Run.IntArg("frames", 3000);
+            if (n < 2 || parts is not (1 or 32) || repeat is not ("once" or "high") || frames < 1)
+                throw new ArgumentException("Layer 1 requires N >= 2, P = 1 or 32, and R = once or high.");
+            bool high = repeat == "high";
+            template = parts == 1 ? template1 : template32;
+            var leases = new Lease[n];
+            using (run = new Layer1Run(checked(n * (high ? frames : 1))))
+            {
+                Func<Lease> spawn = null;
+                try { spawn = Setup(stage, n, parts); }
+                catch (Exception error) { run.Error(error.ToString()); }
+                if (spawn != null)
+                {
+                    for (int frame = 0; frame < warmup + frames; frame++)
+                    {
+                        bool measured = frame >= warmup;
+                        bool usesDi = stage is "P2" or "P3" or "P4";
+                        if ((high || frame == warmup) && !Batch(spawn, leases, parts, measured, usesDi)) break;
+                        yield return null;
+                        run.Frame(Time.unscaledDeltaTime, measured);
+                    }
+                }
+                pool?.Clear();
+                var workload = new Dictionary<string, int>();
+                if (completedCount > 0)
+                {
+                    workload["LadderInstance"] = completedCount;
+                    workload["LadderPart"] = completedCount * parts;
+                }
+                run.Finish(warmup, stage, workload, n, repeat, parts);
+            }
+            Application.Quit();
+        }
+
+        Func<Lease> Setup(string stage, int n, int parts)
+        {
+            if (stage == "P0") return () => new Lease(Activate(Instantiate(template, transform)));
+            if (stage == "P1")
+            {
+                pool = new ObjectPool<GameObject>(() => Instantiate(template, transform), obj => obj.SetActive(true),
+                    obj => obj.SetActive(false), obj => Destroy(obj), collectionCheck: false, defaultCapacity: n, maxSize: n);
+                return () => new Lease(pool.Get());
+            }
+            if (stage == "P2") return SpawnWithVContainer;
+            if (stage is not ("P3" or "P4")) throw new ArgumentException("Unknown stage " + stage);
+            Func<LadderPayload, LadderPart> factory = spawner.Select(stage == "P4", parts);
+            return () =>
+            {
+                LadderPart primary = factory(payload);
+                return new Lease(primary.gameObject, events: primary.Events ?? throw new InvalidOperationException("Mold has no End endpoint."));
+            };
+        }
+
+        Lease SpawnWithVContainer()
+        {
+            LifetimeScope scope = parent.CreateChild(RegisterPayload, "Ladder VContainer");
+            try
+            {
+                var instance = Instantiate(template, scope.transform);
+                scope.Container.InjectGameObject(instance);
+                return new Lease(Activate(instance), scope);
+            }
+            catch
+            {
+                scope.Dispose();
+                throw;
+            }
+        }
+
+        void RegisterPayload(IContainerBuilder builder) => builder.RegisterInstance(payload);
+        static GameObject Activate(GameObject instance)
+        {
+            instance.SetActive(true);
+            return instance;
+        }
+
+        bool Batch(Func<Lease> spawn, Lease[] leases, int parts, bool measured, bool usesDi)
+        {
+            int count = 0;
+            try
+            {
+                for (; count < leases.Length; count++)
+                {
+                    long before = run.Bytes();
+                    long start = Stopwatch.GetTimestamp();
+                    leases[count] = spawn();
+                    long ticks = Stopwatch.GetTimestamp() - start;
+                    run.Spawn(ticks, before < 0 ? -1 : run.Bytes() - before, first, measured);
+                    first = false;
+                }
+                if (!checkedWorkload)
+                {
+                    foreach (Lease lease in leases)
+                    {
+                        LadderPart[] observed = lease.Object.GetComponents<LadderPart>();
+                        if (observed.Length != parts) throw new InvalidOperationException("Wrong number of parts.");
+                        foreach (LadderPart part in observed)
+                        {
+                            if (part.Injected != usesDi) throw new InvalidOperationException("Unexpected injection state.");
+                        }
+                    }
+                    checkedWorkload = true;
+                }
+                completedCount = count;
+                return true;
+            }
+            catch (Exception error)
+            {
+                run.Error(error.ToString());
+                return false;
+            }
+            finally
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    Lease lease = leases[i];
+                    try
+                    {
+                        if (lease.Events != null) lease.Events.End.OnNext(new EndRequest());
+                        else if (lease.Scope) lease.Scope.Dispose();
+                        else if (pool != null) pool.Release(lease.Object);
+                        else Destroy(lease.Object);
+                    }
+                    catch (Exception error) { run.Error(error.ToString()); }
+                    leases[i] = default;
+                }
+            }
+        }
+
+        readonly struct Lease
+        {
+            public readonly GameObject Object;
+            public readonly LifetimeScope Scope;
+            public readonly LifecycleEventHub Events;
+
+            public Lease(GameObject instance, LifetimeScope scope = null, LifecycleEventHub events = null)
+            {
+                Object = instance;
+                Scope = scope;
+                Events = events;
+            }
+        }
+    }
+}
