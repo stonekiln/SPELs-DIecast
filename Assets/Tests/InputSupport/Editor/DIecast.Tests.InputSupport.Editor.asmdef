@@ -21,8 +21,7 @@
     "autoReferenced": false,
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS",
-        "DIECAST_INPUT_SYSTEM",
-        "SPELS_LAYER1_EXCLUDED"
+        "DIECAST_INPUT_SYSTEM"
     ],
     "versionDefines": [
         {
