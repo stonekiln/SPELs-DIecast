@@ -1,5 +1,7 @@
 # SPELs-DIecast
 
+![SPELs-DIecast: Scopes, Prefabs, Events, Lifetimes](branding/cover.png)
+
 VContainer の DI と R3 のイベントの上に、個体ごとのスコープ・Prefab の事前生成・型付きイベント通信・使用期間とプーリングを載せた Unity 用フレームワークの、開発用リポジトリです。**使い方・概念・API は[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)**（[English](https://stonekiln.github.io/SPELs-DIecast_Reference/en/)）を読んでください。導入と更新の案内は、パッケージの [README](Packages/com.stonekiln.spels-diecast/README.md) にあります。
 
 Unity 6（6000.3）以降で使えます。OpenUPM（`com.stonekiln.spels-diecast`）から導入できます。

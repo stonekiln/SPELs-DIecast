@@ -1,5 +1,7 @@
 # SPELs-DIecast
 
+![SPELs-DIecast: Scopes, Prefabs, Events, Lifetimes](https://raw.githubusercontent.com/stonekiln/SPELs-DIecast/main/branding/cover.png)
+
 **English** | [日本語](#日本語)
 
 > **Documentation lives on the [Reference site](https://stonekiln.github.io/SPELs-DIecast_Reference/en/)**. This README covers installing and updating the package only.
