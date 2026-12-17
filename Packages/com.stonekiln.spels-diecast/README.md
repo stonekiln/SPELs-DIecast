@@ -2,7 +2,7 @@
 
 **English** | [日本語](#日本語)
 
-> **Documentation lives on the [Reference site](https://stonekiln.github.io/SPELs-DIecast_Reference/)** ([English portal](https://stonekiln.github.io/SPELs-DIecast_Reference/en/)). This README covers installing and updating the package only.
+> **Documentation lives on the [Reference site](https://stonekiln.github.io/SPELs-DIecast_Reference/en/)**. This README covers installing and updating the package only.
 
 ---
 
@@ -135,7 +135,7 @@ VContainer（DI）と R3（イベント）の上に、Unity の個体ごとの�
 | Events | `DIecast.Events` | `EventPort<T>` と `EventObject` による、スコープ内の型付きイベント通信 |
 | Lifetimes | `DIecast.Lifetimes` | 使用ごとの購読の寿命（`UsageLifetime`）、使用開始・終了、プーリング |
 
-> 使い方・概念・各機能・API と移行の説明は、**[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)が主**です（[English](https://stonekiln.github.io/SPELs-DIecast_Reference/en/)）。この README は、導入と更新の案内です。
+> 使い方・概念・各機能・API と移行の説明は、**[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)が主**です。この README は、導入と更新の案内です。
 
 ### API は今後も変わります
 
