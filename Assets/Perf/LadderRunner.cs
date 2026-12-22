@@ -5,6 +5,7 @@ using System.Diagnostics;
 using DIecast.Lifetimes;
 using UnityEngine;
 using UnityEngine.Pool;
+using UnityEngine.Scripting;
 using VContainer;
 using VContainer.Unity;
 
@@ -22,6 +23,9 @@ namespace Layer1Perf
         bool first = true;
         bool checkedWorkload;
         int completedCount;
+        // Follow-up (claude-0045): extra registrations per VContainer scope (P2 only), idle scopes kept alive during the run.
+        int registrationCount;
+        readonly List<LifetimeScope> idleScopes = new();
 
         public void Configure(GameObject one, GameObject many, LadderSpawner spawner, LifetimeScope parent)
         {
@@ -42,6 +46,15 @@ namespace Layer1Perf
             int frames = Layer1Run.IntArg("frames", 3000);
             if (n < 2 || parts is not (1 or 32) || repeat is not ("once" or "high") || frames < 1)
                 throw new ArgumentException("Layer 1 requires N >= 2, P = 1 or 32, and R = once or high.");
+            // Follow-up knobs for the diagnostics cost study; the defaults leave the original Layer 1 behavior unchanged.
+            // gc=disabled turns off garbage collection for the whole run (short runs only), to separate scan time from GC time.
+            // idle=K keeps K extra scopes alive (diagnostics collectors) so the live-scope count is independent of the batch size N.
+            // regs=M registers M extra instances per P2 scope, to vary the registration count without changing the Resolve count.
+            string gcMode = Layer1Run.Arg("gc", "normal");
+            int idle = Layer1Run.IntArg("idle", 0);
+            registrationCount = Layer1Run.IntArg("regs", 0);
+            if (gcMode is not ("normal" or "disabled"))
+                throw new ArgumentException("--layer1-gc must be normal or disabled.");
             bool high = repeat == "high";
             template = parts == 1 ? template1 : template32;
             var leases = new Lease[n];
@@ -52,6 +65,17 @@ namespace Layer1Perf
                 catch (Exception error) { run.Error(error.ToString()); }
                 if (spawn != null)
                 {
+                    try
+                    {
+                        for (int i = 0; i < idle; i++) idleScopes.Add(parent.CreateChild(RegisterPayload, "Ladder idle"));
+                    }
+                    catch (Exception error) { run.Error(error.ToString()); }
+                    if (gcMode == "disabled")
+                    {
+                        GarbageCollector.GCMode = GarbageCollector.Mode.Disabled;
+                        if (GarbageCollector.GCMode != GarbageCollector.Mode.Disabled)
+                            run.Error("GarbageCollector.GCMode did not switch to Disabled.");
+                    }
                     for (int frame = 0; frame < warmup + frames; frame++)
                     {
                         bool measured = frame >= warmup;
@@ -61,6 +85,7 @@ namespace Layer1Perf
                         run.Frame(Time.unscaledDeltaTime, measured);
                     }
                 }
+                if (gcMode == "disabled") GarbageCollector.GCMode = GarbageCollector.Mode.Enabled;
                 pool?.Clear();
                 var workload = new Dictionary<string, int>();
                 if (completedCount > 0)
@@ -108,7 +133,15 @@ namespace Layer1Perf
             }
         }
 
-        void RegisterPayload(IContainerBuilder builder) => builder.RegisterInstance(payload);
+        void RegisterPayload(IContainerBuilder builder)
+        {
+            builder.RegisterInstance(payload);
+            // Duplicate registrations of one type are legal in VContainer (they resolve as a collection) and each one costs
+            // a diagnostics RegisterInfo, which is what this knob is meant to vary.
+            for (int i = 0; i < registrationCount; i++) builder.RegisterInstance(Filler);
+        }
+
+        static readonly LadderFiller Filler = new();
         static GameObject Activate(GameObject instance)
         {
             instance.SetActive(true);
@@ -167,6 +200,9 @@ namespace Layer1Perf
                 }
             }
         }
+
+        [Preserve]
+        sealed class LadderFiller { }
 
         readonly struct Lease
         {

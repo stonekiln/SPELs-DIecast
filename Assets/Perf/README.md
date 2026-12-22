@@ -18,3 +18,13 @@ PC のスモークで、P2〜P4 に全パーツが注入されること、P4 が
 
 - `Layer1Perf.asmdef` と `Layer1Perf.Editor.asmdef` は `defineConstraints: ["LAYER1_PERF"]` を持つ。**シンボルが無いと、この中のコードはコンパイルされない**。理由: `LadderSpawner` は `[Mold]` を持つ MonoBehaviour で、Player アセンブリの全 MonoBehaviour を検査する Baker（`MoldBaker.ValidateAllTypes`）が、Mold の Prefab が無い通常のプロジェクトで Play・ビルドを止めるため。パッケージ（`Packages/`）は変更しない。
 - 計測用の worktree でだけ、`Assets/Perf/csc.rsp` と `Assets/Perf/Editor/csc.rsp` に `-define:LAYER1_PERF` の1行を置く（**コミットしない**。`.git/info/exclude` に `csc.rsp` を足す）。
+
+## 診断 on の費用を分ける追加の引数(2026-12-23、claude-0045)
+
+既定(引数なし)の動作は変わらない。結果の JSON は、`--layer1-variant <名前>` を渡すとファイル名に `-<名前>` が付き、`condition.variant` に残る。
+
+| 引数 | 内容 |
+|---|---|
+| `--layer1-gc disabled` | 実行中は `GarbageCollector.GCMode = Disabled`。短い走行だけに使う。診断 on の費用が走査(CPU)か GC かを分ける |
+| `--layer1-idle K` | 計測の前に、使われない VContainer の子スコープを K 個作って生かしておく。生きているスコープ数を、バッチの個数 N と独立に変える |
+| `--layer1-regs M` | P2 のスコープごとに追加の登録を M 個足す。登録数を、Resolve 数(部品数 P)と独立に変える |
