@@ -25,6 +25,8 @@ PC のスモークで、P2〜P4 に全パーツが注入されること、P4 が
 
 | 引数 | 内容 |
 |---|---|
-| `--layer1-gc disabled` | 実行中は `GarbageCollector.GCMode = Disabled`。短い走行だけに使う。診断 on の費用が走査(CPU)か GC かを分ける |
+| `--layer1-gc disabled` | 実行中は `GarbageCollector.GCMode = Disabled`。短い走行だけに使う。診断 on の費用が走査(CPU)か GC かを分ける。マネージドヒープが `--layer1-gc-limit-mb`(既定 10240 MB)を超えたら、GC を戻して中断し、結果の `errors` に残す(PC のメモリを使い切らないため。N=3000・P=32 の P2 は約 5 GB 増える見込みで、上限に近い) |
 | `--layer1-idle K` | 計測の前に、使われない VContainer の子スコープを K 個作って生かしておく。生きているスコープ数を、バッチの個数 N と独立に変える |
 | `--layer1-regs M` | P2 のスコープごとに追加の登録を M 個足す。登録数を、Resolve 数(部品数 P)と独立に変える |
+
+結果の JSON には `extra` が付く(この追加の分だけ。元の行列の集計は見ない): `gcDisabled`、`idleScopes`、`extraRegistrations`、計測バッチ 1 回のマネージドヒープの増加 `heapGrowthBytes`(GC 無効の走行では 1 バッチの割当の合計)、診断 on のときバッチ直後に生きている診断情報(`RegisterInfo`)の数 `liveDiagnosticsInfos`(idle・regs が診断のコレクターに届いたかの確認)。`idle`・`regs` は P2 のみ。

@@ -20,6 +20,7 @@ namespace Layer1Perf
         readonly List<(long ns, long gc)> samples;
         readonly List<float> frameMs = new(3000);
         readonly List<string> errors = new();
+        readonly List<(string name, long value)> notes = new();
         readonly ProfilerRecorder[] recorders;
         readonly bool gcTrack;
         ProfilerRecorder frameGcBytes, frameGcCount;
@@ -78,6 +79,9 @@ namespace Layer1Perf
 
         public long Bytes() => GcAvailable ? GC.GetAllocatedBytesForCurrentThread() : -1;
         public void Error(string message) => errors.Add(message);
+
+        // Follow-up values (claude-0045) written under "extra"; the analysis of the original matrix ignores them.
+        public void Note(string name, long value) => notes.Add((name, value));
 
         public void Spawn(long ticks, long bytes, bool first, bool measured = true)
         {
@@ -167,6 +171,10 @@ namespace Layer1Perf
                     writer.Write(",\"gcFrames\":{\"unit\":\"whole-frame\",\"bytes\":[" +
                         string.Join(",", gcFrameBytes.Select(Gc)) + "],\"count\":[" +
                         string.Join(",", gcFrameCounts.Select(Gc)) + "]}");
+                }
+                if (notes.Count > 0)
+                {
+                    writer.Write(",\"extra\":{" + string.Join(",", notes.Select(note => Q(note.name) + ":" + N(note.value))) + "}");
                 }
                 writer.Write(",\"errors\":[" + string.Join(",", errors.Select(Q)) + "]}\n");
             }

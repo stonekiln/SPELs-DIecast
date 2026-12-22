@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.Pool;
 using UnityEngine.Scripting;
 using VContainer;
+using VContainer.Diagnostics;
 using VContainer.Unity;
 
 namespace Layer1Perf
@@ -26,6 +27,9 @@ namespace Layer1Perf
         // Follow-up (claude-0045): extra registrations per VContainer scope (P2 only), idle scopes kept alive during the run.
         int registrationCount;
         readonly List<LifetimeScope> idleScopes = new();
+        // With GC disabled the heap only grows; past this size the run is aborted (and counted as an error) instead of exhausting the PC.
+        long heapLimitBytes;
+        bool batchNoted;
 
         public void Configure(GameObject one, GameObject many, LadderSpawner spawner, LifetimeScope parent)
         {
@@ -55,6 +59,9 @@ namespace Layer1Perf
             registrationCount = Layer1Run.IntArg("regs", 0);
             if (gcMode is not ("normal" or "disabled"))
                 throw new ArgumentException("--layer1-gc must be normal or disabled.");
+            if ((idle > 0 || registrationCount > 0) && stage != "P2")
+                throw new ArgumentException("--layer1-idle and --layer1-regs apply to P2 only.");
+            if (gcMode == "disabled") heapLimitBytes = Layer1Run.IntArg("gc-limit-mb", 10240) * 1024L * 1024L;
             bool high = repeat == "high";
             template = parts == 1 ? template1 : template32;
             var leases = new Lease[n];
@@ -70,6 +77,9 @@ namespace Layer1Perf
                         for (int i = 0; i < idle; i++) idleScopes.Add(parent.CreateChild(RegisterPayload, "Ladder idle"));
                     }
                     catch (Exception error) { run.Error(error.ToString()); }
+                    run.Note("gcDisabled", gcMode == "disabled" ? 1 : 0);
+                    run.Note("idleScopes", idleScopes.Count);
+                    run.Note("extraRegistrations", registrationCount);
                     if (gcMode == "disabled")
                     {
                         GarbageCollector.GCMode = GarbageCollector.Mode.Disabled;
@@ -153,6 +163,8 @@ namespace Layer1Perf
             int count = 0;
             try
             {
+                bool record = measured && !batchNoted;
+                long heapBefore = record ? GC.GetTotalMemory(false) : 0;
                 for (; count < leases.Length; count++)
                 {
                     long before = run.Bytes();
@@ -161,6 +173,25 @@ namespace Layer1Perf
                     long ticks = Stopwatch.GetTimestamp() - start;
                     run.Spawn(ticks, before < 0 ? -1 : run.Bytes() - before, first, measured);
                     first = false;
+                    // Outside the timed region, every 32 spawns.
+                    if (heapLimitBytes > 0 && (count & 31) == 31 && GC.GetTotalMemory(false) > heapLimitBytes)
+                    {
+                        GarbageCollector.GCMode = GarbageCollector.Mode.Enabled;
+                        throw new InvalidOperationException("The heap passed the limit while GC was disabled (" + heapLimitBytes + " bytes).");
+                    }
+                }
+                if (record)
+                {
+                    batchNoted = true;
+                    // Heap growth over one batch is the allocation of the whole batch when GC is disabled; the diagnostics count
+                    // shows whether the idle/regs knobs reached the collectors (VContainer keeps one collector per live scope).
+                    run.Note("heapGrowthBytes", GC.GetTotalMemory(false) - heapBefore);
+                    if (VContainerSettings.DiagnosticsEnabled)
+                    {
+                        int infos = 0;
+                        foreach (DiagnosticsInfo info in DiagnositcsContext.GetDiagnosticsInfos()) infos++;
+                        run.Note("liveDiagnosticsInfos", infos);
+                    }
                 }
                 if (!checkedWorkload)
                 {
