@@ -30,6 +30,7 @@ namespace Layer1Perf
         // With GC disabled the heap only grows; past this size the run is aborted (and counted as an error) instead of exhausting the PC.
         long heapLimitBytes;
         bool batchNoted;
+        bool emptySpawn;
 
         public void Configure(GameObject one, GameObject many, LadderSpawner spawner, LifetimeScope parent)
         {
@@ -61,6 +62,12 @@ namespace Layer1Perf
                 throw new ArgumentException("--layer1-gc must be normal or disabled.");
             if ((idle > 0 || registrationCount > 0) && stage != "P2")
                 throw new ArgumentException("--layer1-idle and --layer1-regs apply to P2 only.");
+            // Validity checks of the timing itself (claude-0045): empty = a Spawn that creates nothing (the floor of the timed region),
+            // pad=K adds a busy-wait of K microseconds inside the timed region (does the measurement recover a known increment?).
+            int pad = Layer1Run.IntArg("pad", 0);
+            emptySpawn = Layer1Run.Arg("empty") == "1";
+            if (emptySpawn && stage != "P0")
+                throw new ArgumentException("--layer1-empty applies to P0 only.");
             if (gcMode == "disabled") heapLimitBytes = Layer1Run.IntArg("gc-limit-mb", 10240) * 1024L * 1024L;
             bool high = repeat == "high";
             template = parts == 1 ? template1 : template32;
@@ -68,7 +75,12 @@ namespace Layer1Perf
             using (run = new Layer1Run(checked(n * (high ? frames : 1))))
             {
                 Func<Lease> spawn = null;
-                try { spawn = Setup(stage, n, parts); }
+                try
+                {
+                    spawn = Setup(stage, n, parts);
+                    if (emptySpawn) spawn = () => default;
+                    if (pad > 0) spawn = Padded(spawn, pad);
+                }
                 catch (Exception error) { run.Error(error.ToString()); }
                 if (spawn != null)
                 {
@@ -77,6 +89,10 @@ namespace Layer1Perf
                         for (int i = 0; i < idle; i++) idleScopes.Add(parent.CreateChild(RegisterPayload, "Ladder idle"));
                     }
                     catch (Exception error) { run.Error(error.ToString()); }
+                    run.Note("stopwatchFrequency", Stopwatch.Frequency);
+                    run.Note("stopwatchHighResolution", Stopwatch.IsHighResolution ? 1 : 0);
+                    run.Note("padMicroseconds", pad);
+                    run.Note("emptySpawn", emptySpawn ? 1 : 0);
                     run.Note("gcDisabled", gcMode == "disabled" ? 1 : 0);
                     run.Note("idleScopes", idleScopes.Count);
                     run.Note("extraRegistrations", registrationCount);
@@ -98,7 +114,12 @@ namespace Layer1Perf
                 if (gcMode == "disabled") GarbageCollector.GCMode = GarbageCollector.Mode.Enabled;
                 pool?.Clear();
                 var workload = new Dictionary<string, int>();
-                if (completedCount > 0)
+                if (completedCount > 0 && emptySpawn)
+                {
+                    // Nothing was created; do not report ladder objects that do not exist.
+                    workload["EmptySpawn"] = completedCount;
+                }
+                else if (completedCount > 0)
                 {
                     workload["LadderInstance"] = completedCount;
                     workload["LadderPart"] = completedCount * parts;
@@ -143,6 +164,17 @@ namespace Layer1Perf
             }
         }
 
+        static Func<Lease> Padded(Func<Lease> inner, int microseconds)
+        {
+            long ticks = microseconds * Stopwatch.Frequency / 1_000_000;
+            return () =>
+            {
+                long end = Stopwatch.GetTimestamp() + ticks;
+                while (Stopwatch.GetTimestamp() < end) { }
+                return inner();
+            };
+        }
+
         void RegisterPayload(IContainerBuilder builder)
         {
             builder.RegisterInstance(payload);
@@ -165,6 +197,8 @@ namespace Layer1Perf
             {
                 bool record = measured && !batchNoted;
                 long heapBefore = record ? GC.GetTotalMemory(false) : 0;
+                // Unity's own clock, to compare the sum of the Stopwatch intervals with the wall time of the whole batch.
+                double wallStart = record ? Time.realtimeSinceStartupAsDouble : 0;
                 for (; count < leases.Length; count++)
                 {
                     long before = run.Bytes();
@@ -183,6 +217,7 @@ namespace Layer1Perf
                 if (record)
                 {
                     batchNoted = true;
+                    run.Note("batchWallNs", (long)((Time.realtimeSinceStartupAsDouble - wallStart) * 1e9));
                     // Heap growth over one batch is the allocation of the whole batch when GC is disabled; the diagnostics count
                     // shows whether the idle/regs knobs reached the collectors (VContainer keeps one collector per live scope).
                     run.Note("heapGrowthBytes", GC.GetTotalMemory(false) - heapBefore);
@@ -193,7 +228,7 @@ namespace Layer1Perf
                         run.Note("liveDiagnosticsInfos", infos);
                     }
                 }
-                if (!checkedWorkload)
+                if (!checkedWorkload && !emptySpawn)
                 {
                     foreach (Lease lease in leases)
                     {
@@ -224,7 +259,7 @@ namespace Layer1Perf
                         if (lease.Events != null) lease.Events.End.OnNext(new EndRequest());
                         else if (lease.Scope) lease.Scope.Dispose();
                         else if (pool != null) pool.Release(lease.Object);
-                        else Destroy(lease.Object);
+                        else if (lease.Object) Destroy(lease.Object);
                     }
                     catch (Exception error) { run.Error(error.ToString()); }
                     leases[i] = default;

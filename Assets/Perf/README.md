@@ -30,3 +30,12 @@ PC のスモークで、P2〜P4 に全パーツが注入されること、P4 が
 | `--layer1-regs M` | P2 のスコープごとに追加の登録を M 個足す。登録数を、Resolve 数(部品数 P)と独立に変える |
 
 結果の JSON には `extra` が付く(この追加の分だけ。元の行列の集計は見ない): `gcDisabled`、`idleScopes`、`extraRegistrations`、計測バッチ 1 回のマネージドヒープの増加 `heapGrowthBytes`(GC 無効の走行では 1 バッチの割当の合計)、診断 on のときバッチ直後に生きている診断情報(`RegisterInfo`)の数 `liveDiagnosticsInfos`(idle・regs が診断のコレクターに届いたかの確認)。`idle`・`regs` は P2 のみ。
+
+### 計時の妥当性テスト用の引数
+
+| 引数 | 内容 |
+|---|---|
+| `--layer1-empty 1` | P0 のみ。何も生成しない Spawn(`default` の Lease)。計時の枠そのものの下限と刻みを測る |
+| `--layer1-pad K` | Spawn の中で K µs の busy-wait を足す。測定値が足した分だけ増えるかを見る |
+
+`extra` に `stopwatchFrequency`、`stopwatchHighResolution`、`padMicroseconds`、`emptySpawn`、`batchWallNs`(Unity の `Time.realtimeSinceStartupAsDouble` で測ったバッチ全体の実時間。各 Spawn の Stopwatch の合計との照合用)を残す。
