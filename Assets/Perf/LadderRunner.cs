@@ -267,7 +267,7 @@ namespace Layer1Perf
             }
         }
 
-        [Preserve]
+        [UnityEngine.Scripting.Preserve]
         sealed class LadderFiller { }
 
         readonly struct Lease
