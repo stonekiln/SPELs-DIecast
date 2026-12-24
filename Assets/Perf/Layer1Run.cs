@@ -20,6 +20,7 @@ namespace Layer1Perf
         readonly List<(long ns, long gc)> samples;
         readonly List<float> frameMs = new(3000);
         readonly List<string> errors = new();
+        readonly List<(string name, long value)> notes = new();
         readonly ProfilerRecorder[] recorders;
         readonly bool gcTrack;
         ProfilerRecorder frameGcBytes, frameGcCount;
@@ -79,6 +80,9 @@ namespace Layer1Perf
         public long Bytes() => GcAvailable ? GC.GetAllocatedBytesForCurrentThread() : -1;
         public void Error(string message) => errors.Add(message);
 
+        // Follow-up values (claude-0045) written under "extra"; the analysis of the original matrix ignores them.
+        public void Note(string name, long value) => notes.Add((name, value));
+
         public void Spawn(long ticks, long bytes, bool first, bool measured = true)
         {
             long ns = (long)Math.Round(ticks * (1e9 / Stopwatch.Frequency));
@@ -137,14 +141,18 @@ namespace Layer1Perf
                 Error("Unavailable or incomplete frame GC counters.");
             string output = Arg("out");
             Directory.CreateDirectory(output);
+            // A follow-up variant (gc/idle/regs) gets its own result file; the original matrix has no variant.
+            string variant = Arg("variant");
+            string suffix = string.IsNullOrEmpty(variant) ? "" : "-" + variant;
             string file = Path.Combine(output,
-                $"{measurement}_{version}_{diag}_{stage}_N{N(n, "x")}_R{r ?? "x"}_P{N(p, "x")}_run{run}.json");
+                $"{measurement}_{version}_{diag}_{stage}_N{N(n, "x")}_R{r ?? "x"}_P{N(p, "x")}{suffix}_run{run}.json");
             string temp = file + ".tmp";
             using (var writer = new StreamWriter(temp, false, new UTF8Encoding(false)))
             {
                 writer.Write("{\"schema\":\"layer1-result/1\",\"measurement\":" + Q(measurement) + ",\"mode\":" + Q(mode));
                 writer.Write(",\"condition\":{\"version\":" + Q(version) + ",\"diagnostics\":" + Q(diag) + ",\"stage\":" +
-                    Q(stage) + ",\"n\":" + N(n) + ",\"r\":" + Q(r) + ",\"p\":" + N(p) + ",\"run\":" + N(run) + "}");
+                    Q(stage) + ",\"n\":" + N(n) + ",\"r\":" + Q(r) + ",\"p\":" + N(p) + ",\"run\":" + N(run) +
+                    ",\"variant\":" + Q(variant) + "}");
                 WriteEnvironment(writer, diag == "na" ? "null" : actualDiagnostics ? "true" : "false");
                 writer.Write(",\"cold\":");
                 writer.Write(cold.HasValue ? "{\"ns\":" + N(cold.Value.ns) + ",\"gcBytes\":" + Gc(cold.Value.gc) + "}" : "null");
@@ -163,6 +171,10 @@ namespace Layer1Perf
                     writer.Write(",\"gcFrames\":{\"unit\":\"whole-frame\",\"bytes\":[" +
                         string.Join(",", gcFrameBytes.Select(Gc)) + "],\"count\":[" +
                         string.Join(",", gcFrameCounts.Select(Gc)) + "]}");
+                }
+                if (notes.Count > 0)
+                {
+                    writer.Write(",\"extra\":{" + string.Join(",", notes.Select(note => Q(note.name) + ":" + N(note.value))) + "}");
                 }
                 writer.Write(",\"errors\":[" + string.Join(",", errors.Select(Q)) + "]}\n");
             }
