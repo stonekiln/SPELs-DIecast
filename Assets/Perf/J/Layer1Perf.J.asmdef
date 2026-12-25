@@ -1,0 +1,19 @@
+{
+    "name": "Layer1Perf.J",
+    "rootNamespace": "Layer1Perf.J",
+    "references": [
+        "Layer1Perf",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "LAYER1_PERF"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

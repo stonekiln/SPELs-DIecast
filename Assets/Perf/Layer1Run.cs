@@ -19,6 +19,8 @@ namespace Layer1Perf
         readonly DateTimeOffset started = DateTimeOffset.Now;
         readonly List<(long ns, long gc)> samples;
         readonly List<float> frameMs = new(3000);
+        // 先行 B6: 使用の終わり（End → プールへ返却・再 Injection、または破棄）1 回ごとの時間と割当。--layer1-segments 1 のときだけ入る。
+        readonly List<(long ns, long gc)> ends = new();
         readonly List<string> errors = new();
         readonly List<(string name, long value)> notes = new();
         readonly ProfilerRecorder[] recorders;
@@ -90,6 +92,8 @@ namespace Layer1Perf
             else if (measured) samples.Add((ns, bytes));
         }
 
+        public void End(long ticks, long bytes) => ends.Add(((long)Math.Round(ticks * (1e9 / Stopwatch.Frequency)), bytes));
+
         public void Frame(float delta, bool measured)
         {
             if (measured) frameMs.Add(delta * 1000f);
@@ -160,7 +164,13 @@ namespace Layer1Perf
                 WriteSamples(writer, false);
                 writer.Write("],\"gcBytes\":[");
                 WriteSamples(writer, true);
-                writer.Write("]},\"frames\":{\"warmup\":" + N(warmup) + ",\"measured\":" + N(frameMs.Count) + ",\"frameMs\":[");
+                writer.Write("]}");
+                if (ends.Count > 0)
+                {
+                    writer.Write(",\"ends\":{\"ns\":[" + string.Join(",", ends.Select(e => N(e.ns))) + "],\"gcBytes\":[" +
+                        string.Join(",", ends.Select(e => Gc(e.gc))) + "]}");
+                }
+                writer.Write(",\"frames\":{\"warmup\":" + N(warmup) + ",\"measured\":" + N(frameMs.Count) + ",\"frameMs\":[");
                 writer.Write(string.Join(",", frameMs.Select(value => value.ToString("R", CultureInfo.InvariantCulture))));
                 writer.Write("]},\"objects\":{\"total\":" + N(objects.Values.Sum()) + ",\"byName\":{");
                 writer.Write(string.Join(",", objects.Select(pair => Q(pair.Key) + ":" + N(pair.Value))));
