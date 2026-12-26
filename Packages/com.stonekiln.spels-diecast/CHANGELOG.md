@@ -2,6 +2,17 @@
 
 正式版（1.0.0 以降）の変更履歴です。正式版前の変更は [0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。
 
+## 1.1.4
+
+**個体生成の費用を減らし、依存の VContainer を 1.19.0 に上げた版です。** 公開 API と保存形式（5）は 1.1.3 のままで、再生成もコードの修正も要りません。
+
+- **呼び出しの段を減らした。** VContainer の診断（Enable Diagnostics）が on のとき、登録ごとに集めるスタックトレースの費用は、呼び出しが深いほど大きくなる。`Factory` の呼び出し（引数の入れ物の貸し戻しと Profiler マーカーの位置）と、使用開始の完了通知（`Subscribe(Action)` と `AsObservable()`）の内部を組み直し、段を減らした。購読した順に 1 回だけ呼ぶこと、途中の End や失敗で後続を呼ばないこと、例外が開始処理に戻ることは変わらない。
+- **依存の VContainer を 1.18.0 から 1.19.0 に上げた。** プロジェクトの `manifest.json` に `jp.hadashikick.vcontainer` を直接書いている場合は、1.19.0 に揃える。
+- **ビルドの警告を足した（`SPELS0098`）。** VContainer の診断が on のまま、Development Build でない Player をビルドすると、Console に警告を出す。設定は変えず、ビルドも止めない。
+- **Play Mode のテストのたびに空の Catalog と Scene Data が残る不具合を直した。** Unity のテスト用の一時シーン（`InitTestScene<GUID>.unity`）には作らない。これまでに作られたものは自動では消さない。
+
+**確認の範囲。** Unity 6000.3.5f2 で、EditMode と PlayMode のテスト、Input System を入れたプロジェクトでのコンパイル、Release（IL2CPP）のビルドで確認した。
+
 ## 1.1.3
 
 **1.1.2 のコンパイルエラーを直す版です。** Input System（`com.unity.inputsystem`）が入っているプロジェクトでは、1.1.2 はコンパイルできません（`'SpelsMessage' is inaccessible due to its protection level`、`CS0122`）。Input System を使っていないプロジェクトには影響しません。**1.1.2 を使っている場合は、1.1.3 に上げてください。** 公開 API・保存形式（5）・実行時の挙動は変わらず、再生成は要りません。
