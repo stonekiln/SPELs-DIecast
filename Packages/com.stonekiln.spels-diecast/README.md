@@ -116,6 +116,14 @@ Import the **Basic** sample from the package's Samples in Package Manager and fo
 - Events are `record`s. `DIecast.Runtime` defines `System.Runtime.CompilerServices.IsExternalInit` publicly, so assemblies that reference it do not need their own copy.
 - Messages and Editor UI are English. Japanese explanations of each message ID are on the Reference site's [errors](https://stonekiln.github.io/SPELs-DIecast_Reference/errors) page.
 
+### Diagnostics: off by default in Players
+
+VContainer's diagnostics (**Enable Diagnostics** in `VContainerSettings`) record a stack trace for every registration so the Diagnostics window can show them. It is a development aid, and it costs time in every scope SPELs-DIecast creates: in our Release (IL2CPP) measurements the cost grew in proportion to the number of registrations, at about 60 µs per registration (the value depends on your machine and project).
+
+- Leave **Enable Diagnostics** off for builds you ship. A new `VContainerSettings` has it off.
+- Nothing turns it off for you when you build. If it is on and the build is not a **Development Build**, SPELs-DIecast writes a warning (`SPELS0098`) to the Console during the build. It only tells you: your settings are not changed and the build continues.
+- Turn it on only while you use the Diagnostics window, and check the Development Build box if you profile a Player with it on.
+
 ### Documentation
 
 Concepts, each feature, the API and migration notes are on the **[Reference site](https://stonekiln.github.io/SPELs-DIecast_Reference/)**. For AI tools, a single-file version is available as [llms-full.txt](https://stonekiln.github.io/SPELs-DIecast_Reference/llms-full.txt). The Reference's main text is currently in Japanese, with an English portal; a full English translation is planned.
@@ -235,6 +243,14 @@ Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同
 - VContainer の `VContainerSettings` の Root Lifetime Scope に、SPELs-DIecast の `RootLifetimeScope` を設定しないでください。設定されていると検証が止まります。
 - イベントは `record` で定義します。`DIecast.Runtime` が `System.Runtime.CompilerServices.IsExternalInit` を公開で定義しているので、`DIecast.Runtime` を参照するアセンブリは自前で定義する必要がありません。
 - メッセージと Editor の画面の文言は英語です。各 ID の日本語の解説は、リファレンスサイトの [errors](https://stonekiln.github.io/SPELs-DIecast_Reference/errors) にあります。
+
+### 診断は Player では off が標準
+
+VContainer の診断（`VContainerSettings` の **Enable Diagnostics**）は、診断ウィンドウに表示するために、登録ごとにスタックトレースを集めます。開発中に使う機能で、SPELs-DIecast が作るスコープごとに時間がかかります。このプロジェクトの Release（IL2CPP）の測定では、時間は登録数に比例し、登録 1 個あたり約 60 µs でした（値は環境とプロジェクトで変わります）。
+
+- 配布するビルドでは **Enable Diagnostics** を off にしておいてください。新しく作った `VContainerSettings` は off です。
+- ビルドのときに自動で off にはなりません。on のまま **Development Build でない**ビルドをすると、SPELs-DIecast がビルド中に Console へ警告（`SPELS0098`）を出します。知らせるだけで、設定は変えず、ビルドも止めません。
+- on にするのは診断ウィンドウを使うあいだだけにしてください。on のままで Player を計測するときは、Development Build にチェックを入れます。
 
 ### ドキュメント
 
