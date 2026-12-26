@@ -1,4 +1,5 @@
 using DIecast.Lifetimes.Pooling.Storage;
+using DIecast.Lifetimes.Profiling;
 using DIecast.Scopes;
 using System;
 using UnityEngine;
@@ -27,11 +28,15 @@ namespace DIecast.Lifetimes.Pooling
             owner.TrackPool(this);
         }
 
+        // Spawn のマーカーはここにある（呼び出し側のラムダで包むと、登録・使用開始までの呼び出しの段が1つ増える）。
         internal IObjectResolver Rent(LifetimeArguments arguments)
         {
-            if (disposed || !owner || !owner.AcceptsSpawning)
-                throw new InvalidOperationException(SpelsMessage.Format(14, "Cannot spawn because the owner Lifetime has already ended."));
-            return storage.Rent(arguments).Container;
+            using (LifetimeMarkers.Spawn.Auto())
+            {
+                if (disposed || !owner || !owner.AcceptsSpawning)
+                    throw new InvalidOperationException(SpelsMessage.Format(14, "Cannot spawn because the owner Lifetime has already ended."));
+                return storage.Rent(arguments).Container;
+            }
         }
 
         internal bool Return(LifetimeObject scope) => !disposed && owner && owner.IsUsable && storage.Return(scope);

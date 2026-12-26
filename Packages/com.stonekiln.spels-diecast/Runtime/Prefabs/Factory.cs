@@ -31,45 +31,95 @@ namespace DIecast.Prefabs
     internal static class FactoryDelegates
     {
         // 引数の入れ物は束縛時に1つ作って使い回す（SharedArguments）。呼び出しごとの辞書と入れ物の割当を省く。
+        // 貸出・返却はラムダ自身が行う（try/finally で必ず返す）。貸出先を内側で呼ぶメソッドを挟むと、登録・使用開始までの呼び出しの段が増える。
+        // Func の結果の Resolve は、入れ物を返したあとに行う（Resolve が同じ Factory を再び呼んでも、共有の入れ物を使える）。
         internal static Action ForAction(Func<LifetimeArguments, IObjectResolver> acquire)
         {
             SharedArguments shared = new();
-            return () => shared.Acquire(acquire);
+            return () =>
+            {
+                LifetimeArguments arguments = shared.Borrow();
+                try { acquire(arguments); }
+                finally { shared.Return(arguments); }
+            };
         }
         internal static Func<TResult> ForFunc<TResult>(Func<LifetimeArguments, IObjectResolver> acquire)
         {
             SharedArguments shared = new();
-            return () => FactoryResult.Resolve<TResult>(shared.Acquire(acquire));
+            return () =>
+            {
+                LifetimeArguments arguments = shared.Borrow();
+                IObjectResolver container;
+                try { container = acquire(arguments); }
+                finally { shared.Return(arguments); }
+                return FactoryResult.Resolve<TResult>(container);
+            };
         }
         internal static Action<T1> ForAction<T1>(Func<LifetimeArguments, IObjectResolver> acquire)
         {
             SharedArguments<T1> shared = new();
-            return argument1 => shared.Acquire(acquire, argument1);
+            return argument1 =>
+            {
+                LifetimeArguments arguments = shared.Borrow(argument1);
+                try { acquire(arguments); }
+                finally { shared.Return(arguments); }
+            };
         }
         internal static Func<T1, TResult> ForFunc<T1, TResult>(Func<LifetimeArguments, IObjectResolver> acquire)
         {
             SharedArguments<T1> shared = new();
-            return argument1 => FactoryResult.Resolve<TResult>(shared.Acquire(acquire, argument1));
+            return argument1 =>
+            {
+                LifetimeArguments arguments = shared.Borrow(argument1);
+                IObjectResolver container;
+                try { container = acquire(arguments); }
+                finally { shared.Return(arguments); }
+                return FactoryResult.Resolve<TResult>(container);
+            };
         }
         internal static Action<T1, T2> ForAction<T1, T2>(Func<LifetimeArguments, IObjectResolver> acquire)
         {
             SharedArguments<T1, T2> shared = new();
-            return (argument1, argument2) => shared.Acquire(acquire, argument1, argument2);
+            return (argument1, argument2) =>
+            {
+                LifetimeArguments arguments = shared.Borrow(argument1, argument2);
+                try { acquire(arguments); }
+                finally { shared.Return(arguments); }
+            };
         }
         internal static Func<T1, T2, TResult> ForFunc<T1, T2, TResult>(Func<LifetimeArguments, IObjectResolver> acquire)
         {
             SharedArguments<T1, T2> shared = new();
-            return (argument1, argument2) => FactoryResult.Resolve<TResult>(shared.Acquire(acquire, argument1, argument2));
+            return (argument1, argument2) =>
+            {
+                LifetimeArguments arguments = shared.Borrow(argument1, argument2);
+                IObjectResolver container;
+                try { container = acquire(arguments); }
+                finally { shared.Return(arguments); }
+                return FactoryResult.Resolve<TResult>(container);
+            };
         }
         internal static Action<T1, T2, T3> ForAction<T1, T2, T3>(Func<LifetimeArguments, IObjectResolver> acquire)
         {
             SharedArguments<T1, T2, T3> shared = new();
-            return (argument1, argument2, argument3) => shared.Acquire(acquire, argument1, argument2, argument3);
+            return (argument1, argument2, argument3) =>
+            {
+                LifetimeArguments arguments = shared.Borrow(argument1, argument2, argument3);
+                try { acquire(arguments); }
+                finally { shared.Return(arguments); }
+            };
         }
         internal static Func<T1, T2, T3, TResult> ForFunc<T1, T2, T3, TResult>(Func<LifetimeArguments, IObjectResolver> acquire)
         {
             SharedArguments<T1, T2, T3> shared = new();
-            return (argument1, argument2, argument3) => FactoryResult.Resolve<TResult>(shared.Acquire(acquire, argument1, argument2, argument3));
+            return (argument1, argument2, argument3) =>
+            {
+                LifetimeArguments arguments = shared.Borrow(argument1, argument2, argument3);
+                IObjectResolver container;
+                try { container = acquire(arguments); }
+                finally { shared.Return(arguments); }
+                return FactoryResult.Resolve<TResult>(container);
+            };
         }
     }
 
