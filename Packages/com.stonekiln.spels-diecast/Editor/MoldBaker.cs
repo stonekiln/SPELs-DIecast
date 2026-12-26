@@ -524,6 +524,11 @@ namespace DIecast.Editor
                     if (!scene.isLoaded) continue;
                     if (!string.IsNullOrEmpty(scene.path))
                     {
+                        // 部品も置いた Mold も無く、まだ Scene Data もないシーンは、Catalog も Scene Data も作らない。
+                        // Play Mode に入るたびにここを通るので、Unity のテスト用の一時シーン（InitTestScene<GUID>.unity）にも
+                        // 空の Catalog が作られ、シーンが消えたあとも毎回別の名前で残っていた。
+                        // ビルドは PrepareBuild が、渡されたシーン全部に Catalog を作るので、ここだけの判定にしている。
+                        if (IsWithoutSpelsContent(scene)) continue;
                         prefabs ??= LoadPrefabs(index);
                         BakeScene(scene, prefabs, argumentsByPath, validatedTypes);
                     }
@@ -538,6 +543,21 @@ namespace DIecast.Editor
             }
             finally { Baking = false; }
         }
+
+        // 保存済みのシーンのうち、SPELs が扱う対象が何もないもの（置いた Mold も、SPELs の部品も無く、過去の Scene Data もない）。
+        // Unity のテスト用の一時シーンは、テストの実行役の MonoBehaviour（PlaymodeTestsController）だけを持つので、MonoBehaviour の有無では判定できない。
+        // Missing Script は、Bake が止めるべきエラーなので「対象あり」とする。
+        static bool IsWithoutSpelsContent(Scene scene)
+        {
+            MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements);
+            if (placements.Length != 0 || components.Any(component => !component || IsSpelsComponent(component))) return false;
+            return !scene.GetRootGameObjects().Any(root => !IsDontSave(root) && root.GetComponent<MoldSceneBootstrap>());
+        }
+
+        // MoldMetadata.EditorBake が参加者として分けて持つ型と、Mold を参照するフィールド（Factory）を持つ部品。
+        static bool IsSpelsComponent(MonoBehaviour component)
+            => component is ILifetimeSpawner or IInjectable or IViewUpdatable or IViewBindable or IUsageSubscriber or IReleasable
+                || Fields(component.GetType()).Any(field => field.GetCustomAttribute<MoldAttribute>() != null);
 
         internal static void RefreshPrefabs()
         {

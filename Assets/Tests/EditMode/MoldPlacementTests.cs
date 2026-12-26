@@ -82,6 +82,45 @@ namespace DIecast.Editor
             Assert.That(metadata.PlacedMolds[1].Parent, Is.SameAs(parent.GetComponent<MoldMetadata>()));
         }
 
+        // Play Mode に入るたびに開いているシーンを Bake するので、Unity のテスト用の一時シーンのように中身が空のシーンに、
+        // 毎回別の名前の空の Catalog と Scene Data を作らない。
+        [Test]
+        public void RebuildOpenScenesLeavesASceneWithoutSpelsContentAlone()
+        {
+            string scenePath = sceneFolder + "/Empty.unity";
+            Assert.That(EditorSceneManager.SaveScene(scene, scenePath), Is.True);
+            catalogPath = MoldBaker.GeneratedRoot + "/Catalog_" + AssetDatabase.AssetPathToGUID(scenePath) + ".asset";
+            MoldBaker.RebuildOpenScenes();
+            Assert.That(AssetDatabase.LoadMainAssetAtPath(catalogPath), Is.Null, "空のシーンに Catalog が作られた");
+            Assert.That(scene.GetRootGameObjects().Any(root => root.GetComponent<MoldSceneBootstrap>()), Is.False, "空のシーンに Scene Data が作られた");
+        }
+
+        [Test]
+        public void RebuildOpenScenesLeavesASceneWithOnlyUnrelatedComponentsAlone()
+        {
+            // Unity のテスト用の一時シーンと同じく、SPELs と関係のない MonoBehaviour だけがあるシーン。
+            new GameObject("Unrelated").AddComponent<UnrelatedBehaviour>();
+            string scenePath = sceneFolder + "/Unrelated.unity";
+            Assert.That(EditorSceneManager.SaveScene(scene, scenePath), Is.True);
+            catalogPath = MoldBaker.GeneratedRoot + "/Catalog_" + AssetDatabase.AssetPathToGUID(scenePath) + ".asset";
+            MoldBaker.RebuildOpenScenes();
+            Assert.That(AssetDatabase.LoadMainAssetAtPath(catalogPath), Is.Null);
+        }
+
+        public sealed class UnrelatedBehaviour : MonoBehaviour { }
+
+        [Test]
+        public void RebuildOpenScenesStillBakesASceneWithAPlacedMold()
+        {
+            Instantiate(MakePrefab(prefabFolder, "Mold", typeof(NoArgumentsScope)));
+            string scenePath = sceneFolder + "/Placed.unity";
+            Assert.That(EditorSceneManager.SaveScene(scene, scenePath), Is.True);
+            catalogPath = MoldBaker.GeneratedRoot + "/Catalog_" + AssetDatabase.AssetPathToGUID(scenePath) + ".asset";
+            MoldBaker.RebuildOpenScenes();
+            Assert.That(AssetDatabase.LoadMainAssetAtPath(catalogPath), Is.Not.Null);
+            Assert.That(scene.GetRootGameObjects().Any(root => root.GetComponent<MoldSceneBootstrap>()), Is.True);
+        }
+
         [Test]
         public void BuildKeepsPlacementsAfterPrefabLinksAndEditorOnlyObjectsAreStripped()
         {
