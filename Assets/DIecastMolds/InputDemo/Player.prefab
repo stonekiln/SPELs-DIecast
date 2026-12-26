@@ -71,8 +71,9 @@ MonoBehaviour:
   bindings:
   - owner: {fileID: 5867939065409231096}
     fieldName: menuFactory
-    factoryType: DIecast.Prefabs.Factory`1[[DIecast.Tests.InputSample.InputDemoMenu,
+    factoryType: DIecast.Prefabs.Factory`1[[System.Func`1[[DIecast.Tests.InputSample.InputDemoMenu,
       DIecast.Tests.InputSample, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]],
+      mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]],
       DIecast.Runtime, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
     path: InputDemo/Menu
     ownerName: InputDemoPlayer

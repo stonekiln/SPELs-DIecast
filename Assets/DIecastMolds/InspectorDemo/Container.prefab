@@ -73,8 +73,9 @@ MonoBehaviour:
   bindings:
   - owner: {fileID: 1003}
     fieldName: itemFactory
-    factoryType: DIecast.Prefabs.ActionFactory`1[[DIecast.Tests.Fixtures.MoldInspector.MoldInspectorDemoLabel,
+    factoryType: DIecast.Prefabs.Factory`1[[System.Action`1[[DIecast.Tests.Fixtures.MoldInspector.MoldInspectorDemoLabel,
       DIecast.Tests.Fixtures, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]],
+      mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]],
       DIecast.Runtime, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
     path: InspectorDemo/Item
     ownerName: MoldInspectorDemoSpawner
