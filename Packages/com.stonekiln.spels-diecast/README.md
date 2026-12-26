@@ -31,7 +31,7 @@ This package is in active development, **and further feature additions and chang
 ### Requirements
 
 - Unity 6000.3 or later
-- VContainer 1.18.0 (`jp.hadashikick.vcontainer`)
+- VContainer 1.19.0 (`jp.hadashikick.vcontainer`)
 - R3 1.3.1 (`org.nuget.r3`)
 
 The library itself does not use R3.Unity (`com.cysharp.r3`). If your own code uses operators that depend on Unity time or frames, such as `Observable.Interval`, install `com.cysharp.r3` as well.
@@ -151,7 +151,7 @@ VContainer（DI）と R3（イベント）の上に、Unity の個体ごとの�
 ### 要件
 
 - Unity 6000.3 以降
-- VContainer 1.18.0（`jp.hadashikick.vcontainer`）
+- VContainer 1.19.0（`jp.hadashikick.vcontainer`）
 - R3 1.3.1（`org.nuget.r3`）
 
 ライブラリ自体は R3.Unity（`com.cysharp.r3`）を使いません。ただし、`Observable.Interval` のように Unity の時間・フレームを基準にする演算子をあなたのコードで使うなら、`com.cysharp.r3` も入れてください。
