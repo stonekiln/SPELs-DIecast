@@ -37,6 +37,9 @@ namespace DIecast.Lifetimes.Lifecycle
         bool began;
         bool injected;
 
+        /// <summary>注入の途中の部品。注入中に失敗したら、その部品を指したまま残るので、失敗した場所を知らせるのに使う。</summary>
+        internal IInjectable Injecting { get; private set; }
+
         public LifecycleState State { get; private set; }
 
         public LifecycleRunner(IEnumerable<object> participants, LifecycleEventHub events,
@@ -75,22 +78,29 @@ namespace DIecast.Lifetimes.Lifecycle
             began = running = true;
             State = LifecycleState.Starting;
             startFailure = null;
+            LifetimeStatistics.RecordStarted();
             try
             {
                 failStartingSpawn = failStart;
                 using var injection = new CompletionPhase(canContinue, failStart);
                 activeResolver = resolver.WithLifecycleEvents(usageEvents, injection);
-                IInjectable[] injectables = participants.Injectables;
-                for (int index = 0; index < injectables.Length; index++)
+                using (LifetimeMarkers.Injection.Auto())
                 {
-                    if (endRequested) break;
-                    injectables[index].Injection(activeResolver);
+                    IInjectable[] injectables = participants.Injectables;
+                    for (int index = 0; index < injectables.Length; index++)
+                    {
+                        if (endRequested) break;
+                        Injecting = injectables[index];
+                        Injecting.Injection(activeResolver);
+                    }
+                    Injecting = null;
+                    injected = !endRequested;
+                    injection.Publish();
                 }
-                injected = !endRequested;
-                injection.Publish();
 
                 if (!endRequested && participants.Views.Length != 0)
                 {
+                    using var marker = LifetimeMarkers.UpdateView.Auto();
                     using var view = new CompletionPhase(canContinue, failStart);
                     var context = new ViewContext(view);
                     IViewUpdatable[] views = participants.Views;
@@ -103,6 +113,7 @@ namespace DIecast.Lifetimes.Lifecycle
                 }
                 if (!endRequested && participants.Subscribers.Length != 0)
                 {
+                    using var marker = LifetimeMarkers.Subscribe.Auto();
                     using var subscribed = new CompletionPhase(canContinue, failStart);
                     var context = new SubscriptionContext(usage, subscribed);
                     IUsageSubscriber[] subscribers = participants.Subscribers;
@@ -117,7 +128,7 @@ namespace DIecast.Lifetimes.Lifecycle
                 if (!endRequested)
                 {
                     subscriptionsReady = true;
-                    show?.Invoke();
+                    using (LifetimeMarkers.Show.Auto()) show?.Invoke();
                     if (!endRequested) State = LifecycleState.Active;
                 }
             }
@@ -219,6 +230,7 @@ namespace DIecast.Lifetimes.Lifecycle
         {
             if (!began) return;
             State = LifecycleState.Releasing;
+            LifetimeStatistics.RecordEnded();
             // 失敗は稀なので、一覧は最初の失敗のときに作る。各処理は順番を変えず、失敗しても残りを続ける。
             List<Exception> failures = null;
             Attempt(beforeRelease, ref failures);

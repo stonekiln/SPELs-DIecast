@@ -35,6 +35,7 @@ namespace DIecast.Scopes
         bool closed;
         bool destroyScheduled;
         bool finalized;
+        bool isDestructionRecorded;
         LifecycleRunner lifecycle;
         public IReadOnlyList<GameObject> ChildObjects => ownership.Objects;
         internal bool IsInitialized => lifecycle?.State == LifecycleState.Active;
@@ -101,7 +102,9 @@ namespace DIecast.Scopes
             }
         }
 
+        /// <summary>このスコープのサービスを登録する。コンテナを構築するときに、個体ごとに1回呼ばれる。</summary>
         protected abstract void Install(ContainerInstaller installer);
+        /// <summary>このスコープの部品（Mold の中の MonoBehaviour）を登録する。コンテナを構築するときに、個体ごとに1回呼ばれる。</summary>
         protected abstract void Register(ComponentRegister register);
 
         protected sealed override void Configure(IContainerBuilder builder)
@@ -129,6 +132,7 @@ namespace DIecast.Scopes
                 if (component) ((ILifetimeSpawner)component).SpawnConfigure(new(component, this, metadata));
             }
 
+            LifetimeStatistics.RecordCreated();
             lifecycle = new LifecycleRunner(scopeKind == ScopeKind.SceneRoot ? LifecycleParticipants.From(Array.Empty<object>()) : metadata.Participants,
                 container.Resolve<LifecycleEventHub>(),
                 () => ownership.SetVisible(true), () => ownership.SetVisible(false), ScheduleDestroy,
@@ -143,8 +147,31 @@ namespace DIecast.Scopes
                 if (!IsUsable) throw new ObjectDisposedException(GetType().Name);
                 arguments.Replace(next);
                 if (model && model.transform.parent != modelParent) model.transform.SetParent(modelParent, false);
-                lifecycle.Run(new InjectableResolver(Container));
+                try { lifecycle.Run(new InjectableResolver(Container)); }
+                catch (VContainerException exception) when (ReportUnresolved(exception)) { throw; }
                 if (!IsInitialized) throw new InvalidOperationException(SpelsMessage.Format(24, $"{GetType().Name}: Starting use did not finish."));
+            }
+        }
+
+        // VContainer の例外は「どの型か」しか言わないので、「どの Mold の、どの部品が求めたか」を、部品を選べる形で先に出す。
+        // 例外の型と発生位置は利用者のコードが頼りうるので、包まずそのまま通す（常に false を返し、catch の本体には入らない）。
+        bool ReportUnresolved(VContainerException exception)
+        {
+            if (lifecycle.Injecting is MonoBehaviour component && component)
+                Debug.LogWarning(SpelsMessage.Format(111, metadata.name + ": " + component.name + ": " + component.GetType().Name + " could not be injected because "
+                    + (exception.InvalidType?.FullName ?? "a type") + " could not be resolved in " + GetType().Name + " or its parents. Register it in the Install method of the scope that should own it, "
+                    + "or check that this Mold is spawned under the parent you expect."), component);
+            return false;
+        }
+
+        internal ScopeSnapshot CaptureSnapshot(int parentIndex)
+            => new(parentIndex, GetType(), scopeKind == ScopeKind.SceneRoot || !metadata ? string.Empty : metadata.name, lifecycle?.State ?? LifecycleState.Created, gameObject);
+
+        internal void CapturePools(int scopeIndex, List<PoolSnapshot> results)
+        {
+            foreach (LifetimePool pool in pools)
+            {
+                if (pool) results.Add(pool.CaptureSnapshot(scopeIndex));
             }
         }
 
@@ -224,6 +251,12 @@ namespace DIecast.Scopes
 
         void NotifyDestroyed()
         {
+            // OnDestroy と明示の破棄の両方から呼ばれる。構築を終えたスコープだけを、1回だけ数える。
+            if (lifecycle != null && !isDestructionRecorded)
+            {
+                isDestructionRecorded = true;
+                LifetimeStatistics.RecordDestroyed();
+            }
             parentOwner?.children.Remove(this);
             if (poolOwner) poolOwner.NotifyDestroyed(this);
             poolOwner = null;

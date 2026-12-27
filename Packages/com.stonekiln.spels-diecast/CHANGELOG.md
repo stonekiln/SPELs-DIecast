@@ -2,6 +2,32 @@
 
 正式版（1.0.0 以降）の変更履歴です。正式版前の変更は [0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。
 
+## 1.2.0
+
+**開発中の検査と、生成先の設定を足した版です。** 保存形式（5）は変わらず、再生成は要りません。利用者の作業は、下の「変更」に当てはまる場合だけです。
+
+**追加**
+
+- `ProjectSettings/SPELs-DIecast.json` の `generatedRoot`（Project Settings の画面にも欄がある）で、生成物の置き場所を変えられる。変えると、既存のカタログを GUID を保ったまま移す。移せないものがあれば、何も変えない。
+- `resolver.Inject(out a, out b)` のように、4 つまでまとめて受け取れる。
+- **SPELs-DIecast > Validate Molds** と、画面なしの `DIecast.Editor.MoldBatch` の `Rebuild`・`Validate`（`-spelsReport` で JSON）・`Export`。終了コードは 0・2・3。
+- 開発ビルドと Editor で、スコープとプールの数を読む `LifetimeStatistics`。`Injection`・`UpdateView`・`Subscribe`・`Show` の Profiler マーカー。
+- AI 向けの出力（`ai.enabled`、既定は off）。**Export AI description** で Mold とシーンの内容を、**Export AI docs** で文書と AI エージェント向けの雛形を書き出す。
+- 注入に失敗したとき、どの Mold のどの部品かを示す警告（`SPELS0111`）。例外そのものは変わらない。
+- 文書を `Documentation~` に同梱（日英の契約・使用期間・プール・画面なし実行・Input System、`ai/` の雛形と `llms.txt`）。
+- 重複した `IsExternalInit` で `CS0518` になるアセンブリに、定義を足すソース生成器（`Analyzers/DIecast.Compat.Generator.dll`。ソースはリポジトリの `Generator/`）。
+
+**変更**
+
+- `MoldBaker.GeneratedRoot` が定数からプロパティになった。属性の引数などの定数が要る場所で使っている場合は、`MoldSettings.DefaultGeneratedRoot` に替える。
+- エラー ID を追加（`SPELS0099`〜`0108`、`0111`〜`0115`）。
+
+**修正**
+
+- `IsExternalInit` の重複についての、コメントと説明の誤り。
+
+**確認の範囲。** Unity 6000.3.5f2 で EditMode と PlayMode のテスト、Unity 6000.4.9f1 で EditMode のテストを確認した。AetherAlmachina の複製で、事前生成・検査・テストと、生成先を移して戻す操作を確認した。AetherAlmachina の Release（IL2CPP）のビルドと起動も確認した。B5 本式通過。診断 off の対照（VContainer のみ、1.1.3 比）が 0.969 と範囲を外れたため、プール再利用と対照を 1.1.4 と追加で比べ、上端 1.03 未満を確認した。
+
 ## 1.1.4
 
 **個体生成の費用を減らし、依存の VContainer を 1.19.0 に上げた版です。** 公開 API と保存形式（5）は 1.1.3 のままで、再生成もコードの修正も要りません。

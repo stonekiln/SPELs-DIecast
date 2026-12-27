@@ -26,6 +26,7 @@ namespace DIecast.Prefabs.Spawning
                 : throw new ArgumentOutOfRangeException(nameof(maxRetained), SpelsMessage.Format(16, "The retained count of a pool must be 1 or more.")));
 
         // 生成のたびに個体を作る。
+        /// <summary>生成のたびに個体を作る Factory を受け取る。対応する Mold は、受け取るフィールドの <see cref="MoldAttribute"/> で指定する。同じ型のフィールドが複数あるときは <paramref name="fieldName"/> で選ぶ。</summary>
         public void Inject(out Factory<Action> factory, string fieldName = null)
             => factory = new(FactoryDelegates.ForAction(Plain(typeof(Factory<Action>), fieldName)));
         public void Inject<TResult>(out Factory<Func<TResult>> factory, string fieldName = null)
@@ -44,6 +45,7 @@ namespace DIecast.Prefabs.Spawning
             => factory = new(FactoryDelegates.ForFunc<T1, T2, T3, TResult>(Plain(typeof(Factory<Func<T1, T2, T3, TResult>>), fieldName)));
 
         // プールした個体を再利用する。maxRetained は待機個体の保持数。
+        /// <summary>個体を再利用する Factory を受け取る。<paramref name="maxRetained"/> は待機しておく数の上限（1 以上、既定 64）で、同時に貸し出せる数の上限ではない。</summary>
         public void Inject(out PooledFactory<Action> factory, string fieldName = null, int maxRetained = DefaultMaxRetained)
             => factory = new(FactoryDelegates.ForAction(Pooled(typeof(PooledFactory<Action>), fieldName, maxRetained)));
         public void Inject<TResult>(out PooledFactory<Func<TResult>> factory, string fieldName = null, int maxRetained = DefaultMaxRetained)
