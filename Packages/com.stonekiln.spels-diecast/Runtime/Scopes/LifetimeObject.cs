@@ -35,6 +35,7 @@ namespace DIecast.Scopes
         bool closed;
         bool destroyScheduled;
         bool finalized;
+        bool isDestructionRecorded;
         LifecycleRunner lifecycle;
         public IReadOnlyList<GameObject> ChildObjects => ownership.Objects;
         internal bool IsInitialized => lifecycle?.State == LifecycleState.Active;
@@ -129,6 +130,7 @@ namespace DIecast.Scopes
                 if (component) ((ILifetimeSpawner)component).SpawnConfigure(new(component, this, metadata));
             }
 
+            LifetimeStatistics.RecordCreated();
             lifecycle = new LifecycleRunner(scopeKind == ScopeKind.SceneRoot ? LifecycleParticipants.From(Array.Empty<object>()) : metadata.Participants,
                 container.Resolve<LifecycleEventHub>(),
                 () => ownership.SetVisible(true), () => ownership.SetVisible(false), ScheduleDestroy,
@@ -145,6 +147,17 @@ namespace DIecast.Scopes
                 if (model && model.transform.parent != modelParent) model.transform.SetParent(modelParent, false);
                 lifecycle.Run(new InjectableResolver(Container));
                 if (!IsInitialized) throw new InvalidOperationException(SpelsMessage.Format(24, $"{GetType().Name}: Starting use did not finish."));
+            }
+        }
+
+        internal ScopeSnapshot CaptureSnapshot(int parentIndex)
+            => new(parentIndex, GetType(), scopeKind == ScopeKind.SceneRoot || !metadata ? string.Empty : metadata.name, lifecycle?.State ?? LifecycleState.Created, gameObject);
+
+        internal void CapturePools(int scopeIndex, List<PoolSnapshot> results)
+        {
+            foreach (LifetimePool pool in pools)
+            {
+                if (pool) results.Add(pool.CaptureSnapshot(scopeIndex));
             }
         }
 
@@ -224,6 +237,12 @@ namespace DIecast.Scopes
 
         void NotifyDestroyed()
         {
+            // OnDestroy と明示の破棄の両方から呼ばれる。構築を終えたスコープだけを、1回だけ数える。
+            if (lifecycle != null && !isDestructionRecorded)
+            {
+                isDestructionRecorded = true;
+                LifetimeStatistics.RecordDestroyed();
+            }
             parentOwner?.children.Remove(this);
             if (poolOwner) poolOwner.NotifyDestroyed(this);
             poolOwner = null;

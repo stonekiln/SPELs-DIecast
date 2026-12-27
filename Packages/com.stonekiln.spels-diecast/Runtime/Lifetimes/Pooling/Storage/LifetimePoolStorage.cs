@@ -42,7 +42,9 @@ namespace DIecast.Lifetimes.Pooling.Storage
             entry.Rented = true;
             try
             {
-                if (!Alive(entry.Instance))
+                bool isHit = Alive(entry.Instance);
+                LifetimeStatistics.RecordRent(isHit);
+                if (!isHit)
                 {
                     RemoveInstance(entry);
                     T instance = create(arguments) ?? throw new InvalidOperationException(SpelsMessage.Format(18, "The pool failed to create an instance."));

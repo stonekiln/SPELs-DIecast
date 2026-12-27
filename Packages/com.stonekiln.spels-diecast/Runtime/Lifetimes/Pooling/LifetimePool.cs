@@ -13,14 +13,18 @@ namespace DIecast.Lifetimes.Pooling
     {
         LifetimePoolStorage<LifetimeObject> storage;
         LifetimeObject owner;
+        string moldName;
+        int maxRetained;
         bool disposed;
         public int ActiveCount => storage?.ActiveCount ?? 0;
         public int InactiveCount => storage?.InactiveCount ?? 0;
 
-        internal void Configure(LifetimeObject owner, Func<LifetimeArguments, LifetimeObject> create, int maxRetained)
+        internal void Configure(LifetimeObject owner, string moldName, Func<LifetimeArguments, LifetimeObject> create, int maxRetained)
         {
             if (storage != null || disposed) throw new InvalidOperationException(SpelsMessage.Format(17, "The pool has already been configured."));
             this.owner = owner ? owner : throw new ArgumentNullException(nameof(owner));
+            this.moldName = moldName;
+            this.maxRetained = maxRetained;
             storage = new LifetimePoolStorage<LifetimeObject>(create,
                 (scope, arguments) => scope.BeginUse(arguments),
                 scope => scope.DestroyForOwner(),
@@ -38,6 +42,8 @@ namespace DIecast.Lifetimes.Pooling
                 return storage.Rent(arguments).Container;
             }
         }
+
+        internal PoolSnapshot CaptureSnapshot(int scopeIndex) => new(scopeIndex, moldName, ActiveCount, InactiveCount, maxRetained);
 
         internal bool Return(LifetimeObject scope) => !disposed && owner && owner.IsUsable && storage.Return(scope);
 

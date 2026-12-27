@@ -42,7 +42,7 @@ namespace DIecast.Prefabs
             {
                 if (!parent || maxRetained <= 0) throw new InvalidOperationException(SpelsMessage.Format(15, "A pool needs a live owner Lifetime and a retained count of 1 or more."));
                 LifetimePool pool = spawnerTransform.gameObject.AddComponent<LifetimePool>();
-                pool.Configure(parent, arguments => CreateScope(scopeType, prefab, arguments, pool), maxRetained);
+                pool.Configure(parent, prefab.name, arguments => CreateScope(scopeType, prefab, arguments, pool), maxRetained);
                 // Spawn のマーカーは Rent の中にある。包みのラムダを挟むと、貸出から登録・使用開始までの呼び出しの段が1つ増える。
                 return pool.Rent;
             }
