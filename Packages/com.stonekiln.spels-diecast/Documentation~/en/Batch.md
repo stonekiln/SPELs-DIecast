@@ -45,7 +45,7 @@ Unity -batchmode -nographics -projectPath . -executeMethod DIecast.Editor.MoldBa
 }
 ```
 
-`next` is what to do, and `url` is the explanation page. An unassigned reference (`SPELS0113`) is information and is not counted as an error. A missing reference, whose target is gone (`SPELS0112`), is an error.
+`next` is what to do, and `url` is the explanation page. An unassigned reference (`SPELS0113`) and a Mold without a scope type (`SPELS0004`) are information and are not counted as errors. A scope type is required only for Molds that a Factory spawns or a scene places, and those uses are reported as errors. A missing reference, whose target is gone (`SPELS0112`), is an error.
 
 The check does not find a missing registration (a component you forgot in `Register`) statically. Run the game and look at `SPELS0025`, or `SPELS0111`, which shows where injection failed.
 

@@ -79,7 +79,11 @@ namespace DIecast.Editor.Reports
                 if (!root.TryGetComponent(out MoldMetadata metadata))
                     findings.Add(new MoldFinding(FindingSeverity.Error, assetPath, null, SpelsMessage.Format(10, assetPath + " has no MoldMetadata. Bake the Mold in the Editor.")));
                 else if (string.IsNullOrEmpty(metadata.ScopeTypeName))
-                    findings.Add(new MoldFinding(FindingSeverity.Error, assetPath, null, SpelsMessage.Format(4, assetPath + ": The Mold's scope type is not set. Set it in the MoldMetadata Inspector.")));
+                {
+                    // スコープ型が要るのは、Factory で生成するか、シーンに置く Mold だけ（その場合は、下の型と配置の検査が誤りにする）。
+                    // Prefab Variant の元にするだけの Mold は未設定が正しいので、ここでは知らせるだけにする。
+                    findings.Add(new MoldFinding(FindingSeverity.Info, assetPath, null, SpelsMessage.Format(4, assetPath + ": The Mold's scope type is not set. It is required only if a Factory spawns this Mold or a scene places it.")));
+                }
                 Attempt(() => MoldBaker.ValidateNoNestedMold(root, assetPath), assetPath);
                 foreach (MonoBehaviour component in root.GetComponentsInChildren<MonoBehaviour>(true))
                 {

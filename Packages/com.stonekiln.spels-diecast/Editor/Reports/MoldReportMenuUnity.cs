@@ -35,7 +35,7 @@ namespace DIecast.Editor.Reports
                 else
                     infoCount++;
             }
-            string summary = "[SPELs-DIecast] Checked " + report.CheckedAssets.Count + " asset(s): " + (report.Findings.Count - infoCount) + " error(s), " + infoCount + " unassigned reference(s).";
+            string summary = "[SPELs-DIecast] Checked " + report.CheckedAssets.Count + " asset(s): " + (report.Findings.Count - infoCount) + " error(s), " + infoCount + " note(s) (see the JSON report).";
             if (report.HasErrors) Debug.LogError(summary);
             else Debug.Log(summary);
         }

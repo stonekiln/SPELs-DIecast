@@ -64,6 +64,16 @@ namespace DIecast.Editor
 
         static MoldFinding[] Validate(string path) => MoldValidator.ValidateAssets(new[] { path }).Findings.Where(finding => finding.Asset == path).ToArray();
 
+        // Prefab Variant の元にするだけの Mold はスコープ型が無くてよいので、使われていなければ誤りにしない。
+        [Test]
+        public void MoldWithoutScopeTypeThatNothingUsesIsOnlyANote()
+        {
+            string path = MakeMold("Base", component => component.Assign(component.gameObject, "note"), null);
+            MoldFinding finding = Validate(path).Single();
+            Assert.That(finding.Id, Is.EqualTo(4));
+            Assert.That(finding.Severity, Is.EqualTo(FindingSeverity.Info));
+        }
+
         [Test]
         public void ValidationDoesNotChangeTheAsset()
         {

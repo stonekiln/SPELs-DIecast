@@ -45,7 +45,7 @@ Unity -batchmode -nographics -projectPath . -executeMethod DIecast.Editor.MoldBa
 }
 ```
 
-`next` は次にすること、`url` は解説ページです。参照が空（`SPELS0113`）は情報扱いで、誤りには数えません。参照先が消えた Missing（`SPELS0112`）は誤りです。
+`next` は次にすること、`url` は解説ページです。参照が空（`SPELS0113`）と、スコープ型が未設定の Mold（`SPELS0004`）は情報扱いで、誤りには数えません。スコープ型が要るのは、Factory で生成するかシーンに置く Mold だけで、その使い方があれば誤りになります。参照先が消えた Missing（`SPELS0112`）は誤りです。
 
 検査は、登録の漏れ（`Register` に書き忘れた部品）を静的には見つけません。実行して、`SPELS0025` や、注入に失敗した場所を示す `SPELS0111` で確認してください。
 
