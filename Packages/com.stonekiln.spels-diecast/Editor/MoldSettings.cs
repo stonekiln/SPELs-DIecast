@@ -48,8 +48,8 @@ namespace DIecast.Editor
         /// <summary>AI 向けの出力を使うか。false の間は、ファイルも事前生成の処理も増えない。</summary>
         internal static bool AiEnabled => Current.AiEnabled;
 
-        /// <summary>事前生成のたびに AI 向けの出力も更新するか。</summary>
-        internal static bool AiExportOnBake => Current.AiEnabled && Current.AiExportOnBake;
+        /// <summary>事前生成のたびに AI 向けの出力も更新するか。<see cref="AiEnabled"/> が false の間は、値を覚えているだけで効かない。</summary>
+        internal static bool AiExportOnBake => Current.AiExportOnBake;
 
         /// <summary>AI 向けの出力の置き場所（プロジェクトのルート起点）。指定が無ければ、カタログの隣の ai フォルダ。</summary>
         internal static string AiOutputRoot => Current.AiOutputRoot ?? Current.GeneratedRoot + "/ai";

@@ -120,7 +120,8 @@ namespace DIecast.Editor
                 + "Missing: [" + missing + "], undeclared: [" + extra + "]."));
         }
 
-        static Dictionary<string, string> Index()
+        /// <summary>Mold のパス（拡張子なし）と、Prefab の資産パスの対応表。</summary>
+        internal static Dictionary<string, string> Index()
         {
             Dictionary<string, string> index = new(StringComparer.Ordinal);
             // フォルダが無いのは「Mold をまだ置いていない」状態で、導入直後のプロジェクトは必ずこうなる。
@@ -553,8 +554,18 @@ namespace DIecast.Editor
                     }
                 }
                 AssetDatabase.SaveAssets();
+                ExportDescription();
             }
             finally { Baking = false; }
+        }
+
+        // 設定で有効なときだけ、AI 向けの出力を同じ内容に揃える。ビルド（PrepareBuild）では行わない（CI が作業ツリーを変えないように）。
+        // 出力に失敗しても、事前生成の結果は正しいので、Play を止めない。
+        static void ExportDescription()
+        {
+            if (!MoldSettings.AiEnabled || !MoldSettings.AiExportOnBake) return;
+            try { Reports.MoldDescriber.Export(); }
+            catch (Exception exception) { Debug.LogException(exception); }
         }
 
         // Unity Test Framework が Play Mode のテストごとに作る一時シーン（Assets/InitTestScene<GUID>.unity）。
@@ -572,7 +583,7 @@ namespace DIecast.Editor
         }
 
         // MoldMetadata.EditorBake が参加者として分けて持つ型と、Mold を参照するフィールド（Factory）を持つ部品。
-        static bool IsSpelsComponent(MonoBehaviour component)
+        internal static bool IsSpelsComponent(MonoBehaviour component)
             => component is ILifetimeSpawner or IInjectable or IViewUpdatable or IViewBindable or IUsageSubscriber or IReleasable
                 || Fields(component.GetType()).Any(field => field.GetCustomAttribute<MoldAttribute>() != null);
 
@@ -585,6 +596,7 @@ namespace DIecast.Editor
                 Dictionary<string, string> index = Index();
                 BakePrefabs(index, new HashSet<Type>());
                 AssetDatabase.SaveAssets();
+                ExportDescription();
             }
             finally { Baking = false; }
         }

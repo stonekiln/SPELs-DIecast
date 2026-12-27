@@ -10,13 +10,14 @@ namespace DIecast.Editor.Inspectors
     {
         static string editingPrefabRoot;
         static string editingGeneratedRoot;
+        static string editingAiOutputRoot;
         static string failure;
 
         [SettingsProvider]
         static SettingsProvider Create() => new("Project/SPELs-DIecast", SettingsScope.Project)
         {
             label = "SPELs-DIecast",
-            keywords = new[] { "SPELs-DIecast", "DIecast", "Mold", "Prefab", "Generated" },
+            keywords = new[] { "SPELs-DIecast", "DIecast", "Mold", "Prefab", "Generated", "AI", "Export" },
             activateHandler = (_, _) => Load(),
             guiHandler = _ => Draw()
         };
@@ -25,6 +26,7 @@ namespace DIecast.Editor.Inspectors
         {
             editingPrefabRoot = MoldSettings.PrefabRoot;
             editingGeneratedRoot = MoldSettings.GeneratedRoot;
+            editingAiOutputRoot = null;
             failure = null;
         }
 
@@ -75,7 +77,34 @@ namespace DIecast.Editor.Inspectors
                 }
             }
             if (failure != null) EditorGUILayout.HelpBox(failure, MessageType.Error);
+            DrawAi();
             EditorGUILayout.HelpBox("After changing a folder, run SPELs-DIecast > Rebuild open scenes to rebuild the open scenes.", MessageType.Info);
+        }
+
+        // 切り替えはその場で保存する。オフの間は、置き場所の欄も出さない。
+        static void DrawAi()
+        {
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("AI support", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Writes the list and contents of Molds as JSON, for tools that cannot open the Editor, and checks Molds and scenes when they are saved. Off by default.",
+                EditorStyles.wordWrappedMiniLabel);
+            bool isEnabled = EditorGUILayout.Toggle("Enable", MoldSettings.AiEnabled);
+            bool exportOnBake = MoldSettings.AiExportOnBake;
+            string outputRoot = editingAiOutputRoot ??= MoldSettings.AiOutputRoot;
+            if (isEnabled && MoldSettings.AiEnabled)
+            {
+                exportOnBake = EditorGUILayout.Toggle("Export on every rebuild", exportOnBake);
+                outputRoot = editingAiOutputRoot = EditorGUILayout.DelayedTextField("Output folder", outputRoot);
+            }
+            if (isEnabled == MoldSettings.AiEnabled && exportOnBake == MoldSettings.AiExportOnBake && outputRoot == MoldSettings.AiOutputRoot) return;
+            try
+            {
+                // 既定の場所のままなら、キーを書かない（生成先を変えたとき、一緒に付いていくように）。
+                MoldSettings.SaveAi(isEnabled, exportOnBake, outputRoot == MoldSettings.GeneratedRoot + "/ai" ? null : outputRoot);
+                failure = null;
+            }
+            catch (Exception exception) { failure = exception.Message; }
+            editingAiOutputRoot = null;
         }
 
         // 例外のまま IMGUI の外へ出すと、画面の描画が崩れて理由が読めないので、欄の下に出す。

@@ -106,7 +106,8 @@ namespace DIecast.Prefabs.Molds
             {
                 if (binding.Owner == owner && binding.FactoryType == factoryTypeName && (fieldName == null || binding.FieldName == fieldName))
                 {
-                    if (match != null) throw new InvalidOperationException(SpelsMessage.Format(7, owner.GetType().Name + ": There are several Factories of the same type. Select one with Inject(out factory, nameof(factory))."));
+                    if (match != null) throw new InvalidOperationException(SpelsMessage.Format(7, owner.GetType().Name + ": There are several Factories of the same type. Select one with Inject(out factory, nameof(factory))."
+                        + " Fields: " + match.FieldName + ", " + binding.FieldName + "."));
                     match = binding;
                 }
             }

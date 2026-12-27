@@ -37,6 +37,9 @@ namespace DIecast.Lifetimes.Lifecycle
         bool began;
         bool injected;
 
+        /// <summary>注入の途中の部品。注入中に失敗したら、その部品を指したまま残るので、失敗した場所を知らせるのに使う。</summary>
+        internal IInjectable Injecting { get; private set; }
+
         public LifecycleState State { get; private set; }
 
         public LifecycleRunner(IEnumerable<object> participants, LifecycleEventHub events,
@@ -87,8 +90,10 @@ namespace DIecast.Lifetimes.Lifecycle
                     for (int index = 0; index < injectables.Length; index++)
                     {
                         if (endRequested) break;
-                        injectables[index].Injection(activeResolver);
+                        Injecting = injectables[index];
+                        Injecting.Injection(activeResolver);
                     }
+                    Injecting = null;
                     injected = !endRequested;
                     injection.Publish();
                 }
