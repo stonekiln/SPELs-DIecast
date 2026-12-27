@@ -1,3 +1,4 @@
+using DIecast.Editor.Settings;
 using DIecast.Lifetimes;
 using DIecast.Prefabs;
 using DIecast.Prefabs.Catalogs;
@@ -26,8 +27,8 @@ namespace DIecast.Editor
     {
         /// <summary>Mold を置くフォルダ。プロジェクトごとに ProjectSettings で変えられる。</summary>
         public static string PrefabRoot => MoldSettings.PrefabRoot;
-        /// <summary>シーンごとのカタログの置き場所。どのプロジェクトでも同じ場所に固定する。</summary>
-        public const string GeneratedRoot = "Assets/SPELs-DIecast/Generated";
+        /// <summary>シーンごとのカタログの置き場所。プロジェクトごとに ProjectSettings で変えられる。</summary>
+        public static string GeneratedRoot => MoldSettings.GeneratedRoot;
         internal static bool Baking { get; private set; }
         internal static readonly HashSet<string> WrittenPrefabs = new(StringComparer.Ordinal);
 
@@ -294,7 +295,7 @@ namespace DIecast.Editor
         static string CatalogPath(Scene scene)
         {
             if (string.IsNullOrEmpty(scene.path)) throw new BuildFailedException(SpelsMessage.Format(74, "Save the scene that uses SPELs-DIecast first."));
-            return GeneratedRoot + "/Catalog_" + AssetDatabase.AssetPathToGUID(scene.path) + ".asset";
+            return GeneratedCatalogs.PathFor(GeneratedRoot, scene.path);
         }
 
         // forBuild はビルドに残らないものを除く。builtRoots は、ビルドが渡す Prefab の情報が無いシーンを調べるときの、
@@ -470,7 +471,8 @@ namespace DIecast.Editor
                 // 型付きの読み込みに失敗しても、別の型の資産が同じパスにあるかもしれない。CreateAsset は既存の資産を上書きするので、先に確かめる。
                 if (AssetDatabase.LoadMainAssetAtPath(catalogPath))
                     throw new BuildFailedException(SpelsMessage.Format(77, catalogPath + " holds an asset that is not a PrefabCatalog. Stopped to avoid overwriting it. Move or delete it, then run again."));
-                Directory.CreateDirectory(Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, GeneratedRoot)));
+                WarnStrayCatalog(scene, catalogPath);
+                Directory.CreateDirectory(MoldSettings.FullPath(GeneratedRoot));
                 AssetDatabase.Refresh();
                 catalog = ScriptableObject.CreateInstance<PrefabCatalog>();
                 AssetDatabase.CreateAsset(catalog, catalogPath);
@@ -479,6 +481,17 @@ namespace DIecast.Editor
             catalog.EditorSetEntries(entries, dependencies.ToArray());
             if (previous != EditorJsonUtility.ToJson(catalog)) EditorUtility.SetDirty(catalog);
             if (stamp) StampScene(scene, catalog, components, bindings, placements);
+        }
+
+        // 設定ファイルだけを書き換えると、同じシーンのカタログが古い場所に残る。黙って2つに増やさず、移し方を知らせる。
+        // カタログを新しく作るときだけ通るので、プロジェクト全体の検索をここで行ってよい。
+        static void WarnStrayCatalog(Scene scene, string catalogPath)
+        {
+            string fileName = Path.GetFileName(catalogPath);
+            string stray = GeneratedCatalogs.FindStray(GeneratedRoot).FirstOrDefault(path => Path.GetFileName(path) == fileName);
+            if (stray != null)
+                Debug.LogWarning(SpelsMessage.Format(108, scene.path + ": A catalog for this scene is outside the generated folder: " + stray + ". A new one is created at " + catalogPath
+                    + ". Delete the old one if it is no longer used. To change the folder and keep the catalogs, use Project Settings > SPELs-DIecast."));
         }
 
         static string HierarchyPath(Transform target)
