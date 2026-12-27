@@ -59,3 +59,11 @@ Shot shot = shots.Spawn(order);
 ## 保持数の確認
 
 Editor と Development Build では、`DIecast.Lifetimes.LifetimeStatistics.Capture(scopes, pools)` で、プールごとの使用中・待機中・再利用（`Hits`）・新規作成（`Misses`）・上限超えの破棄（`Discarded`）を読めます。`Discarded` が増え続けるなら、`maxRetained` が足りません。Release ビルドでは数えません（`LifetimeStatistics.IsAvailable` が `false`）。
+
+## 外から進める
+
+SPELs-DIecast は、部品を毎フレーム呼ぶ仕組みを持ちません。弾を `Step(float deltaTime)` のようなメソッドで進めるときは、`Spawn` の戻り値を受け取った側が一覧を持ち、順に呼んでください。
+
+- `Step` の中で個体が End を要求すると、呼び出しの中で返却まで終わります。一覧を前から回しながら要素を消さないでください（後ろから回すか、終わったものを後でまとめて外します）。
+- 返却された個体は、次の `Spawn` で別の使用になります。一覧から外してください（部品の `Release` で知らせる方法があります）。`context.Lifetime` に登録した処理は、使用の終了で解除されます。
+- 時間の目安は、性能の回帰ゲートの測定がそろった版で、条件つきの表として載せます。

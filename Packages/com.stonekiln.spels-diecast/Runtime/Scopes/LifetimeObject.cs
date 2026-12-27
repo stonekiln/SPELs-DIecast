@@ -102,7 +102,9 @@ namespace DIecast.Scopes
             }
         }
 
+        /// <summary>このスコープのサービスを登録する。コンテナを構築するときに、個体ごとに1回呼ばれる。</summary>
         protected abstract void Install(ContainerInstaller installer);
+        /// <summary>このスコープの部品（Mold の中の MonoBehaviour）を登録する。コンテナを構築するときに、個体ごとに1回呼ばれる。</summary>
         protected abstract void Register(ComponentRegister register);
 
         protected sealed override void Configure(IContainerBuilder builder)

@@ -59,3 +59,11 @@ An idle instance destroyed from outside is created again on the next spawn. Dest
 ## Checking the retention limit
 
 In the Editor and Development Builds, `DIecast.Lifetimes.LifetimeStatistics.Capture(scopes, pools)` reports, for each pool, the active and idle counts, reuses (`Hits`), creations (`Misses`) and returns destroyed above the limit (`Discarded`). If `Discarded` keeps growing, `maxRetained` is too small. Release builds do not count (`LifetimeStatistics.IsAvailable` is `false`).
+
+## Driving instances from outside
+
+SPELs-DIecast does not call your components every frame. To advance bullets with a method such as `Step(float deltaTime)`, keep a list on the side that receives the value returned by `Spawn` and call it in order.
+
+- If an instance requests End inside `Step`, the return completes within that call. Do not remove items while iterating the list forwards (iterate backwards, or remove the finished ones afterwards).
+- A returned instance becomes a different use on the next `Spawn`. Remove it from your list (the component can report it from its `Release`). Anything registered on `context.Lifetime` is released when the use ends.
+- Timing guidance will be added as a table with its conditions in a release where the performance regression gate has been measured.

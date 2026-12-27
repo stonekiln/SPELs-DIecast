@@ -1,6 +1,6 @@
 # InputSystem サンプル
 
-新 Input System の Action を、SPELs-DIecast のイベントへつなぐ最小の例です。機能の説明は [Documentation~/InputSystem.md](../../Documentation~/InputSystem.md) にあります。**Input System が入っているプロジェクトでだけコンパイルされます**。
+新 Input System の Action を、SPELs-DIecast のイベントへつなぐ最小の例です。機能の説明は [Documentation~/ja/InputSystem.md](../../Documentation~/ja/InputSystem.md) にあります。**Input System が入っているプロジェクトでだけコンパイルされます**。
 
 > 実験的です。Unity での確認は仮想デバイスの範囲で、実機のマウス・タッチ、IL2CPP のビルドは未検証です。
 

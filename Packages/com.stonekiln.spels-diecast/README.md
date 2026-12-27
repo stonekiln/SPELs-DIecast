@@ -24,7 +24,7 @@ A Unity framework built on VContainer (DI) and R3 (events): per-instance scopes,
 This package is in active development, **and further feature additions and changes are expected. Some are API changes** (renamed or reorganized public types and members). Please keep the following in mind.
 
 - Releases follow [SemVer](https://semver.org/) from 1.0.0. A change that breaks compatibility goes into a new major version, and every release is described in the [CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md), including whether you need to regenerate Molds or change your code.
-- **Pin an exact version** (for example `"1.1.4"`) and read the CHANGELOG before you update. Published versions are never moved or deleted.
+- **Pin an exact version** (for example `"1.2.0"`) and read the CHANGELOG before you update. Published versions are never moved or deleted.
 - The Input System integration is experimental.
 - Documentation is written for the current version. Behavior of 0.x releases is not documented here; if you must look at one, use the [0.6.1 tag](https://github.com/stonekiln/SPELs-DIecast/tree/0.6.1) (history only).
 
@@ -36,6 +36,15 @@ This package is in active development, **and further feature additions and chang
 
 The library itself does not use R3.Unity (`com.cysharp.r3`). If your own code uses operators that depend on Unity time or frames, such as `Observable.Interval`, install `com.cysharp.r3` as well.
 
+#### Tested versions
+
+| Unity | VContainer | R3 | What was checked |
+|---|---|---|---|
+| 6000.3.5f2 | 1.19.0 | 1.3.1 | EditMode and PlayMode tests, Windows IL2CPP build |
+| 6000.4.9f1 | 1.19.0 | 1.3.1 | EditMode tests only |
+
+A version that is not listed has not been tested; it does not mean that it fails. VContainer's source generator has no effect on `Injection`; it only affects constructors of classes registered with `Register<T>`. If you use it, put it under `Assets/`.
+
 ### Install
 
 #### From OpenUPM (recommended)
@@ -45,7 +54,7 @@ Add the OpenUPM registry and the dependency to `Packages/manifest.json`. VContai
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.1.4"
+    "com.stonekiln.spels-diecast": "1.2.0"
   },
   "scopedRegistries": [
     {
@@ -69,17 +78,17 @@ In the Unity Editor you can register the same four scopes (including `com.stonek
 If you cannot use OpenUPM, reference a GitHub tag directly. You need the same `scopedRegistries` as above (without the `com.stonekiln` scope).
 
 ```json
-"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.4"
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.2.0"
 ```
 
-The repository is public, so no authentication is needed. `?path=` is the package folder inside the repository and `#1.1.4` is the version tag. In Package Manager, **+** > **Install package from git URL** accepts the same URL.
+The repository is public, so no authentication is needed. `?path=` is the package folder inside the repository and `#1.2.0` is the version tag. In Package Manager, **+** > **Install package from git URL** accepts the same URL.
 
 #### Which reference to use
 
 | Reference | When | How to update |
 |---|---|---|
-| OpenUPM (`"1.1.4"`) | Normal use. Reproducible, and Package Manager shows newer versions | **Update** in Package Manager |
-| Git URL tag (`#1.1.4`) | When OpenUPM is unavailable | Edit the tag in the manifest |
+| OpenUPM (`"1.2.0"`) | Normal use. Reproducible, and Package Manager shows newer versions | **Update** in Package Manager |
+| Git URL tag (`#1.2.0`) | When OpenUPM is unavailable | Edit the tag in the manifest |
 | Git URL `#main` | Trying the latest alongside development | Update in Package Manager, or delete the lock entry |
 
 A Git URL `#main` does not follow `main` by itself: Unity records the resolved commit in `Packages/packages-lock.json` (`hash`) and keeps it until you update.
@@ -95,26 +104,28 @@ Available versions are listed on the [OpenUPM page](https://openupm.com/packages
 
 #### Regeneration and notable changes (1.0.0 and later)
 
-The saved format of baked Molds is **5**. Releases from 1.0.0 to 1.1.4 do not change it, so they need no regeneration. The CHANGELOG states "regeneration required" whenever that changes.
+The saved format of baked Molds is **5**. Releases from 1.0.0 to 1.2.0 do not change it, so they need no regeneration. The CHANGELOG states "regeneration required" whenever that changes.
 
 - **1.1.0**: a newly spawned Mold is created inactive, so its components' `Awake` runs at the display step (after injection, view update and subscription). Code that assumed `Awake` runs before injection must be reviewed.
 - **1.1.2**: exception and Console messages are English only and carry an ID such as `SPELS0007` and a link to an explanation page. If your tests or log monitoring match Japanese message text, match the ID instead.
 - **1.1.3**: fixes a compile error in 1.1.2 that occurs when the Input System package (`com.unity.inputsystem`) is installed (`CS0122`: `SpelsMessage` is inaccessible). **If you use 1.1.2, update to 1.1.3.**
 - **1.1.4**: depends on VContainer 1.19.0 (if your manifest references `jp.hadashikick.vcontainer` directly, set it to 1.19.0). Spawning uses fewer call levels, which mainly matters while diagnostics are on. A Player build that is not a Development Build now warns (`SPELS0098`) if diagnostics are on. No regeneration or code changes are needed.
+- **1.2.0**: adds Mold checking (**Validate Molds**, headless `MoldBatch`), a configurable generated folder, runtime statistics and optional AI output. No regeneration is needed. `MoldBaker.GeneratedRoot` changed from a constant to a property; if you used it where a constant is required (such as an attribute argument), use `MoldSettings.DefaultGeneratedRoot`.
 
 Updating from a 0.x release: see the [0.6.1 tag's CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) and the Reference site's [API & migration page](https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog).
 
 ### First steps
 
-Import the **Basic** sample from the package's Samples in Package Manager and follow its README: it uses one scope, one event and one Mold to print a greeting to the Console. With the new Input System, the **InputSystem** sample and the [Input System guide](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/Documentation~/InputSystem.md) show how to connect Actions to events (experimental). The Reference site's [Getting Started](https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started) is the full walkthrough.
+Import the **Basic** sample from the package's Samples in Package Manager and follow its README: it uses one scope, one event and one Mold to print a greeting to the Console. With the new Input System, the **InputSystem** sample and the [Input System guide](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/Documentation~/en/InputSystem.md) show how to connect Actions to events (experimental). The Reference site's [Getting Started](https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started) is the full walkthrough.
 
 ### Project settings
 
 - **Mold folder**: `Assets/DIecastMolds` by default. Change it in **Project Settings > SPELs-DIecast** or in `ProjectSettings/SPELs-DIecast.json` (`{ "prefabRoot": "Assets/MyGame/Molds" }`, a folder under `Assets`). Commit the file. After changing it, run **SPELs-DIecast > Rebuild open scenes**.
-- **Generated data**: `Assets/SPELs-DIecast/Generated` (fixed location). Scenes reference it, so **commit it**. If your `.gitignore` excludes `Assets` subfolders, add `!/Assets/SPELs-DIecast/`.
+- **Generated data**: `Assets/SPELs-DIecast/Generated` by default. Change it with `generatedRoot` in **Project Settings > SPELs-DIecast**; existing catalogs are moved and keep their GUIDs. Scenes reference it, so **commit it**. If your `.gitignore` excludes `Assets` subfolders, add the matching exception.
 - Do **not** enable Disable Scene Reload in Enter Play Mode Settings (Play will stop). Reload Domain is optional.
 - Do **not** set SPELs-DIecast's `RootLifetimeScope` as the Root Lifetime Scope in VContainer's `VContainerSettings`; validation stops if you do.
-- Events are `record`s. `DIecast.Runtime` defines `System.Runtime.CompilerServices.IsExternalInit` publicly, so assemblies that reference it do not need their own copy.
+- Events are `record`s. `DIecast.Runtime` defines `System.Runtime.CompilerServices.IsExternalInit` publicly, so assemblies that reference it do not need their own copy. If another assembly also defines it publicly, an assembly that references both stops with `CS0518` when it uses `record` or `init`. The bundled source generator adds an internal definition to such an assembly. If you remove the generator, add this file to the assembly that stops: `namespace System.Runtime.CompilerServices { internal static class IsExternalInit { } }`
+- **Check Molds**: **SPELs-DIecast > Validate Molds**, or `-executeMethod DIecast.Editor.MoldBatch.Validate` without the Editor window. See [Batch.md](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/Documentation~/en/Batch.md).
 - Messages and Editor UI are English. Japanese explanations of each message ID are on the Reference site's [errors](https://stonekiln.github.io/SPELs-DIecast_Reference/errors) page.
 
 ### Diagnostics: off by default in Players
@@ -127,7 +138,7 @@ VContainer's diagnostics (**Enable Diagnostics** in `VContainerSettings`) record
 
 ### Documentation
 
-Concepts, each feature, the API and migration notes are on the **[Reference site](https://stonekiln.github.io/SPELs-DIecast_Reference/)**. For AI tools, a single-file version is available as [llms-full.txt](https://stonekiln.github.io/SPELs-DIecast_Reference/llms-full.txt). The Reference's main text is currently in Japanese, with an English portal; a full English translation is planned.
+Concepts, each feature, the API and migration notes are on the **[Reference site](https://stonekiln.github.io/SPELs-DIecast_Reference/)**. The package also ships a one-page [contract](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/Documentation~/en/Contract.md) and a few short documents under `Documentation~`. For AI tools, a single-file version is available as [llms-full.txt](https://stonekiln.github.io/SPELs-DIecast_Reference/llms-full.txt). The Reference's main text is currently in Japanese, with an English portal; a full English translation is planned.
 
 ### Status and license
 
@@ -153,7 +164,7 @@ VContainer（DI）と R3（イベント）の上に、Unity の個体ごとの�
 このパッケージは開発の途中にあり、**今後も機能の追加や変更が多くあります。API の変更（公開する型やメンバーの名前・構成の見直し）も予定しています。** 次の点に注意してください。
 
 - 1.0.0 から [SemVer](https://semver.org/lang/ja/) に従います。互換を壊す変更は新しい major 版で出し、各版の [CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) に、再生成やコードの修正が要るかを書きます。
-- **版を固定して**（例: `"1.1.4"`）導入し、更新の前に CHANGELOG を読んでください。公開済みの版は動かさず、削除もしません。
+- **版を固定して**（例: `"1.2.0"`）導入し、更新の前に CHANGELOG を読んでください。公開済みの版は動かさず、削除もしません。
 - Input System 連携は実験的です。
 - ドキュメントは現行の版を基準に書いています。0.x の説明はここには載せません。どうしても見る場合は、[0.6.1 のタグ](https://github.com/stonekiln/SPELs-DIecast/tree/0.6.1)を履歴として参照してください。
 
@@ -165,6 +176,15 @@ VContainer（DI）と R3（イベント）の上に、Unity の個体ごとの�
 
 ライブラリ自体は R3.Unity（`com.cysharp.r3`）を使いません。ただし、`Observable.Interval` のように Unity の時間・フレームを基準にする演算子をあなたのコードで使うなら、`com.cysharp.r3` も入れてください。
 
+#### 確認した版
+
+| Unity | VContainer | R3 | 確認したこと |
+|---|---|---|---|
+| 6000.3.5f2 | 1.19.0 | 1.3.1 | EditMode・PlayMode のテスト、Windows の IL2CPP ビルド |
+| 6000.4.9f1 | 1.19.0 | 1.3.1 | EditMode のテストだけ |
+
+この表にない版は、動かないという意味ではなく、確認していないという意味です。VContainer のソース生成器は、`Injection` には効きません（効くのは、`Register<T>` で登録したクラスのコンストラクターだけです）。使う場合は `Assets/` に置いてください。
+
 ### インストール
 
 #### OpenUPM から導入する（標準）
@@ -174,7 +194,7 @@ VContainer（DI）と R3（イベント）の上に、Unity の個体ごとの�
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.1.4"
+    "com.stonekiln.spels-diecast": "1.2.0"
   },
   "scopedRegistries": [
     {
@@ -198,17 +218,17 @@ Unity エディターからは、Edit > Project Settings > Package Manager の S
 OpenUPM を使えないときは、GitHub のタグを直接参照できます。`scopedRegistries` は、上と同じものが要ります（`com.stonekiln` のスコープは不要）。
 
 ```json
-"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.4"
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.2.0"
 ```
 
-リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#1.1.4` は版のタグです。Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
+リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#1.2.0` は版のタグです。Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
 
 #### 参照先の選び方
 
 | 参照先 | 向いている場面 | 更新のしかた |
 |---|---|---|
-| OpenUPM（`"1.1.4"`） | 通常の利用。版が変わらないので、再現できる。Package Manager に新しい版が表示される | Package Manager の **Update** |
-| Git URL のタグ（`#1.1.4`） | OpenUPM を使えないとき | manifest のタグを書き換える |
+| OpenUPM（`"1.2.0"`） | 通常の利用。版が変わらないので、再現できる。Package Manager に新しい版が表示される | Package Manager の **Update** |
+| Git URL のタグ（`#1.2.0`） | OpenUPM を使えないとき | manifest のタグを書き換える |
 | Git URL の `#main` | 開発と並行して、最新を試すとき | Package Manager の更新か、ロックの削除 |
 
 Git URL の `#main` は「常に最新」ではありません。Unity は参照先を、解決した時点のコミット ID にして `Packages/packages-lock.json`（`hash`）に記録し、更新するまで動かしません。
@@ -224,26 +244,28 @@ Git URL の `#main` は「常に最新」ではありません。Unity は参照
 
 #### 再生成と主な変更（1.0.0 以降）
 
-事前生成した Mold の保存形式は **5** です。1.0.0 から 1.1.4 までは変わらないので、再生成は要りません。変わる版は、CHANGELOG に「再生成が必要」と書きます。
+事前生成した Mold の保存形式は **5** です。1.0.0 から 1.2.0 までは変わらないので、再生成は要りません。変わる版は、CHANGELOG に「再生成が必要」と書きます。
 
 - **1.1.0**: 新規生成の Mold は非 active で作るので、そのコンポーネントの `Awake` は、表示の段階（注入・UpdateView・購読のあと）で走ります。注入より前に `Awake` が走ることを前提にしたコードは見直してください。
 - **1.1.2**: 例外と Console のメッセージが英語だけになり、`SPELS0007` のような ID と解説ページへのリンクが付きます。日本語の語句でメッセージを調べているテストやログの監視は、ID で調べる形に直してください。
 - **1.1.3**: Input System（`com.unity.inputsystem`）が入っているプロジェクトで、1.1.2 がコンパイルできない不具合（`CS0122`: `SpelsMessage` にアクセスできない）を直しました。**1.1.2 を使っている場合は、1.1.3 に上げてください。**
 - **1.1.4**: 依存の VContainer が 1.19.0 になりました（manifest に `jp.hadashikick.vcontainer` を直接書いている場合は 1.19.0 に揃えてください）。個体生成の呼び出しの段を減らしました（効くのは主に診断が on のときです）。診断が on のまま Development Build でない Player をビルドすると、警告（`SPELS0098`）が出ます。再生成もコードの修正も要りません。
+- **1.2.0**: Mold の検査（**Validate Molds**、画面なしの `MoldBatch`）、生成先の設定、実行時の統計、任意の AI 向け出力を足しました。再生成は要りません。`MoldBaker.GeneratedRoot` が定数からプロパティになりました。定数が要る場所（属性の引数など）で使っている場合は、`MoldSettings.DefaultGeneratedRoot` に替えてください。
 
 0.x から更新するときは、[0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md)と、リファレンスサイトの[API・移行](https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog)を参照してください。
 
 ### 最初の一歩
 
-Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同梱の README の手順に従ってください。スコープ、イベント、Mold を1つずつ使って、Console にあいさつを出せます。新 Input System を使うプロジェクトでは、Samples の **InputSystem** と [Input System の解説](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/Documentation~/InputSystem.md)で、Action をイベントへつなぐ連携を使えます（実験的）。全体の手順は、リファレンスサイトの [Getting Started](https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started) にあります。
+Package Manager の SPELs-DIecast で Samples の **Basic** を Import し、同梱の README の手順に従ってください。スコープ、イベント、Mold を1つずつ使って、Console にあいさつを出せます。新 Input System を使うプロジェクトでは、Samples の **InputSystem** と [Input System の解説](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/Documentation~/ja/InputSystem.md)で、Action をイベントへつなぐ連携を使えます（実験的）。全体の手順は、リファレンスサイトの [Getting Started](https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started) にあります。
 
 ### プロジェクトの設定
 
 - **Mold を置くフォルダ**: 既定は `Assets/DIecastMolds` です。**Project Settings > SPELs-DIecast** か `ProjectSettings/SPELs-DIecast.json`（`{ "prefabRoot": "Assets/MyGame/Molds" }`、`Assets` の下のフォルダ）で変えます。設定ファイルはコミットしてください。変えたあとは **SPELs-DIecast > Rebuild open scenes** を実行します。
-- **生成物**: `Assets/SPELs-DIecast/Generated`（場所は固定）。シーンから参照されるので、**コミットしてください**。`.gitignore` で `Assets` の下を除外している場合は、`!/Assets/SPELs-DIecast/` を足します。
+- **生成物**: 既定は `Assets/SPELs-DIecast/Generated` です。**Project Settings > SPELs-DIecast** の `generatedRoot` で変えると、既存のカタログを GUID を保ったまま移します。シーンから参照されるので、**コミットしてください**。`.gitignore` で `Assets` の下を除外している場合は、置き場所に合わせて除外の例外を足します。
 - Enter Play Mode Settings で Disable Scene Reload を有効にしないでください（再生が止まります）。Reload Domain は任意です。
 - VContainer の `VContainerSettings` の Root Lifetime Scope に、SPELs-DIecast の `RootLifetimeScope` を設定しないでください。設定されていると検証が止まります。
-- イベントは `record` で定義します。`DIecast.Runtime` が `System.Runtime.CompilerServices.IsExternalInit` を公開で定義しているので、`DIecast.Runtime` を参照するアセンブリは自前で定義する必要がありません。
+- イベントは `record` で定義します。`DIecast.Runtime` が `System.Runtime.CompilerServices.IsExternalInit` を公開で定義しているので、`DIecast.Runtime` を参照するアセンブリは自前で定義する必要がありません。別のアセンブリも同じ型を public で定義していて、両方を参照するアセンブリでは、`record` や `init` が `CS0518` で止まります。同梱のソース生成器が、そのアセンブリに internal の定義を足します。生成器を外した場合は、止まったアセンブリに次の 1 行のファイルを足してください: `namespace System.Runtime.CompilerServices { internal static class IsExternalInit { } }`
+- **Mold の検査**: **SPELs-DIecast > Validate Molds**、または画面なしで `-executeMethod DIecast.Editor.MoldBatch.Validate`。[Batch.md](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/Documentation~/ja/Batch.md) を参照してください。
 - メッセージと Editor の画面の文言は英語です。各 ID の日本語の解説は、リファレンスサイトの [errors](https://stonekiln.github.io/SPELs-DIecast_Reference/errors) にあります。
 
 ### 診断は Player では off が標準
@@ -256,7 +278,7 @@ VContainer の診断（`VContainerSettings` の **Enable Diagnostics**）は、�
 
 ### ドキュメント
 
-概念・各機能・API・移行の説明は、**[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)**にあります。AI ツール向けに、全文を1つにまとめた [llms-full.txt](https://stonekiln.github.io/SPELs-DIecast_Reference/llms-full.txt) もあります。リファレンスの本文は現在日本語が中心で、英語は入口のページがあります（全文の英訳は予定です）。
+概念・各機能・API・移行の説明は、**[リファレンスサイト](https://stonekiln.github.io/SPELs-DIecast_Reference/)**にあります。パッケージには、1 ページの[契約](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/Documentation~/ja/Contract.md)と短い文書も `Documentation~` に同梱しています。AI ツール向けに、全文を1つにまとめた [llms-full.txt](https://stonekiln.github.io/SPELs-DIecast_Reference/llms-full.txt) もあります。リファレンスの本文は現在日本語が中心で、英語は入口のページがあります（全文の英訳は予定です）。
 
 ### 現状とライセンス
 
