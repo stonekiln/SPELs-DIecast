@@ -67,4 +67,24 @@ The instance is destroyed instead of returned after: `DestroyRequest`, creation 
 
 ## Membership and display
 
-DI membership does not depend on the Transform parent. Give a GameObject that you move to another parent at runtime to `Track(gameObject)` of the injected `LifetimeOwnership`, and the original usage lifetime stays responsible for showing and destroying it. `Track` does not change the parent.
+DI membership does not depend on the Transform parent. Give a GameObject that you move to another parent at runtime to the injected `IOwnershipTracker`, and the original scope stays responsible for showing and destroying it. `Track` does not change the parent.
+
+```csharp
+resolver.Inject(out ownership);   // IOwnershipTracker
+
+popup.transform.SetParent(canvas, false);
+ownership.Track(popup, OwnedLifetime.Usage, OwnedVisibility.Restore);
+ownership.Untrack(popup);         // Remove it without destroying it or changing its display
+```
+
+| Setting | Value | Meaning |
+|---|---|---|
+| When it is destroyed | `OwnedLifetime.Scope` (default) | When the scope is destroyed. It survives a return to the pool |
+| | `OwnedLifetime.Usage` | When the current use ends (including a return to the pool). Only allowed during a use (`SPELS0109`) |
+| When the display changes | `OwnedVisibility.Follow` (default) | Active when shown, inactive when hidden. An object tracked while shown stays shown |
+| | `OwnedVisibility.Restore` | Inactive when hidden; on show, back to the state it had when tracked |
+| | `OwnedVisibility.Manual` | Not touched; only destruction is handled |
+
+Tracking the same object again with the same settings does nothing. Different settings throw (`SPELS0110`), so call `Untrack` first.
+
+The older `LifetimeOwnership.Track(gameObject)` still behaves the same (deactivates the object at once and activates it at the next show), but is deprecated. `LifetimeOwnership` and `LifetimeObject.ChildObjects` stop being public in 2.0.0.

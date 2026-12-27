@@ -89,6 +89,7 @@ public class ShotSpawner : MonoBehaviour, ILifetimeSpawner
 | 購読する | `IUsageSubscriber` の `void Subscribe(SubscriptionContext context)` |
 | 後始末する | `IReleasable` の `void Release()` |
 | 受け取って購読する | `ISubscriberComponent` |
+| 別の親へ移した対象を預ける | 注入した `IOwnershipTracker` の `Track(target, lifetime, visibility)`（[Lifecycle.md](Lifecycle.md)） |
 | Mold を作る側になる | `ILifetimeSpawner` の `void SpawnConfigure(SpawnerBuilder builder)` と、フィールドの `[Mold("パス")]` |
 | Factory を受け取る | `builder.Register().Inject(out factory)`、プールは `Inject(out pooled, maxRetained: n)` |
 | スコープを定義する | `LifetimeObject` の `Install(ContainerInstaller installer)` と `Register(ComponentRegister register)` |
