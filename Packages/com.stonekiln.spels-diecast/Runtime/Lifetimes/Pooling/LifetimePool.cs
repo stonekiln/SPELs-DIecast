@@ -43,7 +43,8 @@ namespace DIecast.Lifetimes.Pooling
             }
         }
 
-        internal PoolSnapshot CaptureSnapshot(int scopeIndex) => new(scopeIndex, moldName, ActiveCount, InactiveCount, maxRetained);
+        internal PoolSnapshot CaptureSnapshot(int scopeIndex) => new(scopeIndex, moldName, ActiveCount, InactiveCount, maxRetained,
+            storage?.HitCount ?? 0, storage?.MissCount ?? 0, storage?.DiscardCount ?? 0);
 
         internal bool Return(LifetimeObject scope) => !disposed && owner && owner.IsUsable && storage.Return(scope);
 

@@ -26,6 +26,22 @@ namespace DIecast.Editor
             Assert.That(LifetimeStatistics.Counters.PoolHits - before.PoolHits, Is.EqualTo(1));
         }
 
+        // maxRetained が足りないことは、破棄の数で分かる（使用中と待機中の数だけでは、足りているときと区別できない）。
+        [Test]
+        public void ReturnsOverTheLimitAreCountedAsDiscarded()
+        {
+            using var storage = new LifetimePoolStorage<Item>(_ => new Item(), (_, _) => { }, _ => { }, _ => true, maxRetained: 1);
+            Item first = storage.Rent(LifetimeArguments.Create());
+            Item second = storage.Rent(LifetimeArguments.Create());
+            storage.Return(first);
+            Assert.That(storage.DiscardCount, Is.Zero);
+            storage.Return(second);
+            Assert.That(storage.DiscardCount, Is.EqualTo(1));
+            Assert.That(storage.MissCount, Is.EqualTo(2));
+            storage.Rent(LifetimeArguments.Create());
+            Assert.That(storage.HitCount, Is.EqualTo(1));
+        }
+
         sealed class Part : IInjectable
         {
             internal bool IsFailing;

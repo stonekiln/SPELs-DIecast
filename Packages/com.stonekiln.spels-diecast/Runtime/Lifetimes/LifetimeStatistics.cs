@@ -144,13 +144,23 @@ namespace DIecast.Lifetimes
         /// <summary>待機させておく上限（maxRetained）。</summary>
         public int MaxRetained { get; }
 
-        internal PoolSnapshot(int scopeIndex, string moldName, int active, int idle, int maxRetained)
+        /// <summary>待機中の個体を使えた貸出の累計。</summary>
+        public int Hits { get; }
+        /// <summary>待機中の個体が無く、新しく作った貸出の累計。</summary>
+        public int Misses { get; }
+        /// <summary>返却されたが、待機の上限を超えたため破棄した個体の累計。増え続けるなら、maxRetained が足りていない。</summary>
+        public int Discarded { get; }
+
+        internal PoolSnapshot(int scopeIndex, string moldName, int active, int idle, int maxRetained, int hits, int misses, int discarded)
         {
             ScopeIndex = scopeIndex;
             MoldName = moldName;
             Active = active;
             Idle = idle;
             MaxRetained = maxRetained;
+            Hits = hits;
+            Misses = misses;
+            Discarded = discarded;
         }
     }
 }

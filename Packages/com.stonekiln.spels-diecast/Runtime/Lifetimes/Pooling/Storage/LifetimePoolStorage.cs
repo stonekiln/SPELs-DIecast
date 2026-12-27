@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using UnityEngine.Pool;
@@ -23,6 +24,26 @@ namespace DIecast.Lifetimes.Pooling.Storage
         public int InactiveCount => entries.Count(entry => !entry.Rented && Alive(entry.Instance));
         public bool IsDisposed => disposed;
 
+        // 貸出の内訳。maxRetained が足りているかを見るためのもので、Editor と Development Build だけで数える（それ以外では 0 のまま）。
+        internal int HitCount { get; private set; }
+        internal int MissCount { get; private set; }
+        internal int DiscardCount { get; private set; }
+
+        [Conditional("UNITY_EDITOR"), Conditional("DEVELOPMENT_BUILD")]
+        void RecordRent(bool isHit)
+        {
+            LifetimeStatistics.RecordRent(isHit);
+            if (isHit) HitCount++;
+            else MissCount++;
+        }
+
+        // 上限を超えて返された個体は、Release の中で破棄され、一覧から外れている。
+        [Conditional("UNITY_EDITOR"), Conditional("DEVELOPMENT_BUILD")]
+        void RecordDiscard(Entry returned)
+        {
+            if (!entries.Contains(returned)) DiscardCount++;
+        }
+
         public LifetimePoolStorage(Func<LifetimeArguments, T> create, Action<T, LifetimeArguments> begin,
             Action<T> destroy, Func<T, bool> isAlive, int maxRetained = 64)
         {
@@ -43,7 +64,7 @@ namespace DIecast.Lifetimes.Pooling.Storage
             try
             {
                 bool isHit = Alive(entry.Instance);
-                LifetimeStatistics.RecordRent(isHit);
+                RecordRent(isHit);
                 if (!isHit)
                 {
                     RemoveInstance(entry);
@@ -85,6 +106,7 @@ namespace DIecast.Lifetimes.Pooling.Storage
                 return false;
             entry.Rented = false;
             pool.Release(entry);
+            RecordDiscard(entry);
             return true;
         }
 
