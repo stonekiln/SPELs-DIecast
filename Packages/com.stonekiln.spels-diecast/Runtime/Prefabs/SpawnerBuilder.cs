@@ -43,11 +43,8 @@ namespace DIecast.Prefabs
                 if (!parent || maxRetained <= 0) throw new InvalidOperationException(SpelsMessage.Format(15, "A pool needs a live owner Lifetime and a retained count of 1 or more."));
                 LifetimePool pool = spawnerTransform.gameObject.AddComponent<LifetimePool>();
                 pool.Configure(parent, arguments => CreateScope(scopeType, prefab, arguments, pool), maxRetained);
-                // マーカーで包むため、pool.Rent を直接返さずラムダにする。ラムダは束縛時に1回作るだけで、呼び出しごとの割当は増えない。
-                return arguments =>
-                {
-                    using (LifetimeMarkers.Spawn.Auto()) return pool.Rent(arguments);
-                };
+                // Spawn のマーカーは Rent の中にある。包みのラムダを挟むと、貸出から登録・使用開始までの呼び出しの段が1つ増える。
+                return pool.Rent;
             }
             return arguments =>
             {
@@ -75,44 +72,44 @@ namespace DIecast.Prefabs
                 throw new InvalidOperationException(SpelsMessage.Format(6, prefab.name + ": The scope type must be a concrete, non-generic LifetimeObject subclass: " + scopeType.FullName));
             return scopeType;
         }
+        // CreateScope マーカーはこのメソッドの中にある。マーカーだけの包みメソッドを挟むと、スコープ構築中（登録時）の呼び出しの段が1つ増える。
         LifetimeObject CreateScope(Type scopeType, MoldMetadata prefab, LifetimeArguments arguments, LifetimePool pool)
         {
-            using (LifetimeMarkers.CreateScope.Auto()) return CreateScopeCore(scopeType, prefab, arguments, pool);
-        }
-        LifetimeObject CreateScopeCore(Type scopeType, MoldMetadata prefab, LifetimeArguments arguments, LifetimePool pool)
-        {
-            GameObject scopeObject = new(scopeType.Name);
-            LifetimeObject scope = null;
-            try
+            using (LifetimeMarkers.CreateScope.Auto())
             {
-                scopeObject.transform.SetParent(parent ? parent.transform : spawnerTransform, false);
-                // Awakeは自動Buildしない。初期情報を渡した後に明示構築する。
-                scope = (LifetimeObject)scopeObject.AddComponent(scopeType);
-                // Mold は最初から非 active で作る。active のまま作ると、各コンポーネントの Awake と OnEnable が走ったあとに
-                // 所有側が非 active にし、使用開始でもう一度 active にする二重の有効化になる。
-                // 親（スコープ）を一時的に非 active にして Instantiate すると、Mold の Awake は呼ばれない。
-                // Awake は最初の表示（使用開始の最後）で1回だけ走る。
-                MoldMetadata instance;
-                scopeObject.SetActive(false);
+                GameObject scopeObject = new(scopeType.Name);
+                LifetimeObject scope = null;
                 try
                 {
-                    instance = UnityEngine.Object.Instantiate(prefab, scopeObject.transform, false);
-                    instance.gameObject.SetActive(false);
+                    scopeObject.transform.SetParent(parent ? parent.transform : spawnerTransform, false);
+                    // Awakeは自動Buildしない。初期情報を渡した後に明示構築する。
+                    scope = (LifetimeObject)scopeObject.AddComponent(scopeType);
+                    // Mold は最初から非 active で作る。active のまま作ると、各コンポーネントの Awake と OnEnable が走ったあとに
+                    // 所有側が非 active にし、使用開始でもう一度 active にする二重の有効化になる。
+                    // 親（スコープ）を一時的に非 active にして Instantiate すると、Mold の Awake は呼ばれない。
+                    // Awake は最初の表示（使用開始の最後）で1回だけ走る。
+                    MoldMetadata instance;
+                    scopeObject.SetActive(false);
+                    try
+                    {
+                        instance = UnityEngine.Object.Instantiate(prefab, scopeObject.transform, false);
+                        instance.gameObject.SetActive(false);
+                    }
+                    finally
+                    {
+                        // 戻さないと、スコープ自身の Awake が走らず OnDestroy も呼ばれない（失敗時の破棄が漏れる）。
+                        scopeObject.SetActive(true);
+                    }
+                    scope.Prepare(parent, instance, parent ? parent.Catalog : null, arguments, pool, spawnerTransform);
+                    scope.BuildPrepared();
+                    return scope;
                 }
-                finally
+                catch
                 {
-                    // 戻さないと、スコープ自身の Awake が走らず OnDestroy も呼ばれない（失敗時の破棄が漏れる）。
-                    scopeObject.SetActive(true);
+                    if (scope) scope.DestroyForOwner();
+                    else UnityEngine.Object.Destroy(scopeObject);
+                    throw;
                 }
-                scope.Prepare(parent, instance, parent ? parent.Catalog : null, arguments, pool, spawnerTransform);
-                scope.BuildPrepared();
-                return scope;
-            }
-            catch
-            {
-                if (scope) scope.DestroyForOwner();
-                else UnityEngine.Object.Destroy(scopeObject);
-                throw;
             }
         }
     }

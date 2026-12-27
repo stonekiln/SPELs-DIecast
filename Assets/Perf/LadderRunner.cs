@@ -31,6 +31,8 @@ namespace Layer1Perf
         long heapLimitBytes;
         bool batchNoted;
         bool emptySpawn;
+        // 先行 B6: 使用の終わりの時間と割当を 1 回ずつ記録する（--layer1-segments 1）。
+        bool segments;
 
         public void Configure(GameObject one, GameObject many, LadderSpawner spawner, LifetimeScope parent)
         {
@@ -58,6 +60,7 @@ namespace Layer1Perf
             string gcMode = Layer1Run.Arg("gc", "normal");
             int idle = Layer1Run.IntArg("idle", 0);
             registrationCount = Layer1Run.IntArg("regs", 0);
+            BuildFillers(registrationCount);
             if (gcMode is not ("normal" or "disabled"))
                 throw new ArgumentException("--layer1-gc must be normal or disabled.");
             if ((idle > 0 || registrationCount > 0) && stage != "P2")
@@ -66,6 +69,7 @@ namespace Layer1Perf
             // pad=K adds a busy-wait of K microseconds inside the timed region (does the measurement recover a known increment?).
             int pad = Layer1Run.IntArg("pad", 0);
             emptySpawn = Layer1Run.Arg("empty") == "1";
+            segments = Layer1Run.Arg("segments") == "1";
             if (emptySpawn && stage != "P0")
                 throw new ArgumentException("--layer1-empty applies to P0 only.");
             if (gcMode == "disabled") heapLimitBytes = Layer1Run.IntArg("gc-limit-mb", 10240) * 1024L * 1024L;
@@ -178,12 +182,32 @@ namespace Layer1Perf
         void RegisterPayload(IContainerBuilder builder)
         {
             builder.RegisterInstance(payload);
-            // Duplicate registrations of one type are legal in VContainer (they resolve as a collection) and each one costs
-            // a diagnostics RegisterInfo, which is what this knob is meant to vary.
-            for (int i = 0; i < registrationCount; i++) builder.RegisterInstance(Filler);
+            // Each extra registration costs a diagnostics RegisterInfo, which is what this knob is meant to vary. They must be
+            // DIFFERENT implementation types: registering one type twice throws "Conflict implementation type" in Build (VContainer 1.18),
+            // which the first version of this knob did (the exception surfaced as a NullReferenceException in the IL2CPP Release Player).
+            for (int i = 0; i < registrationCount; i++) builder.RegisterInstance(fillers[i]);
         }
 
-        static readonly LadderFiller Filler = new();
+        static readonly Type[] FillerMarkers =
+        {
+            typeof(Marker0), typeof(Marker1), typeof(Marker2), typeof(Marker3), typeof(Marker4),
+            typeof(Marker5), typeof(Marker6), typeof(Marker7), typeof(Marker8), typeof(Marker9),
+        };
+
+        // Built once, before the timed region: M distinct closed generic types (10 x 10 x 10 = up to 1000), one instance each.
+        object[] fillers = Array.Empty<object>();
+
+        void BuildFillers(int count)
+        {
+            if (count > 1000) throw new ArgumentException("--layer1-regs supports up to 1000.");
+            fillers = new object[count];
+            for (int i = 0; i < count; i++)
+            {
+                Type type = typeof(LadderFiller<,,>).MakeGenericType(FillerMarkers[i / 100 % 10], FillerMarkers[i / 10 % 10], FillerMarkers[i % 10]);
+                fillers[i] = Activator.CreateInstance(type);
+            }
+        }
+
         static GameObject Activate(GameObject instance)
         {
             instance.SetActive(true);
@@ -254,6 +278,8 @@ namespace Layer1Perf
                 for (int i = 0; i < count; i++)
                 {
                     Lease lease = leases[i];
+                    long endBytes = segments && measured ? run.Bytes() : -1;
+                    long endStart = segments && measured ? Stopwatch.GetTimestamp() : 0;
                     try
                     {
                         if (lease.Events != null) lease.Events.End.OnNext(new EndRequest());
@@ -262,13 +288,23 @@ namespace Layer1Perf
                         else if (lease.Object) Destroy(lease.Object);
                     }
                     catch (Exception error) { run.Error(error.ToString()); }
+                    if (segments && measured) run.End(Stopwatch.GetTimestamp() - endStart, endBytes < 0 ? -1 : run.Bytes() - endBytes);
                     leases[i] = default;
                 }
             }
         }
 
-        [UnityEngine.Scripting.Preserve]
-        sealed class LadderFiller { }
+        [UnityEngine.Scripting.Preserve] sealed class LadderFiller<TA, TB, TC> { }
+        [UnityEngine.Scripting.Preserve] sealed class Marker0 { }
+        [UnityEngine.Scripting.Preserve] sealed class Marker1 { }
+        [UnityEngine.Scripting.Preserve] sealed class Marker2 { }
+        [UnityEngine.Scripting.Preserve] sealed class Marker3 { }
+        [UnityEngine.Scripting.Preserve] sealed class Marker4 { }
+        [UnityEngine.Scripting.Preserve] sealed class Marker5 { }
+        [UnityEngine.Scripting.Preserve] sealed class Marker6 { }
+        [UnityEngine.Scripting.Preserve] sealed class Marker7 { }
+        [UnityEngine.Scripting.Preserve] sealed class Marker8 { }
+        [UnityEngine.Scripting.Preserve] sealed class Marker9 { }
 
         readonly struct Lease
         {

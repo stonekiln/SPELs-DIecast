@@ -524,6 +524,11 @@ namespace DIecast.Editor
                     if (!scene.isLoaded) continue;
                     if (!string.IsNullOrEmpty(scene.path))
                     {
+                        // Unity のテスト用の一時シーン（InitTestScene<GUID>.unity）で、SPELs の対象が何もないものは Bake しない。
+                        // Play Mode に入るたびにここを通るので、毎回別の名前の空の Catalog と Scene Data がそのシーンに作られ、
+                        // シーンが消えたあとも残っていた。それ以外の保存済みのシーンは、従来どおり空の Catalog を作る
+                        // （Build Settings にないシーンを BuildPlayer に直接渡す呼び出しが、この Catalog に頼っている）。
+                        if (IsUnityTestTemporaryScene(scene) && IsWithoutSpelsContent(scene)) continue;
                         prefabs ??= LoadPrefabs(index);
                         BakeScene(scene, prefabs, argumentsByPath, validatedTypes);
                     }
@@ -538,6 +543,25 @@ namespace DIecast.Editor
             }
             finally { Baking = false; }
         }
+
+        // Unity Test Framework が Play Mode のテストごとに作る一時シーン（Assets/InitTestScene<GUID>.unity）。
+        static bool IsUnityTestTemporaryScene(Scene scene)
+            => Path.GetFileName(scene.path).StartsWith("InitTestScene", StringComparison.Ordinal);
+
+        // SPELs が扱う対象が何もないシーン（置いた Mold も、SPELs の部品も無く、過去の Scene Data もない）。
+        // テスト用の一時シーンは、テストの実行役の MonoBehaviour（PlaymodeTestsController）を持つので、MonoBehaviour の有無では判定できない。
+        // Missing Script は、Bake が止めるべきエラーなので「対象あり」とする。
+        static bool IsWithoutSpelsContent(Scene scene)
+        {
+            MonoBehaviour[] components = SceneComponents(scene, out MoldPlacement[] placements);
+            if (placements.Length != 0 || components.Any(component => !component || IsSpelsComponent(component))) return false;
+            return !scene.GetRootGameObjects().Any(root => !IsDontSave(root) && root.GetComponent<MoldSceneBootstrap>());
+        }
+
+        // MoldMetadata.EditorBake が参加者として分けて持つ型と、Mold を参照するフィールド（Factory）を持つ部品。
+        static bool IsSpelsComponent(MonoBehaviour component)
+            => component is ILifetimeSpawner or IInjectable or IViewUpdatable or IViewBindable or IUsageSubscriber or IReleasable
+                || Fields(component.GetType()).Any(field => field.GetCustomAttribute<MoldAttribute>() != null);
 
         internal static void RefreshPrefabs()
         {

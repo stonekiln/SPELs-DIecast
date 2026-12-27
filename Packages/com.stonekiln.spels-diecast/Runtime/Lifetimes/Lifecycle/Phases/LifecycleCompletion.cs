@@ -1,5 +1,6 @@
 using R3;
 using System;
+using System.Collections.Generic;
 
 namespace DIecast.Lifetimes.Lifecycle.Phases
 {
@@ -22,12 +23,16 @@ namespace DIecast.Lifetimes.Lifecycle.Phases
         public Observable<Unit> AsObservable() => phase?.Signal ?? Observable.Empty<Unit>();
     }
 
-    // 使用ごと・段階ごとに独立させる。購読する対象がなければSubjectは不要。
+    // 使用ごと・段階ごとに独立させる。購読が1件もなければリストも作らない。
+    // 購読は Subject＋Where＋Take(1) を通さず、登録順の1本のリストを Publish から直接呼ぶ。
+    // 利用者の処理から Publish までの呼び出しの段を減らすため（登録時の StackTrace が段数に比例して重くなる）。
+    // 直接購読（Subscribe(Action)）と Observable 購読（AsObservable）を同じリストに入れるのは、
+    // 混在したときの購読順、通知中の追加と取消、成功直後の OnCompleted、値なしの完了を、Subject を使っていた頃と同じに保つため。
     internal sealed class CompletionPhase : IDisposable
     {
         Func<bool> canContinue;
         Action<Exception> reportFailure;
-        Subject<Unit> source;
+        List<Entry> entries;
         Observable<Unit> signal;
         LifecycleCompletion completion;
         bool closed;
@@ -43,11 +48,9 @@ namespace DIecast.Lifetimes.Lifecycle.Phases
         internal IDisposable Subscribe(Action onReady)
         {
             if (closed) return Disposable.Empty;
-            // R3はコールバックの例外をOnErrorResumeへ流すため、同じ開始処理の失敗として扱う。
-            return Signal.Subscribe(_ => onReady(), Fail, result =>
-            {
-                if (result.IsFailure) Fail(result.Exception);
-            });
+            Entry entry = new() { direct = onReady };
+            (entries ??= new()).Add(entry);
+            return entry;
         }
 
         internal Observable<Unit> Signal
@@ -55,13 +58,7 @@ namespace DIecast.Lifetimes.Lifecycle.Phases
             get
             {
                 if (closed) return Observable.Empty<Unit>();
-                if (signal == null)
-                {
-                    source = new Subject<Unit>();
-                    // 先の購読がReleaseまたは失敗を通知したら、後続へOnNextを送らない。
-                    signal = source.Where(_ => !closed && canContinue()).Take(1);
-                }
-                return signal;
+                return signal ??= new PhaseObservable(this);
             }
         }
 
@@ -73,7 +70,32 @@ namespace DIecast.Lifetimes.Lifecycle.Phases
         internal void Publish()
         {
             if (closed) return;
-            try { if (source != null && canContinue()) source.OnNext(Unit.Default); }
+            try
+            {
+                if (entries != null && canContinue())
+                {
+                    // 通知中に増えた購読は、現在の値を受け取らない（Dispose で値なしの完了になる）。
+                    int count = entries.Count;
+                    for (int i = 0; i < count; i++)
+                    {
+                        Entry entry = entries[i];
+                        if (entry.canceled || entry.notified) continue;
+                        // 先の購読が End・失敗を通知したら、後続へ値を送らない（現行の Where と同じ判定）。
+                        if (closed || !canContinue()) continue;
+                        entry.notified = true;
+                        if (entry.direct != null)
+                        {
+                            try { entry.direct(); }
+                            catch (Exception exception) { Fail(exception); }
+                        }
+                        else
+                        {
+                            entry.observer.OnNext(Unit.Default);
+                            entry.observer.OnCompleted();
+                        }
+                    }
+                }
+            }
             finally { Dispose(); }
         }
 
@@ -81,13 +103,44 @@ namespace DIecast.Lifetimes.Lifecycle.Phases
         {
             if (closed) return;
             closed = true;
-            // 中止されてTake(1)に届かなかった購読も、値を通知せずに閉じる。
-            var pending = source;
+            // 中止されて値に届かなかった Observable 購読も、値を通知せずに閉じる。
+            var pending = entries;
             signal = null;
-            source = null;
+            entries = null;
             canContinue = null;
             reportFailure = null;
-            pending?.OnCompleted();
+            if (pending == null) return;
+            for (int i = 0; i < pending.Count; i++)
+            {
+                Entry entry = pending[i];
+                if (entry.observer != null && !entry.canceled && !entry.notified) entry.observer.OnCompleted();
+            }
+        }
+
+        sealed class Entry : IDisposable
+        {
+            internal Action direct;
+            internal Observer<Unit> observer;
+            internal bool canceled, notified;
+            public void Dispose() => canceled = true;
+        }
+
+        sealed class PhaseObservable : Observable<Unit>
+        {
+            readonly CompletionPhase phase;
+            internal PhaseObservable(CompletionPhase phase) => this.phase = phase;
+
+            protected override IDisposable SubscribeCore(Observer<Unit> observer)
+            {
+                if (phase.closed)
+                {
+                    observer.OnCompleted();
+                    return Disposable.Empty;
+                }
+                Entry entry = new() { observer = observer };
+                (phase.entries ??= new()).Add(entry);
+                return entry;
+            }
         }
     }
 }
