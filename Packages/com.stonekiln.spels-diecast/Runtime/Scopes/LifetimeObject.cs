@@ -37,6 +37,8 @@ namespace DIecast.Scopes
         bool finalized;
         bool isDestructionRecorded;
         LifecycleRunner lifecycle;
+        // 使用ごとの情報を持たない元の resolver。使用のたびに作らず、スコープに1つだけ持つ。
+        InjectableResolver containerResolver;
         public IReadOnlyList<GameObject> ChildObjects => ownership.Objects;
         internal bool IsInitialized => lifecycle?.State == LifecycleState.Active;
         internal bool IsUsable => !closed && Container != null && lifecycle != null;
@@ -147,7 +149,7 @@ namespace DIecast.Scopes
                 if (!IsUsable) throw new ObjectDisposedException(GetType().Name);
                 arguments.Replace(next);
                 if (model && model.transform.parent != modelParent) model.transform.SetParent(modelParent, false);
-                try { lifecycle.Run(new InjectableResolver(Container)); }
+                try { lifecycle.Run(containerResolver ??= new InjectableResolver(Container)); }
                 catch (VContainerException exception) when (ReportUnresolved(exception)) { throw; }
                 if (!IsInitialized) throw new InvalidOperationException(SpelsMessage.Format(24, $"{GetType().Name}: Starting use did not finish."));
             }

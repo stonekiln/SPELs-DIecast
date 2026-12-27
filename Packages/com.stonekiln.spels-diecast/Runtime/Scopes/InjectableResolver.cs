@@ -1,4 +1,5 @@
 using DIecast.Lifetimes;
+using DIecast.Lifetimes.Lifecycle;
 using DIecast.Lifetimes.Lifecycle.Phases;
 using System;
 using VContainer;
@@ -22,7 +23,7 @@ namespace DIecast.Scopes
     public class InjectableResolver
     {
         IObjectResolver Resolver { get; init; }
-        readonly LifecycleEventHub usageEvents;
+        readonly UsageEvents usageEvents;
         readonly CompletionPhase injection;
 
         public LifecycleCompletion Injected => injection?.Completion ?? LifecycleCompletion.Empty;
@@ -33,14 +34,14 @@ namespace DIecast.Scopes
             Resolver = resolver;
         }
 
-        InjectableResolver(IObjectResolver resolver, LifecycleEventHub usageEvents, CompletionPhase injection)
+        InjectableResolver(IObjectResolver resolver, UsageEvents usageEvents, CompletionPhase injection)
         {
             Resolver = resolver;
             this.usageEvents = usageEvents;
             this.injection = injection;
         }
 
-        internal InjectableResolver WithLifecycleEvents(LifecycleEventHub events, CompletionPhase injection)
+        internal InjectableResolver WithLifecycleEvents(UsageEvents events, CompletionPhase injection)
             => new(Resolver, events, injection);
 
         /// <summary>
@@ -51,7 +52,7 @@ namespace DIecast.Scopes
         public void Inject<T>(out T value)
         {
             value = usageEvents != null && typeof(T) == typeof(LifecycleEventHub)
-                ? (T)(object)usageEvents : Resolver.Resolve<T>();
+                ? (T)(object)usageEvents.Hub : Resolver.Resolve<T>();
         }
         /// <summary>
         /// 複数の変数へ、左から順に1つずつ <see cref="Inject{T}(out T)"/> を呼ぶのと同じ。途中で解決できなければ、残りは解決しない。
