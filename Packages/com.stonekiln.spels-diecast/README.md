@@ -40,7 +40,7 @@ The library itself does not use R3.Unity (`com.cysharp.r3`). If your own code us
 
 | Unity | VContainer | R3 | What was checked |
 |---|---|---|---|
-| 6000.3.5f2 | 1.19.0 | 1.3.1 | EditMode and PlayMode tests |
+| 6000.3.5f2 | 1.19.0 | 1.3.1 | EditMode and PlayMode tests, Windows IL2CPP build |
 | 6000.4.9f1 | 1.19.0 | 1.3.1 | EditMode tests only |
 
 A version that is not listed has not been tested; it does not mean that it fails. VContainer's source generator has no effect on `Injection`; it only affects constructors of classes registered with `Register<T>`. If you use it, put it under `Assets/`.
@@ -180,7 +180,7 @@ VContainer（DI）と R3（イベント）の上に、Unity の個体ごとの�
 
 | Unity | VContainer | R3 | 確認したこと |
 |---|---|---|---|
-| 6000.3.5f2 | 1.19.0 | 1.3.1 | EditMode・PlayMode のテスト |
+| 6000.3.5f2 | 1.19.0 | 1.3.1 | EditMode・PlayMode のテスト、Windows の IL2CPP ビルド |
 | 6000.4.9f1 | 1.19.0 | 1.3.1 | EditMode のテストだけ |
 
 この表にない版は、動かないという意味ではなく、確認していないという意味です。VContainer のソース生成器は、`Injection` には効きません（効くのは、`Register<T>` で登録したクラスのコンストラクターだけです）。使う場合は `Assets/` に置いてください。

@@ -26,7 +26,7 @@
 
 - `IsExternalInit` の重複についての、コメントと説明の誤り。
 
-**確認の範囲。** Unity 6000.3.5f2 で EditMode と PlayMode のテスト、Unity 6000.4.9f1 で EditMode のテストを確認した。AetherAlmachina の複製で、事前生成・検査・テストと、生成先を移して戻す操作を確認した。速度と割り当ての回帰ゲートと Release（IL2CPP）の実ゲームでの確認は、タグの前に実施して、ここに書く。
+**確認の範囲。** Unity 6000.3.5f2 で EditMode と PlayMode のテスト、Unity 6000.4.9f1 で EditMode のテストを確認した。AetherAlmachina の複製で、事前生成・検査・テストと、生成先を移して戻す操作を確認した。AetherAlmachina の Release（IL2CPP）のビルドと起動も確認した。B5 本式通過。診断 off の対照（VContainer のみ、1.1.3 比）が 0.969 と範囲を外れたため、プール再利用と対照を 1.1.4 と追加で比べ、上端 1.03 未満を確認した。
 
 ## 1.1.4
 
