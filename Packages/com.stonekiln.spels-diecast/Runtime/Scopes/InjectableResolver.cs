@@ -54,6 +54,32 @@ namespace DIecast.Scopes
                 ? (T)(object)usageEvents : Resolver.Resolve<T>();
         }
         /// <summary>
+        /// 複数の変数へ、左から順に1つずつ <see cref="Inject{T}(out T)"/> を呼ぶのと同じ。途中で解決できなければ、残りは解決しない。
+        /// </summary>
+        public void Inject<T1, T2>(out T1 value1, out T2 value2)
+        {
+            Inject(out value1);
+            Inject(out value2);
+        }
+
+        /// <inheritdoc cref="Inject{T1, T2}(out T1, out T2)"/>
+        public void Inject<T1, T2, T3>(out T1 value1, out T2 value2, out T3 value3)
+        {
+            Inject(out value1);
+            Inject(out value2);
+            Inject(out value3);
+        }
+
+        /// <inheritdoc cref="Inject{T1, T2}(out T1, out T2)"/>
+        public void Inject<T1, T2, T3, T4>(out T1 value1, out T2 value2, out T3 value3, out T4 value4)
+        {
+            Inject(out value1);
+            Inject(out value2);
+            Inject(out value3);
+            Inject(out value4);
+        }
+
+        /// <summary>
         /// DI登録された種類のインスタンスを取得する
         /// </summary>
         /// <typeparam name="T">取得するインスタンスの種類</typeparam>
