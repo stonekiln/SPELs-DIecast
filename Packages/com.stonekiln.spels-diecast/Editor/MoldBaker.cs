@@ -524,11 +524,11 @@ namespace DIecast.Editor
                     if (!scene.isLoaded) continue;
                     if (!string.IsNullOrEmpty(scene.path))
                     {
-                        // 部品も置いた Mold も無く、まだ Scene Data もないシーンは、Catalog も Scene Data も作らない。
-                        // Play Mode に入るたびにここを通るので、Unity のテスト用の一時シーン（InitTestScene<GUID>.unity）にも
-                        // 空の Catalog が作られ、シーンが消えたあとも毎回別の名前で残っていた。
-                        // ビルドは PrepareBuild が、渡されたシーン全部に Catalog を作るので、ここだけの判定にしている。
-                        if (IsWithoutSpelsContent(scene)) continue;
+                        // Unity のテスト用の一時シーン（InitTestScene<GUID>.unity）で、SPELs の対象が何もないものは Bake しない。
+                        // Play Mode に入るたびにここを通るので、毎回別の名前の空の Catalog と Scene Data がそのシーンに作られ、
+                        // シーンが消えたあとも残っていた。それ以外の保存済みのシーンは、従来どおり空の Catalog を作る
+                        // （Build Settings にないシーンを BuildPlayer に直接渡す呼び出しが、この Catalog に頼っている）。
+                        if (IsUnityTestTemporaryScene(scene) && IsWithoutSpelsContent(scene)) continue;
                         prefabs ??= LoadPrefabs(index);
                         BakeScene(scene, prefabs, argumentsByPath, validatedTypes);
                     }
@@ -544,8 +544,12 @@ namespace DIecast.Editor
             finally { Baking = false; }
         }
 
-        // 保存済みのシーンのうち、SPELs が扱う対象が何もないもの（置いた Mold も、SPELs の部品も無く、過去の Scene Data もない）。
-        // Unity のテスト用の一時シーンは、テストの実行役の MonoBehaviour（PlaymodeTestsController）だけを持つので、MonoBehaviour の有無では判定できない。
+        // Unity Test Framework が Play Mode のテストごとに作る一時シーン（Assets/InitTestScene<GUID>.unity）。
+        static bool IsUnityTestTemporaryScene(Scene scene)
+            => Path.GetFileName(scene.path).StartsWith("InitTestScene", StringComparison.Ordinal);
+
+        // SPELs が扱う対象が何もないシーン（置いた Mold も、SPELs の部品も無く、過去の Scene Data もない）。
+        // テスト用の一時シーンは、テストの実行役の MonoBehaviour（PlaymodeTestsController）を持つので、MonoBehaviour の有無では判定できない。
         // Missing Script は、Bake が止めるべきエラーなので「対象あり」とする。
         static bool IsWithoutSpelsContent(Scene scene)
         {
