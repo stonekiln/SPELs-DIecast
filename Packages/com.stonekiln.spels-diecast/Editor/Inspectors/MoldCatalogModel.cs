@@ -1,9 +1,11 @@
 using DIecast.Prefabs.Catalogs;
 using DIecast.Prefabs.Catalogs.Entries;
 using DIecast.Prefabs.Molds;
+using DIecast.Scopes;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 
@@ -59,6 +61,29 @@ namespace DIecast.Editor.Inspectors
                 }
             }
         }
+
+        /// <summary>スコープ型が Register を書いていない（自動登録だけを使う）か。途中の基底クラスが書いていれば false。</summary>
+        internal static bool UsesDefaultRegister(Type scopeType)
+            => scopeType.GetMethod("Register", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(ComponentRegister) }, null)
+                ?.DeclaringType == typeof(LifetimeObject);
+
+        /// <summary>部品の登録のしかたを、読み取り専用の文にする。スコープ型が無ければ null。</summary>
+        internal static string DescribeRegistration(MoldMetadata metadata)
+        {
+            Type scopeType = metadata ? metadata.ScopeType : null;
+            if (scopeType == null || !typeof(LifetimeObject).IsAssignableFrom(scopeType)) return null;
+            if (!UsesDefaultRegister(scopeType))
+                return "Hand-written in Register. Components are registered automatically only if it also calls base.Register.";
+            MonoBehaviour[] components = metadata.ComponentArray;
+            string registered = Names(metadata.AutoComponentArray.Select(index => components[index]));
+            string skipped = Names(components.Where((component, index) => component && MoldMetadata.IsAutoRegistrable(component)
+                && !metadata.AutoComponentArray.Contains(index)));
+            string text = "Automatic: " + (registered.Length == 0 ? "no component" : registered);
+            return skipped.Length == 0 ? text : text + ". Not registered because there are two or more: " + skipped;
+        }
+
+        static string Names(IEnumerable<MonoBehaviour> components)
+            => string.Join(", ", components.Where(component => component).Select(component => component.GetType().Name).Distinct());
 
         /// <summary>型を定義しているスクリプト。見つからなければ null（ファイル名とクラス名が違う型など）。</summary>
         internal static MonoScript ScriptOf(Type type)

@@ -235,6 +235,12 @@ namespace DIecast.Editor.Inspectors
                 EditorGUILayout.HelpBox("Select Molds that have no script with the checkboxes.", MessageType.None);
                 return;
             }
+            MoldRow[] found = targets.Where(row => row.State == MoldScriptState.CandidateFound).ToArray();
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+            {
+                if (found.Length != 0 && GUILayout.Button("Use the found scope types (" + found.Length + ")"))
+                    Later(() => { foreach (MoldRow row in found) MoldAuthoring.SetScopeType(row.Path, row.Candidate); });
+            }
             scriptFolder ??= MoldSettings.ScriptFolder;
             scriptNamespace ??= MoldSettings.ScriptNamespace;
             if (targets.Count == 1) className = EditorGUILayout.TextField(new GUIContent("Class name", "Empty: the Prefab name + Lifetime"), className);

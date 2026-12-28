@@ -100,8 +100,7 @@ namespace DIecast.Editor.Reports
             {
                 Type scopeType = metadata ? metadata.ScopeType : null;
                 if (scopeType == null || !typeof(LifetimeObject).IsAssignableFrom(scopeType)) return;
-                MethodInfo register = scopeType.GetMethod("Register", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(ComponentRegister) }, null);
-                if (register?.DeclaringType != typeof(LifetimeObject)) return;
+                if (!Inspectors.MoldCatalogModel.UsesDefaultRegister(scopeType)) return;
                 foreach (IGrouping<Type, MonoBehaviour> group in root.GetComponentsInChildren<MonoBehaviour>(true)
                     .Where(component => component && MoldMetadata.IsAutoRegistrable(component)).GroupBy(component => component.GetType()))
                 {

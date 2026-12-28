@@ -47,7 +47,7 @@ string path = MoldAuthoring.Create("UI/Popup", typeof(PopupLifetime), root =>
 
 **SPELs-DIecast > Mold catalog** で開きます。
 
-- **Molds**: Mold の一覧と状態（スコープ型が未設定、コンパイル待ち、型が見つからないなど）。作成、検査、再生成、スクリプトの生成ができます。
+- **Molds**: Mold の一覧と状態（スコープ型が未設定、コンパイル待ち、型が見つからないなど）。作成、検査、再生成、スクリプトの生成ができます。名前の合う型が見つかった Mold は、まとめて設定できます。行を開くと、部品の登録が自動か手書きかと、同じ型が 2 つ以上あって自動登録しない型が出ます（Inspector にも出ます）。
 - **Runtime**: Play 中のスコープの木と、プールごとの使用中・待機中の数。
 
 同じ内容は `DIecast.Lifetimes.LifetimeStatistics.Describe()`（文字列）と `DescribeJson()`（JSON）でも読めます。Editor と Development Build だけで数えます。

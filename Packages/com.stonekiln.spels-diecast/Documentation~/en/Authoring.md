@@ -47,7 +47,7 @@ In the Editor with a window, the type is set automatically after compilation. In
 
 Open it with **SPELs-DIecast > Mold catalog**.
 
-- **Molds**: every Mold and its state (no scope type, waiting for compilation, type not found and so on). Create, check, rebuild and generate scripts.
+- **Molds**: every Mold and its state (no scope type, waiting for compilation, type not found and so on). Create, check, rebuild and generate scripts. Molds with a matching type found can be set together. An expanded row shows whether registration is automatic or hand-written, and which types are not registered because there are two or more (the Inspector shows it too).
 - **Runtime**: the scope tree during Play, and the lent and idle counts of each pool.
 
 `DIecast.Lifetimes.LifetimeStatistics.Describe()` (text) and `DescribeJson()` (JSON) give the same information. It is counted only in the Editor and Development Builds.

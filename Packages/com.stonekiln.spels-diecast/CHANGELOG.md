@@ -20,7 +20,7 @@
 - `PooledFactory` の `ActiveCount`・`IdleCount`・`EndAll()`・`Prewarm(count)`。
 - **コードから Mold を作る・直す** `DIecast.Editor.MoldAuthoring`（`Create`・`Edit`・`Plan`・`SetReference`）と、メニュー **Assets > Create > SPELs-DIecast > Mold**。
 - **Lifetime のスクリプトの生成**（`MoldAuthoring.GenerateScripts`）。置き場所と名前空間の既定は Project Settings で指定する。
-- **Mold catalog ウィンドウを管理画面にした。** 一覧、作成、検査、スクリプトの生成と、Play 中のスコープの木・プールの表。
+- **Mold catalog ウィンドウを管理画面にした。** 一覧、作成、検査、スクリプトの生成、登録のしかた（自動か手書きか）の表示と、Play 中のスコープの木・プールの表。
 - `LifetimeStatistics.Describe()`・`DescribeJson()`（実行中の状態の文字列出力）。
 - **テストの補助** `DIecast.Testing`（`MoldTestHost`・`SpawnedMold`・`EventRecorder<T>`）。PlayMode のテストで使う。
 - AI エージェント向けの指示ファイルへの Mold の一覧の書き込み（設定の **Context file**。`<!-- spels:begin -->` と `<!-- spels:end -->` の間だけを書き換える）。
@@ -31,7 +31,20 @@
 
 - `LifetimePool` と `LifetimePoolStorage<T>`。2.0.0 で公開をやめる。数は `PooledFactory` の `ActiveCount`・`IdleCount`、Mold 以外のプールは `UnityEngine.Pool.ObjectPool<T>` を使う。
 
-**確認の範囲。** @@VERIFICATION@@
+**確認の範囲。** Windows 11 の PC 1 台で確認した。
+
+確認できたこと:
+
+- Unity 6000.3.5f2 と 6000.4.9f1 で、EditMode のテスト（461 件）と PlayMode のテスト（80 件成功、2 件は Ignore）。その後に足した管理ウィンドウの表示と操作は、6000.3.5f2 で関係するテスト（44 件）を通した。
+- AetherAlmachina の複製にこの版を参照させ、コンパイル、`Debug` シーンの再生成、**Validate Molds**（誤り 0）、EditMode のテスト、`Debug` シーンの Play（300 フレーム、警告とエラーなし）。
+
+確認・測定していないこと:
+
+- **速度。** 回帰の測定（B5）は、この版ではまだ行っていない。
+- **IL2CPP の Player。** この版では、ビルドも実行も確認していない。
+- **Use root as scope** を on にした状態のゲームでの動作（パッケージのテストだけ）。
+- 管理ウィンドウのボタンを手で操作すること（表示だけ確認した）。
+- `DIecast.Testing` を PlayMode テスト用の asmdef から使うこと。
 
 ## 1.3.0
 

@@ -33,6 +33,7 @@ namespace DIecast.Editor.Inspectors
             if (metadata.TryGetComponent(out MoldSceneBootstrap _)) return;
 
             DrawScopeType();
+            DrawRegistration();
             DrawRootIsScope();
             DrawRuntimeOnlyArguments();
             DrawArguments();
@@ -86,6 +87,13 @@ namespace DIecast.Editor.Inspectors
             if (!assetPath.StartsWith(root, StringComparison.Ordinal) || !assetPath.EndsWith(".prefab", StringComparison.Ordinal)) return;
             if (GUILayout.Button("Generate script..."))
                 MoldCatalogWindow.Open(assetPath.Substring(root.Length, assetPath.Length - root.Length - ".prefab".Length));
+        }
+
+        // Register を書いたかどうかで登録の内容が変わるので、クラスを開かずに分かるようにする。
+        void DrawRegistration()
+        {
+            string registration = MoldCatalogModel.DescribeRegistration(metadata);
+            if (registration != null) EditorGUILayout.LabelField("Registration", registration, EditorStyles.wordWrappedLabel);
         }
 
         // 生成した個体の形の選択。置いた Mold は常にルートがスコープなので、Factory で生成する個体だけに効く。

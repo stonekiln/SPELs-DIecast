@@ -184,6 +184,38 @@ namespace DIecast.Editor
             Assert.That(finding.Component, Is.EqualTo(nameof(AuthoringView)));
         }
 
+        // クラスを開かなくても、登録が自動か手書きかと、飛ばした型が分かる。
+        [Test]
+        public void RegistrationIsDescribedForTheWindow()
+        {
+            string path = MoldAuthoring.Create(Folder + "/Card", typeof(AuthoringLifetime), root =>
+            {
+                root.AddComponent<AuthoringView>();
+                GameObject child = new("child");
+                child.transform.SetParent(root.transform, false);
+                child.AddComponent<AuthoringView>();
+            });
+            MoldMetadata metadata = AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponent<MoldMetadata>();
+            string text = DIecast.Editor.Inspectors.MoldCatalogModel.DescribeRegistration(metadata);
+            Assert.That(text, Does.StartWith("Automatic: no component"));
+            Assert.That(text, Does.EndWith("two or more: " + nameof(AuthoringView)));
+        }
+
+        // Prefab Variant は、元の Mold のスコープ型を引き継ぐ。
+        [Test]
+        public void VariantInheritsTheScopeType()
+        {
+            string path = MoldAuthoring.Create(Folder + "/Card", typeof(AuthoringLifetime), _ => { });
+            GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+            try
+            {
+                GameObject variant = PrefabUtility.SaveAsPrefabAsset(instance, FolderPath + "/CardVariant.prefab");
+                Assert.That(PrefabUtility.GetPrefabAssetType(variant), Is.EqualTo(PrefabAssetType.Variant));
+                Assert.That(variant.GetComponent<MoldMetadata>().ScopeType, Is.EqualTo(typeof(AuthoringLifetime)));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(instance); }
+        }
+
         // 名前の違うファイルにある型は、Prefab に保存できない。
         public class UnsavedView : MonoBehaviour { }
     }
