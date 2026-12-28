@@ -27,6 +27,7 @@ namespace DIecast.Editor
         /// <summary>全 Mold と、ビルドに入る全シーンの事前生成を行う。</summary>
         public static void Rebuild() => Run(() =>
         {
+            MoldAuthoring.ApplyPendingScripts();
             MoldBaker.PrepareBuild(EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path));
             return ExitOk;
         });

@@ -25,6 +25,9 @@ namespace DIecast.Editor
         const string AiEnabledKey = "ai.enabled";
         const string AiExportOnBakeKey = "ai.exportOnBake";
         const string AiOutputRootKey = "ai.outputRoot";
+        const string ScriptFolderKey = "scripts.folder";
+        const string ScriptNamespaceKey = "scripts.namespace";
+        internal const string DefaultScriptFolder = "Assets/DIecastScripts";
 
         // 読んで検査した結果。取り込みごとに読まれるので、作り直すのはファイルの更新日時が変わったときだけにする。
         sealed class Values
@@ -34,6 +37,8 @@ namespace DIecast.Editor
             internal bool AiEnabled;
             internal bool AiExportOnBake;
             internal string AiOutputRoot;
+            internal string ScriptFolder = DefaultScriptFolder;
+            internal string ScriptNamespace = string.Empty;
         }
 
         static Values cached;
@@ -53,6 +58,19 @@ namespace DIecast.Editor
 
         /// <summary>AI 向けの出力の置き場所（プロジェクトのルート起点）。指定が無ければ、カタログの隣の ai フォルダ。</summary>
         internal static string AiOutputRoot => Current.AiOutputRoot ?? Current.GeneratedRoot + "/ai";
+
+        /// <summary>生成するスクリプトの置き場所。"{name}" は Prefab の名前に置き換える。</summary>
+        internal static string ScriptFolder => Current.ScriptFolder;
+
+        /// <summary>生成するスクリプトの名前空間。空なら付けない。"{name}" は Prefab の名前に置き換える。</summary>
+        internal static string ScriptNamespace => Current.ScriptNamespace;
+
+        internal static void SaveScripts(string folder, string scriptNamespace) => Edit(document =>
+        {
+            string trimmedFolder = string.IsNullOrWhiteSpace(folder) ? DefaultScriptFolder : folder.Trim().Replace('\\', '/').TrimEnd('/');
+            SetOrReset(document, ScriptFolderKey, trimmedFolder, DefaultScriptFolder);
+            SetOrReset(document, ScriptNamespaceKey, scriptNamespace?.Trim() ?? string.Empty, string.Empty);
+        });
 
         static Values Current
         {
@@ -216,6 +234,8 @@ namespace DIecast.Editor
             values.PrefabRoot = ReadPrefabRoot(document, ref values.GeneratedRoot);
             values.AiEnabled = Read(document, AiEnabledKey, false);
             values.AiExportOnBake = Read(document, AiExportOnBakeKey, false);
+            values.ScriptFolder = Read(document, ScriptFolderKey, DefaultScriptFolder);
+            values.ScriptNamespace = Read(document, ScriptNamespaceKey, string.Empty);
             string output = Read<string>(document, AiOutputRootKey, null);
             if (!string.IsNullOrWhiteSpace(output) && !ProjectFolder.TryNormalizeOutput(output, out values.AiOutputRoot, out string error))
                 LogInvalid(AiOutputRootKey, "the ai folder next to the catalogs", error);

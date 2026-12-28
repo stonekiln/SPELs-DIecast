@@ -3,6 +3,8 @@ using DIecast.Scopes;
 using DIecast.Tests.Fixtures.Authoring;
 using NUnit.Framework;
 using System;
+using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 
@@ -100,6 +102,57 @@ namespace DIecast.Editor
             Assert.That(edit.Errors, Has.Count.EqualTo(1));
             Assert.That(edit.Changes, Does.Contain("add .: AuthoringStrayScope"));
             Assert.That(MoldAuthoring.Plan(Folder + "/Card", null, _ => { }).Changes, Is.Empty);
+        }
+
+        [Test]
+        public void StateFollowsTheMetadataAndSuggestsTheMatchingType()
+        {
+            MoldAuthoring.Create(Folder + "/Authoring", null, _ => { });
+            MoldMetadata metadata = AssetDatabase.LoadAssetAtPath<GameObject>(FolderPath + "/Authoring.prefab").GetComponent<MoldMetadata>();
+            Assert.That(MoldAuthoring.StateOf(metadata, Folder + "/Authoring", new HashSet<string>(), out Type candidate), Is.EqualTo(MoldScriptState.CandidateFound));
+            Assert.That(candidate, Is.EqualTo(typeof(AuthoringLifetime)));
+            Assert.That(MoldAuthoring.GenerateScripts(Folder + "/Authoring", new MoldScriptOptions { ExistingScopeType = candidate }), Is.Empty);
+            metadata = AssetDatabase.LoadAssetAtPath<GameObject>(FolderPath + "/Authoring.prefab").GetComponent<MoldMetadata>();
+            Assert.That(MoldAuthoring.StateOf(metadata, Folder + "/Authoring", new HashSet<string>(), out _), Is.EqualTo(MoldScriptState.Configured));
+        }
+
+        [Test]
+        public void PendingScriptIsAppliedOnceItsTypeExists()
+        {
+            MoldAuthoring.Create(Folder + "/Card", null, _ => { });
+            MoldAuthoring.WritePending(new List<MoldAuthoring.PendingScript>
+            {
+                new() { MoldPath = Folder + "/Card", TypeName = typeof(AuthoringLifetime).FullName, Files = new[] { "Assets/missing.cs" } },
+                new() { MoldPath = Folder + "/Gone", TypeName = "Missing.GoneLifetime", Files = new[] { "Assets/missing.cs" } }
+            });
+            Assert.That(MoldAuthoring.ApplyPendingScripts(), Is.EqualTo(1));
+            Assert.That(MoldAuthoring.PendingMolds(), Is.Empty);
+            Assert.That(AssetDatabase.LoadAssetAtPath<GameObject>(FolderPath + "/Card.prefab").GetComponent<MoldMetadata>().ScopeType,
+                Is.EqualTo(typeof(AuthoringLifetime)));
+        }
+
+        [Test]
+        public void SourcesContainOnlyWhatWasChosen()
+        {
+            SortedDictionary<string, string> plain = MoldAuthoring.BuildSources("CardLifetime", string.Empty, null, false);
+            Assert.That(plain.Keys, Is.EqualTo(new[] { "CardLifetime.cs" }));
+            Assert.That(plain["CardLifetime.cs"], Is.EqualTo("using DIecast.Scopes;\n\npublic class CardLifetime : LifetimeObject\n{\n}\n"));
+            SortedDictionary<string, string> events = MoldAuthoring.BuildSources("CardLifetime", "Game.Card", new[] { typeof(AuthoringView) }, true);
+            Assert.That(events.Keys, Is.EquivalentTo(new[] { "CardEvent.cs", "CardEventInstaller.cs", "CardLifetime.cs" }));
+            Assert.That(events["CardLifetime.cs"], Does.Contain("[MoldArgument(typeof(global::DIecast.Tests.Fixtures.Authoring.AuthoringView))]")
+                .And.Contain("namespace Game.Card").And.Contain("installer.Install<CardEventInstaller>();"));
+        }
+
+        [Test]
+        public void GenerationStopsWithoutWritingWhenTheNameIsTaken()
+        {
+            MoldAuthoring.Create(Folder + "/Card", null, _ => { });
+            MoldScriptOptions taken = new() { ClassName = "AuthoringLifetime", Namespace = "DIecast.Tests.Fixtures.Authoring", Folder = FolderPath };
+            Assert.That(() => MoldAuthoring.GenerateScripts(Folder + "/Card", taken), Throws.Exception.With.Message.Contains("SPELS0124"));
+            Assert.That(() => MoldAuthoring.GenerateScripts(Folder + "/Card", new MoldScriptOptions { ClassName = "1 bad", Folder = FolderPath }),
+                Throws.ArgumentException);
+            Assert.That(Directory.GetFiles(FolderPath, "*.cs"), Is.Empty);
+            Assert.That(MoldAuthoring.PendingMolds(), Is.Empty);
         }
 
         // 名前の違うファイルにある型は、Prefab に保存できない。
