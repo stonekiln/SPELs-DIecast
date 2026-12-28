@@ -2,6 +2,24 @@
 
 正式版（1.0.0 以降）の変更履歴です。正式版前の変更は [0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。
 
+## 1.3.0
+
+**使用ごとの割当と入力の作り直しを減らし、Transform の親を移した対象の扱いを増やした版です。** 保存形式（5）は変わらず、再生成は要りません。利用者の作業はありません（非推奨の型を使っている場合は、警告が出ます）。
+
+**追加**
+
+- `IOwnershipTracker`。預ける期間（`OwnedLifetime`: スコープ・1 回の使用）と表示（`OwnedVisibility`: 追従・元に戻す・触らない）を選べる。`Untrack` で外せる。
+- エラー ID を追加（`SPELS0109`・`0110`）。
+
+**変更**
+
+- `UsageLifetime.Token` と使用ごとの `LifecycleEventHub` を、使われたときに初めて作る。順番と契約は変わらない。Hub を注入する Mold で、再利用 1 回の割当が 23 個（1,328 B）から 18 個（888 B）に減った（Development ビルドでの測定）。
+- 入力の Map の貸し借りで、有効な Map の集合が変わらないときは、作り直しを省く。`InputLeaseTable.Changed` の通知は従来どおり。2 件目以降の共有の貸出にかかる時間は、測定でおよそ 3 分の 1 になった。
+
+**非推奨**
+
+- `LifetimeOwnership` と `LifetimeObject.ChildObjects`。`IOwnershipTracker` に替える。2.0.0 で公開をやめる。`LifetimeOwnership.Track` の動作は変わらない。
+
 ## 1.2.0
 
 **開発中の検査と、生成先の設定を足した版です。** 保存形式（5）は変わらず、再生成は要りません。利用者の作業は、下の「変更」に当てはまる場合だけです。

@@ -24,7 +24,7 @@ A Unity framework built on VContainer (DI) and R3 (events): per-instance scopes,
 This package is in active development, **and further feature additions and changes are expected. Some are API changes** (renamed or reorganized public types and members). Please keep the following in mind.
 
 - Releases follow [SemVer](https://semver.org/) from 1.0.0. A change that breaks compatibility goes into a new major version, and every release is described in the [CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md), including whether you need to regenerate Molds or change your code.
-- **Pin an exact version** (for example `"1.2.0"`) and read the CHANGELOG before you update. Published versions are never moved or deleted.
+- **Pin an exact version** (for example `"1.3.0"`) and read the CHANGELOG before you update. Published versions are never moved or deleted.
 - The Input System integration is experimental.
 - Documentation is written for the current version. Behavior of 0.x releases is not documented here; if you must look at one, use the [0.6.1 tag](https://github.com/stonekiln/SPELs-DIecast/tree/0.6.1) (history only).
 
@@ -54,7 +54,7 @@ Add the OpenUPM registry and the dependency to `Packages/manifest.json`. VContai
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.2.0"
+    "com.stonekiln.spels-diecast": "1.3.0"
   },
   "scopedRegistries": [
     {
@@ -78,17 +78,17 @@ In the Unity Editor you can register the same four scopes (including `com.stonek
 If you cannot use OpenUPM, reference a GitHub tag directly. You need the same `scopedRegistries` as above (without the `com.stonekiln` scope).
 
 ```json
-"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.2.0"
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.3.0"
 ```
 
-The repository is public, so no authentication is needed. `?path=` is the package folder inside the repository and `#1.2.0` is the version tag. In Package Manager, **+** > **Install package from git URL** accepts the same URL.
+The repository is public, so no authentication is needed. `?path=` is the package folder inside the repository and `#1.3.0` is the version tag. In Package Manager, **+** > **Install package from git URL** accepts the same URL.
 
 #### Which reference to use
 
 | Reference | When | How to update |
 |---|---|---|
-| OpenUPM (`"1.2.0"`) | Normal use. Reproducible, and Package Manager shows newer versions | **Update** in Package Manager |
-| Git URL tag (`#1.2.0`) | When OpenUPM is unavailable | Edit the tag in the manifest |
+| OpenUPM (`"1.3.0"`) | Normal use. Reproducible, and Package Manager shows newer versions | **Update** in Package Manager |
+| Git URL tag (`#1.3.0`) | When OpenUPM is unavailable | Edit the tag in the manifest |
 | Git URL `#main` | Trying the latest alongside development | Update in Package Manager, or delete the lock entry |
 
 A Git URL `#main` does not follow `main` by itself: Unity records the resolved commit in `Packages/packages-lock.json` (`hash`) and keeps it until you update.
@@ -104,12 +104,13 @@ Available versions are listed on the [OpenUPM page](https://openupm.com/packages
 
 #### Regeneration and notable changes (1.0.0 and later)
 
-The saved format of baked Molds is **5**. Releases from 1.0.0 to 1.2.0 do not change it, so they need no regeneration. The CHANGELOG states "regeneration required" whenever that changes.
+The saved format of baked Molds is **5**. Releases from 1.0.0 to 1.3.0 do not change it, so they need no regeneration. The CHANGELOG states "regeneration required" whenever that changes.
 
 - **1.1.0**: a newly spawned Mold is created inactive, so its components' `Awake` runs at the display step (after injection, view update and subscription). Code that assumed `Awake` runs before injection must be reviewed.
 - **1.1.2**: exception and Console messages are English only and carry an ID such as `SPELS0007` and a link to an explanation page. If your tests or log monitoring match Japanese message text, match the ID instead.
 - **1.1.3**: fixes a compile error in 1.1.2 that occurs when the Input System package (`com.unity.inputsystem`) is installed (`CS0122`: `SpelsMessage` is inaccessible). **If you use 1.1.2, update to 1.1.3.**
 - **1.1.4**: depends on VContainer 1.19.0 (if your manifest references `jp.hadashikick.vcontainer` directly, set it to 1.19.0). Spawning uses fewer call levels, which mainly matters while diagnostics are on. A Player build that is not a Development Build now warns (`SPELS0098`) if diagnostics are on. No regeneration or code changes are needed.
+- **1.3.0**: fewer allocations per use and fewer input rebuilds; adds `IOwnershipTracker` and deprecates `LifetimeOwnership` and `ChildObjects`. No regeneration is needed.
 - **1.2.0**: adds Mold checking (**Validate Molds**, headless `MoldBatch`), a configurable generated folder, runtime statistics and optional AI output. No regeneration is needed. `MoldBaker.GeneratedRoot` changed from a constant to a property; if you used it where a constant is required (such as an attribute argument), use `MoldSettings.DefaultGeneratedRoot`.
 
 Updating from a 0.x release: see the [0.6.1 tag's CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) and the Reference site's [API & migration page](https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog).
@@ -164,7 +165,7 @@ VContainer（DI）と R3（イベント）の上に、Unity の個体ごとの�
 このパッケージは開発の途中にあり、**今後も機能の追加や変更が多くあります。API の変更（公開する型やメンバーの名前・構成の見直し）も予定しています。** 次の点に注意してください。
 
 - 1.0.0 から [SemVer](https://semver.org/lang/ja/) に従います。互換を壊す変更は新しい major 版で出し、各版の [CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) に、再生成やコードの修正が要るかを書きます。
-- **版を固定して**（例: `"1.2.0"`）導入し、更新の前に CHANGELOG を読んでください。公開済みの版は動かさず、削除もしません。
+- **版を固定して**（例: `"1.3.0"`）導入し、更新の前に CHANGELOG を読んでください。公開済みの版は動かさず、削除もしません。
 - Input System 連携は実験的です。
 - ドキュメントは現行の版を基準に書いています。0.x の説明はここには載せません。どうしても見る場合は、[0.6.1 のタグ](https://github.com/stonekiln/SPELs-DIecast/tree/0.6.1)を履歴として参照してください。
 
@@ -194,7 +195,7 @@ VContainer（DI）と R3（イベント）の上に、Unity の個体ごとの�
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.2.0"
+    "com.stonekiln.spels-diecast": "1.3.0"
   },
   "scopedRegistries": [
     {
@@ -218,17 +219,17 @@ Unity エディターからは、Edit > Project Settings > Package Manager の S
 OpenUPM を使えないときは、GitHub のタグを直接参照できます。`scopedRegistries` は、上と同じものが要ります（`com.stonekiln` のスコープは不要）。
 
 ```json
-"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.2.0"
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.3.0"
 ```
 
-リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#1.2.0` は版のタグです。Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
+リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#1.3.0` は版のタグです。Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
 
 #### 参照先の選び方
 
 | 参照先 | 向いている場面 | 更新のしかた |
 |---|---|---|
-| OpenUPM（`"1.2.0"`） | 通常の利用。版が変わらないので、再現できる。Package Manager に新しい版が表示される | Package Manager の **Update** |
-| Git URL のタグ（`#1.2.0`） | OpenUPM を使えないとき | manifest のタグを書き換える |
+| OpenUPM（`"1.3.0"`） | 通常の利用。版が変わらないので、再現できる。Package Manager に新しい版が表示される | Package Manager の **Update** |
+| Git URL のタグ（`#1.3.0`） | OpenUPM を使えないとき | manifest のタグを書き換える |
 | Git URL の `#main` | 開発と並行して、最新を試すとき | Package Manager の更新か、ロックの削除 |
 
 Git URL の `#main` は「常に最新」ではありません。Unity は参照先を、解決した時点のコミット ID にして `Packages/packages-lock.json`（`hash`）に記録し、更新するまで動かしません。
@@ -244,12 +245,13 @@ Git URL の `#main` は「常に最新」ではありません。Unity は参照
 
 #### 再生成と主な変更（1.0.0 以降）
 
-事前生成した Mold の保存形式は **5** です。1.0.0 から 1.2.0 までは変わらないので、再生成は要りません。変わる版は、CHANGELOG に「再生成が必要」と書きます。
+事前生成した Mold の保存形式は **5** です。1.0.0 から 1.3.0 までは変わらないので、再生成は要りません。変わる版は、CHANGELOG に「再生成が必要」と書きます。
 
 - **1.1.0**: 新規生成の Mold は非 active で作るので、そのコンポーネントの `Awake` は、表示の段階（注入・UpdateView・購読のあと）で走ります。注入より前に `Awake` が走ることを前提にしたコードは見直してください。
 - **1.1.2**: 例外と Console のメッセージが英語だけになり、`SPELS0007` のような ID と解説ページへのリンクが付きます。日本語の語句でメッセージを調べているテストやログの監視は、ID で調べる形に直してください。
 - **1.1.3**: Input System（`com.unity.inputsystem`）が入っているプロジェクトで、1.1.2 がコンパイルできない不具合（`CS0122`: `SpelsMessage` にアクセスできない）を直しました。**1.1.2 を使っている場合は、1.1.3 に上げてください。**
 - **1.1.4**: 依存の VContainer が 1.19.0 になりました（manifest に `jp.hadashikick.vcontainer` を直接書いている場合は 1.19.0 に揃えてください）。個体生成の呼び出しの段を減らしました（効くのは主に診断が on のときです）。診断が on のまま Development Build でない Player をビルドすると、警告（`SPELS0098`）が出ます。再生成もコードの修正も要りません。
+- **1.3.0**: 使用ごとの割当と入力の作り直しを減らしました。`IOwnershipTracker` を足し、`LifetimeOwnership` と `ChildObjects` を非推奨にしました。再生成は要りません。
 - **1.2.0**: Mold の検査（**Validate Molds**、画面なしの `MoldBatch`）、生成先の設定、実行時の統計、任意の AI 向け出力を足しました。再生成は要りません。`MoldBaker.GeneratedRoot` が定数からプロパティになりました。定数が要る場所（属性の引数など）で使っている場合は、`MoldSettings.DefaultGeneratedRoot` に替えてください。
 
 0.x から更新するときは、[0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md)と、リファレンスサイトの[API・移行](https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog)を参照してください。
