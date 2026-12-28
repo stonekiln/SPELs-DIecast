@@ -223,7 +223,7 @@ namespace DIecast.Editor
             => Index().Values.Select(path => AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponent<MoldMetadata>())
                 .Where(metadata => metadata).Select(metadata => metadata.ScopeType).Where(type => type != null).Distinct().ToArray();
 
-        static Dictionary<string, Type[]> ArgumentDeclarations(Dictionary<string, string> index)
+        internal static Dictionary<string, Type[]> ArgumentDeclarations(Dictionary<string, string> index)
             => index.ToDictionary(pair => pair.Key,
                 pair => MoldArgumentBaker.ReadDeclaration(AssetDatabase.LoadAssetAtPath<GameObject>(pair.Value).GetComponent<MoldMetadata>(), pair.Value),
                 StringComparer.Ordinal);
@@ -257,17 +257,7 @@ namespace DIecast.Editor
                 GameObject root = PrefabUtility.LoadPrefabContents(assetPath);
                 try
                 {
-                    ValidateNoNestedMold(root, assetPath);
-                    MonoBehaviour[] components = Components(root);
-                    if (components.Any(component => component is global::DIecast.Scopes.LifetimeObject))
-                        throw new BuildFailedException(SpelsMessage.Format(72, assetPath + ": Do not place a LifetimeObject directly inside a Mold."));
-                    FactoryBinding[] bindings = Bindings(components, argumentsByPath, validatedTypes);
-                    bool added = !root.TryGetComponent(out MoldMetadata metadata);
-                    if (added) metadata = root.AddComponent<MoldMetadata>();
-                    string previous = EditorJsonUtility.ToJson(metadata);
-                    MoldArgumentBaker.BakeSlots(metadata, argumentsByPath[pair.Key], clearAssigned: true);
-                    metadata.EditorBake(components, bindings, MoldViewInputBaker.Build(metadata, components));
-                    if (added || previous != EditorJsonUtility.ToJson(metadata))
+                    if (BakeRoot(root, assetPath, argumentsByPath[pair.Key], argumentsByPath, validatedTypes))
                     {
                         WrittenPrefabs.Add(assetPath);
                         PrefabUtility.SaveAsPrefabAsset(root, assetPath);
@@ -276,6 +266,23 @@ namespace DIecast.Editor
                 finally { PrefabUtility.UnloadPrefabContents(root); }
             }
             return argumentsByPath;
+        }
+
+        // 1つの Mold の中身を事前生成する。保存は呼び出し側が行う。保存が要るなら true。
+        internal static bool BakeRoot(GameObject root, string assetPath, Type[] declaration,
+            IReadOnlyDictionary<string, Type[]> argumentsByPath, ISet<Type> validatedTypes)
+        {
+            ValidateNoNestedMold(root, assetPath);
+            MonoBehaviour[] components = Components(root);
+            if (components.Any(component => component is global::DIecast.Scopes.LifetimeObject))
+                throw new BuildFailedException(SpelsMessage.Format(72, assetPath + ": Do not place a LifetimeObject directly inside a Mold."));
+            FactoryBinding[] bindings = Bindings(components, argumentsByPath, validatedTypes);
+            bool added = !root.TryGetComponent(out MoldMetadata metadata);
+            if (added) metadata = root.AddComponent<MoldMetadata>();
+            string previous = EditorJsonUtility.ToJson(metadata);
+            MoldArgumentBaker.BakeSlots(metadata, declaration, clearAssigned: true);
+            metadata.EditorBake(components, bindings, MoldViewInputBaker.Build(metadata, components));
+            return added || previous != EditorJsonUtility.ToJson(metadata);
         }
 
         public static MoldEntry[] Collect(IEnumerable<string> roots, IReadOnlyDictionary<string, MoldMetadata> prefabs)
@@ -561,7 +568,7 @@ namespace DIecast.Editor
 
         // 設定で有効なときだけ、AI 向けの出力を同じ内容に揃える。ビルド（PrepareBuild）では行わない（CI が作業ツリーを変えないように）。
         // 出力に失敗しても、事前生成の結果は正しいので、Play を止めない。
-        static void ExportDescription()
+        internal static void ExportDescription()
         {
             if (!MoldSettings.AiEnabled || !MoldSettings.AiExportOnBake) return;
             try { Reports.MoldDescriber.Export(); }
