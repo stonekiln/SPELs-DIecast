@@ -225,13 +225,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a37fa24c605a4c759d82ae6b8d36937e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: DIecast.Runtime::DIecast.Prefabs.Molds.MoldMetadata
-  format: 5
+  format: 6
   components: []
   spawners: []
   injectables: []
   views: []
   subscribers: []
   releasables: []
+  autoComponents: 
   bindings: []
   scopeTypeName: 
   argumentSlots: []
@@ -240,6 +241,7 @@ MonoBehaviour:
     parent: {fileID: 0}
   - metadata: {fileID: 1982355212}
     parent: {fileID: 4251349}
+  rootIsScope: 0
   editorComponents: []
   viewInputs: []
   references:
