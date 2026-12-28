@@ -36,7 +36,8 @@ namespace DIecast.Editor.Reports
             { 74, "Save the scene." },
             { 75, "Apply the added component to the original prefab, or remove it from the instance." },
             { 112, "Reassign the reference in the Inspector, or clear it if it is not needed." },
-            { 113, "Assign the reference if the component needs it. Ignore this if it is optional." }
+            { 113, "Assign the reference if the component needs it. Ignore this if it is optional." },
+            { 119, "Register one of them by hand in the scope's Register, or ignore this if neither needs to be resolved." }
         };
 
         internal static IEnumerable<int> Ids => Advice.Keys;

@@ -168,6 +168,22 @@ namespace DIecast.Editor
             Assert.That(DIecast.Editor.Inspectors.MoldCatalogModel.ScriptOf(typeof(AuthoringLifetime)).name, Is.EqualTo(nameof(AuthoringLifetime)));
         }
 
+        // 同じ型の部品が2つあると自動登録しないので、検査で知らせる。
+        [Test]
+        public void DuplicatedComponentsAreReportedAsAFindingToIgnoreOrFix()
+        {
+            string path = MoldAuthoring.Create(Folder + "/Card", typeof(AuthoringLifetime), root =>
+            {
+                root.AddComponent<AuthoringView>();
+                GameObject child = new("child");
+                child.transform.SetParent(root.transform, false);
+                child.AddComponent<AuthoringView>();
+            });
+            DIecast.Editor.Reports.MoldFinding finding = DIecast.Editor.Reports.MoldValidator.ValidateAssets(new[] { path }).Findings.Single(item => item.Id == 119);
+            Assert.That(finding.Severity, Is.EqualTo(DIecast.Editor.Reports.FindingSeverity.Info));
+            Assert.That(finding.Component, Is.EqualTo(nameof(AuthoringView)));
+        }
+
         // 名前の違うファイルにある型は、Prefab に保存できない。
         public class UnsavedView : MonoBehaviour { }
     }
