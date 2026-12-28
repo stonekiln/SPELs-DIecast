@@ -5,30 +5,49 @@ using System.Threading;
 namespace DIecast.Lifetimes
 {
     /// <summary>個体の寿命と分け、一回の使用に登録された処理を終了する。</summary>
+    /// <remarks>
+    /// 使用ごとに新しく作り、使い回さない。終了後に残った古い参照の AddTo や Token が、次の使用につながるのを防ぐため。
+    /// 登録の一覧と Token の元は、使われたときに初めて作る（多くの使用は、どちらも使わずに終わる）。
+    /// </remarks>
     public sealed class UsageLifetime : IDisposable
     {
         readonly object gate = new();
-        // Dispose がリストを引き取った後は null。以後の登録はその場で終了する。
-        List<IDisposable> resources = new();
-        readonly CancellationTokenSource cancellation = new();
-        readonly CancellationToken token;
+        List<IDisposable> resources;
+        CancellationTokenSource cancellation;
+        // 終了後は CancellationTokenSource.Token が例外になるので、取り出した Token を持っておく。
+        CancellationToken token;
+        bool ended;
+        bool canceled;
 
-        public CancellationToken Token => token;
-        public bool IsDisposed { get { lock (gate) return resources == null; } }
+        /// <summary>この使用が終わると取り消される Token。同じ使用の間は常に同じもので、終わった後に初めて取ると取り消し済みになる。</summary>
+        public CancellationToken Token
+        {
+            get
+            {
+                lock (gate)
+                {
+                    if (cancellation != null) return token;
+                    if (canceled) return new CancellationToken(canceled: true);
+                    cancellation = new CancellationTokenSource();
+                    return token = cancellation.Token;
+                }
+            }
+        }
 
-        public UsageLifetime() => token = cancellation.Token;
+        public bool IsDisposed { get { lock (gate) return ended; } }
 
         internal void Add(IDisposable resource)
         {
             if (resource == null) throw new ArgumentNullException(nameof(resource));
             lock (gate)
             {
-                if (resources != null)
+                if (!ended)
                 {
-                    resources.Add(resource);
+                    (resources ??= new()).Add(resource);
                     return;
                 }
             }
+            // 終了した使用への登録は、持ち続けずにその場で終了する。
             resource.Dispose();
         }
 
@@ -37,20 +56,34 @@ namespace DIecast.Lifetimes
             List<IDisposable> pending;
             lock (gate)
             {
+                if (ended) return;
+                ended = true;
                 pending = resources;
-                if (pending == null) return;
                 resources = null;
             }
             List<Exception> failures = null;
             // 一つの後始末の失敗で、ほかの購読を生かしたままにしない。
-            foreach (IDisposable resource in pending)
+            if (pending != null)
             {
-                try { resource.Dispose(); }
-                catch (Exception exception) { (failures ??= new()).Add(exception); }
+                foreach (IDisposable resource in pending)
+                {
+                    try { resource.Dispose(); }
+                    catch (Exception exception) { (failures ??= new()).Add(exception); }
+                }
             }
-            try { cancellation.Cancel(); }
-            catch (Exception exception) { (failures ??= new()).Add(exception); }
-            finally { cancellation.Dispose(); }
+            CancellationTokenSource source;
+            lock (gate)
+            {
+                // 後始末の中で初めて取られた Token も取り消すので、ここまで待ってから締め切る。
+                canceled = true;
+                source = cancellation;
+            }
+            if (source != null)
+            {
+                try { source.Cancel(); }
+                catch (Exception exception) { (failures ??= new()).Add(exception); }
+                finally { source.Dispose(); }
+            }
             if (failures != null) throw new AggregateException(failures);
         }
     }

@@ -67,4 +67,24 @@ lifecycle.Spawn.OnNext(new SpawnRequest(() => created = factory.Spawn(data)));
 
 ## 所属と表示
 
-DI の所属は、Transform の親とは独立しています。実行中に別の親へ移す GameObject は、注入した `LifetimeOwnership` の `Track(gameObject)` に預けると、元の使用期間が表示と破棄を担当します。`Track` は親を変えません。
+DI の所属は、Transform の親とは独立しています。実行中に別の親へ移す GameObject は、注入した `IOwnershipTracker` に預けると、元のスコープが表示と破棄を担当します。`Track` は親を変えません。
+
+```csharp
+resolver.Inject(out ownership);   // IOwnershipTracker
+
+popup.transform.SetParent(canvas, false);
+ownership.Track(popup, OwnedLifetime.Usage, OwnedVisibility.Restore);
+ownership.Untrack(popup);         // 破棄も表示の変更もせずに外す
+```
+
+| 指定 | 値 | 意味 |
+|---|---|---|
+| いつ破棄するか | `OwnedLifetime.Scope`（既定） | スコープが破棄されるとき。プールへ返っても残る |
+| | `OwnedLifetime.Usage` | 今の使用が終わるとき（プールへの返却を含む）。使用の最中にだけ指定できる（`SPELS0109`） |
+| 表示が変わったとき | `OwnedVisibility.Follow`（既定） | 表示で active、非表示で inactive。表示中に預けたら表示のまま |
+| | `OwnedVisibility.Restore` | 非表示で inactive、表示では預けたときの状態へ戻す |
+| | `OwnedVisibility.Manual` | 触らず、破棄だけを任せる |
+
+同じ対象を同じ指定で預け直しても何も起きません。違う指定なら例外（`SPELS0110`）になるので、先に `Untrack` してください。
+
+以前の `LifetimeOwnership.Track(gameObject)` は、同じ動作（その場で非 active にし、次の表示で active にする）のまま使えますが、非推奨です。`LifetimeOwnership` と `LifetimeObject.ChildObjects` は、2.0.0 で公開をやめます。

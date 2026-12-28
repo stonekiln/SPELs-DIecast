@@ -25,7 +25,7 @@ Shot shot = shots.Spawn(order);
 
 ## 再使用と引数
 
-各使用では、引数を設定し、新しい `UsageLifetime` と `LifecycleEventHub` を作ってから、[Contract.md](Contract.md) の順番を実行します。固定のサービスや MonoBehaviour の Singleton は作り直しません。
+各使用では、引数を設定し、新しい `UsageLifetime` を作ってから、[Contract.md](Contract.md) の順番を実行します。`LifecycleEventHub` も使用ごとに別のものですが、その使用で初めて注入されたときに作ります（`UsageLifetime.Token` も、初めて読まれたときに作ります）。固定のサービスや MonoBehaviour の Singleton は作り直しません。
 
 - 可変の引数は、毎回 `Injection` で受け取ってください。固定の Singleton のコンストラクターに渡して保持すると、中の参照は更新されません。
 - 引数のオブジェクトの中身は、自動では戻りません。`null` や値型の `default` も引数にできます。

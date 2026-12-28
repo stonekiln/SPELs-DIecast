@@ -61,7 +61,7 @@ namespace DIecast.Lifetimes.Lifecycle
             var events = new LifecycleEventHub(release, destroy, spawn);
             Exception failure = null;
             using var injected = new CompletionPhase(() => failure == null, exception => failure ??= exception);
-            var resolver = new InjectableResolver(dummy).WithLifecycleEvents(events, injected);
+            var resolver = new InjectableResolver(dummy).WithLifecycleEvents(new UsageEvents(events), injected);
 
             if (component is IInjectable injectable) injectable.Injection(resolver);
             injected.Publish();

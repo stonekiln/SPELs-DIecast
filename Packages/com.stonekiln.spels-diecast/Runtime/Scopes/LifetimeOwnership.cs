@@ -1,44 +1,40 @@
 using System;
 using System.Collections.Generic;
+using DIecast.Scopes.Ownership;
 using UnityEngine;
 
 namespace DIecast.Scopes
 {
     /// <summary>Transformの親変更後も、生成元が表示と破棄を担当する対象。</summary>
-    public sealed class LifetimeOwnership : IDisposable
+    [Obsolete("Inject IOwnershipTracker instead. LifetimeOwnership becomes internal in 2.0.0.")]
+    public sealed class LifetimeOwnership : IOwnershipTracker, IDisposable
     {
-        readonly List<GameObject> objects = new();
-        IReadOnlyList<GameObject> objectsView;
-        bool disposed;
-        // 読み取り専用の窓は1つで足りる（中身は objects に追随する）ので、呼び出しごとには作らない。
-        public IReadOnlyList<GameObject> Objects => objectsView ??= objects.AsReadOnly();
-
-        public void Track(GameObject ownedObject)
+        // GameObject の生存は Unity の == で見る。破棄済みでも C# の参照は null にならない。
+        readonly struct UnityAccess : IOwnedAccess<GameObject>
         {
-            if (disposed) throw new ObjectDisposedException(nameof(LifetimeOwnership));
-            if (!ownedObject) throw new ArgumentNullException(nameof(ownedObject));
-            if (objects.Contains(ownedObject)) return;
-            if (ownedObject.activeSelf) ownedObject.SetActive(false);
-            objects.Add(ownedObject);
+            public bool IsAlive(GameObject target) => target;
+            public bool IsActive(GameObject target) => target.activeSelf;
+            public void SetActive(GameObject target, bool active) => target.SetActive(active);
+            public void Destroy(GameObject target) => UnityEngine.Object.Destroy(target);
         }
 
-        internal void SetVisible(bool visible)
-        {
-            foreach (GameObject ownedObject in objects)
-            {
-                if (ownedObject && ownedObject.activeSelf != visible) ownedObject.SetActive(visible);
-            }
-        }
+        readonly OwnedObjects<GameObject, UnityAccess> owned = new();
 
-        public void Dispose()
-        {
-            if (disposed) return;
-            disposed = true;
-            foreach (GameObject ownedObject in objects)
-            {
-                if (ownedObject) UnityEngine.Object.Destroy(ownedObject);
-            }
-            objects.Clear();
-        }
+        // 中身に追随する読み取り専用の窓。呼び出しごとには作らない。
+        public IReadOnlyList<GameObject> Objects => owned;
+
+        /// <summary>対象をその場で非 active にして預ける。表示中に預けても、次の表示まで見えない。</summary>
+        public void Track(GameObject ownedObject) => owned.TrackHidden(ownedObject);
+
+        void IOwnershipTracker.Track(GameObject target, OwnedLifetime lifetime, OwnedVisibility visibility) => owned.Track(target, lifetime, visibility);
+
+        public bool Untrack(GameObject target) => owned.Untrack(target);
+
+        internal void TrackRoot(GameObject root) => owned.TrackRoot(root);
+        internal void BeginUsage() => owned.BeginUsage();
+        internal void SetVisible(bool visible) => owned.SetVisible(visible);
+        internal void EndUsage() => owned.EndUsage();
+
+        public void Dispose() => owned.Dispose();
     }
 }

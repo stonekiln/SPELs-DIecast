@@ -22,7 +22,7 @@ namespace DIecast.Lifetimes.Lifecycle
         readonly Action clearArguments;
         readonly UsageLifetime management = new();
         UsageLifetime usage;
-        LifecycleEventHub usageEvents;
+        UsageEvents usageEvents;
         InjectableResolver activeResolver;
         bool running;
         bool subscriptionsReady;
@@ -73,7 +73,7 @@ namespace DIecast.Lifetimes.Lifecycle
                 throw new InvalidOperationException(SpelsMessage.Format(26, "This instance is not in a state where it can be started."));
             if (resolver == null) throw new ArgumentNullException(nameof(resolver));
             usage = new UsageLifetime();
-            usageEvents = CreateUsageEvents(usage);
+            usageEvents = new UsageEvents(this, usage);
             endRequested = destroyRequested = disposeRequested = injected = subscriptionsReady = false;
             began = running = true;
             State = LifecycleState.Starting;
@@ -144,14 +144,18 @@ namespace DIecast.Lifetimes.Lifecycle
             if (failure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
         }
 
-        LifecycleEventHub CreateUsageEvents(UsageLifetime current)
+        // 期間専用の Hub から届く要求。使用が替わった後の古い Hub からの要求は無視する。
+        internal void EndFrom(UsageLifetime source, bool permanently)
         {
-            LifecycleEventHub events = new(new(), new(), new());
-            events.End.Subscribe(_ => { if (ReferenceEquals(usage, current) && !current.IsDisposed) RequestEnd(false); }).AddTo(current);
-            events.Destroy.Subscribe(_ => { if (ReferenceEquals(usage, current) && !current.IsDisposed) RequestEnd(true); }).AddTo(current);
-            events.Spawn.Subscribe(request => { if (ReferenceEquals(usage, current) && !current.IsDisposed) Spawn(request); }).AddTo(current);
-            return events;
+            if (IsCurrent(source)) RequestEnd(permanently);
         }
+
+        internal void SpawnFrom(UsageLifetime source, SpawnRequest request)
+        {
+            if (IsCurrent(source)) Spawn(request);
+        }
+
+        bool IsCurrent(UsageLifetime source) => ReferenceEquals(usage, source) && !source.IsDisposed;
 
         void Spawn(SpawnRequest request)
         {
@@ -243,13 +247,17 @@ namespace DIecast.Lifetimes.Lifecycle
                 catch (Exception exception) { AddFailure(ref failures, exception); }
             }
             Attempt(hide, ref failures);
-            // 完了したHubはDisposeせず完了状態に保つ。遅延した古いOnNextを安全に無視する。
-            try { usageEvents.End.OnCompleted(); }
-            catch (Exception exception) { AddFailure(ref failures, exception); }
-            try { usageEvents.Destroy.OnCompleted(); }
-            catch (Exception exception) { AddFailure(ref failures, exception); }
-            try { usageEvents.Spawn.OnCompleted(); }
-            catch (Exception exception) { AddFailure(ref failures, exception); }
+            LifecycleEventHub events = usageEvents.Close();
+            if (events != null)
+            {
+                // 完了したHubはDisposeせず完了状態に保つ。遅延した古いOnNextを安全に無視する。
+                try { events.End.OnCompleted(); }
+                catch (Exception exception) { AddFailure(ref failures, exception); }
+                try { events.Destroy.OnCompleted(); }
+                catch (Exception exception) { AddFailure(ref failures, exception); }
+                try { events.Spawn.OnCompleted(); }
+                catch (Exception exception) { AddFailure(ref failures, exception); }
+            }
             Attempt(clearArguments, ref failures);
             if (returnToPool != null && injected)
             {

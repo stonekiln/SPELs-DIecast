@@ -1,3 +1,4 @@
+#pragma warning disable 0618 // 廃止予定の LifetimeOwnership が、2.0.0 まで今の動作を保つことを確かめる。
 using DIecast.Prefabs.Catalogs;
 using DIecast.Prefabs.Molds;
 using DIecast.Scopes;

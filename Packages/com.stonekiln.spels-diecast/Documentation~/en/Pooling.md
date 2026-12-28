@@ -25,7 +25,7 @@ Shot shot = shots.Spawn(order);
 
 ## Reuse and arguments
 
-Each use sets the arguments, creates a new `UsageLifetime` and `LifecycleEventHub`, and then runs the order in [Contract.md](Contract.md). Fixed services and MonoBehaviour singletons are not rebuilt.
+Each use sets the arguments, creates a new `UsageLifetime`, and then runs the order in [Contract.md](Contract.md). The `LifecycleEventHub` is also separate for each use, but is created when it is first injected in that use (`UsageLifetime.Token` is likewise created when first read). Fixed services and MonoBehaviour singletons are not rebuilt.
 
 - Receive variable arguments in `Injection` every time. A fixed singleton that takes one in its constructor keeps the old reference.
 - The contents of an argument object are not reset automatically. `null` and the `default` of a value type are valid arguments.

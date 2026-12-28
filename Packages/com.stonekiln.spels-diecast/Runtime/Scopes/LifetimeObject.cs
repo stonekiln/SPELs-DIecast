@@ -19,7 +19,9 @@ namespace DIecast.Scopes
     {
         enum ScopeKind { Spawned, SceneRoot, Placed }
 
+#pragma warning disable 0618 // 利用者向けには廃止予定だが、2.0.0 まで中身として使い、DI にも登録し続ける。
         readonly LifetimeOwnership ownership = new();
+#pragma warning restore 0618
         readonly List<LifetimeObject> children = new();
         readonly List<LifetimePool> pools = new();
         LifetimeObject parentOwner;
@@ -37,6 +39,9 @@ namespace DIecast.Scopes
         bool finalized;
         bool isDestructionRecorded;
         LifecycleRunner lifecycle;
+        // 使用ごとの情報を持たない元の resolver。使用のたびに作らず、スコープに1つだけ持つ。
+        InjectableResolver containerResolver;
+        [Obsolete("ChildObjects becomes internal in 2.0.0. Keep your own references to the objects you track.")]
         public IReadOnlyList<GameObject> ChildObjects => ownership.Objects;
         internal bool IsInitialized => lifecycle?.State == LifecycleState.Active;
         internal bool IsUsable => !closed && Container != null && lifecycle != null;
@@ -73,7 +78,7 @@ namespace DIecast.Scopes
             if (kind == ScopeKind.Spawned)
             {
                 model = metadata.gameObject;
-                ownership.Track(model);
+                ownership.TrackRoot(model);
             }
             prepared = true;
         }
@@ -98,7 +103,7 @@ namespace DIecast.Scopes
             finally
             {
                 try { base.OnDestroy(); }
-                finally { ownership.Dispose(); NotifyDestroyed(); }
+                finally { DisposeOwnership(); }
             }
         }
 
@@ -111,7 +116,10 @@ namespace DIecast.Scopes
         {
             if (!prepared) throw new InvalidOperationException(SpelsMessage.Format(23, "The container cannot be built before the scope is prepared."));
             builder.RegisterEventHub<LifecycleEventHub>();
-            builder.RegisterInstance(ownership);
+#pragma warning disable 0618
+            // 登録は1件のまま、型を2つにする（登録1件ごとに、診断 on の費用がかかる）。
+            builder.RegisterInstance<LifetimeOwnership, IOwnershipTracker>(ownership);
+#pragma warning restore 0618
             arguments ??= LifetimeArguments.Create();
             arguments.Register(builder);
             Install(new(builder));
@@ -135,7 +143,7 @@ namespace DIecast.Scopes
             LifetimeStatistics.RecordCreated();
             lifecycle = new LifecycleRunner(scopeKind == ScopeKind.SceneRoot ? LifecycleParticipants.From(Array.Empty<object>()) : metadata.Participants,
                 container.Resolve<LifecycleEventHub>(),
-                () => ownership.SetVisible(true), () => ownership.SetVisible(false), ScheduleDestroy,
+                () => ownership.SetVisible(true), ownership.EndUsage, ScheduleDestroy,
                 EndChildUses, poolOwner ? ReturnToPool : null, arguments.Clear);
 
         }
@@ -147,7 +155,8 @@ namespace DIecast.Scopes
                 if (!IsUsable) throw new ObjectDisposedException(GetType().Name);
                 arguments.Replace(next);
                 if (model && model.transform.parent != modelParent) model.transform.SetParent(modelParent, false);
-                try { lifecycle.Run(new InjectableResolver(Container)); }
+                ownership.BeginUsage();
+                try { lifecycle.Run(containerResolver ??= new InjectableResolver(Container)); }
                 catch (VContainerException exception) when (ReportUnresolved(exception)) { throw; }
                 if (!IsInitialized) throw new InvalidOperationException(SpelsMessage.Format(24, $"{GetType().Name}: Starting use did not finish."));
             }
@@ -237,7 +246,11 @@ namespace DIecast.Scopes
             finally
             {
                 try { DisposeCore(); }
-                finally { ownership.Dispose(); NotifyDestroyed(); Destroy(gameObject); }
+                finally
+                {
+                    try { DisposeOwnership(); }
+                    finally { Destroy(gameObject); }
+                }
             }
         }
 
@@ -246,7 +259,18 @@ namespace DIecast.Scopes
             if (destroyScheduled) return;
             destroyScheduled = true;
             try { CloseOwned(); }
-            finally { ownership.Dispose(); NotifyDestroyed(); Destroy(gameObject); }
+            finally
+            {
+                try { DisposeOwnership(); }
+                finally { Destroy(gameObject); }
+            }
+        }
+
+        // 預かった対象の破棄に失敗しても、親とプールへの通知は必ず届ける。
+        void DisposeOwnership()
+        {
+            try { ownership.Dispose(); }
+            finally { NotifyDestroyed(); }
         }
 
         void NotifyDestroyed()
