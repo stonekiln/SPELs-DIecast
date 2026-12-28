@@ -3,6 +3,7 @@
 > A Unity framework on VContainer and R3: per-instance DI scopes, pre-baked prefabs (Molds) spawned through typed factories, scoped events, and usage lifetimes with pooling.
 
 - [Contract](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/Documentation~/en/Contract.md): order of one use, common mistakes, signatures
+- [Authoring](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/Documentation~/en/Authoring.md): creating Molds from code, generating scripts, testing
 - [Input System](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/Documentation~/en/InputSystem.md): connecting Actions to events (experimental)
 - [Errors](https://stonekiln.github.io/SPELs-DIecast_Reference/en/errors): every SPELS message ID
 - [Getting Started](https://stonekiln.github.io/SPELs-DIecast_Reference/en/getting-started): install and first steps

@@ -16,7 +16,7 @@ builder.Register().Inject(out shots, maxRetained: 32);
 Shot shot = shots.Spawn(order);
 ```
 
-- The pool is held by a `LifetimePool` that is added to the spawner's GameObject automatically and managed by the parent scope. You do not place it in a scene. `ActiveCount` and `InactiveCount` show the number of instances.
+- The pool is held by a `LifetimePool` that is added to the spawner's GameObject automatically and managed by the parent scope. You do not place it in a scene. `ActiveCount` (lent out) and `IdleCount` (waiting) of the `PooledFactory` show the number of instances.
 - Each `Inject` binding has its own pool. Instances and parent containers are never mixed between bindings.
 - An idle instance is reused if there is one; otherwise an instance and its DI container are created from the prefab.
 - `maxRetained` limits the number of idle instances, not the number lent out at once. Returns above the limit are destroyed.
@@ -35,6 +35,11 @@ Each use sets the arguments, creates a new `UsageLifetime`, and then runs the or
 `EndRequest` means "end this use". The type used to create the instance decides whether it returns or is destroyed, so the instance does not need to know which. `DestroyRequest` always destroys.
 
 The internal state of fixed services, game state and unregistered subscriptions are not reset automatically. Reset them in `IReleasable` or in a callback on `Injected`. Do not use a reference after the return; the same instance is lent to another use.
+
+## Ending all and creating ahead
+
+- `shots.EndAll()` ends the use of every instance lent out at the time of the call (they return to the pool). Instances spawned while ending are not included.
+- `shots.Prewarm(count)` creates idle instances until the lent and idle instances together number `count`. It only builds the container; `Injection`, `Subscribe`, showing and `Awake` happen at the first use. There are no arguments yet, so `[Inject]` members receive default values at that time. Call it after the owner has started, with a `count` no larger than `maxRetained` (otherwise `SPELS0118`).
 
 ## Children of a pooled parent
 

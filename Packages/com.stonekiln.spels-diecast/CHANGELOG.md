@@ -2,6 +2,37 @@
 
 正式版（1.0.0 以降）の変更履歴です。正式版前の変更は [0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。
 
+## 1.4.0
+
+**再生成が必要です（保存形式が 5 から 6 に変わりました）。** 対象のシーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンと、変わった Prefab をコミットしてください。コードの修正は要りません（非推奨の型を使っている場合は、警告が出ます）。
+
+**Mold を書きやすくし、Mold のルートをスコープにする指定を足した版です。**
+
+**変わる挙動**
+
+- `Register` を上書きしていないスコープ型（`base.Register` を呼んだ場合を含む）は、ライフサイクル・Factory・Input System の受け口を持つ部品を、その型で自動登録する。これまで解決できなかった部品が解決できるようになり、親スコープに同じ型の登録があるときは、そのスコープの部品が優先される。自動登録した部品には、VContainer の `[Inject]` も適用される。同じ型が 2 つ以上ある部品は登録しない（**Validate Molds** が `SPELS0119` で知らせる）。
+- `Factory`（プールしない）で作った個体は、生成元の表示親（`Spawn` する部品の GameObject）が破棄されると、使用を終えて片付ける。これまではスコープが残っていた。
+
+**追加**
+
+- **ルートをスコープにする指定。** `MoldMetadata` の Inspector の **Use root as scope** を on にした Mold は、生成した個体のルートにスコープを付ける（スコープ用の GameObject を別に作らない）。既定は off で、off の Mold の形は変わらない。まとめて on にするメニュー **SPELs-DIecast > Use the root as the scope in all Molds** がある。on にした場合の違いは [Authoring.md](Documentation~/ja/Authoring.md)。
+- **部品の自動登録**（上の「変わる挙動」）。
+- `PooledFactory` の `ActiveCount`・`IdleCount`・`EndAll()`・`Prewarm(count)`。
+- **コードから Mold を作る・直す** `DIecast.Editor.MoldAuthoring`（`Create`・`Edit`・`Plan`・`SetReference`）と、メニュー **Assets > Create > SPELs-DIecast > Mold**。
+- **Lifetime のスクリプトの生成**（`MoldAuthoring.GenerateScripts`）。置き場所と名前空間の既定は Project Settings で指定する。
+- **Mold catalog ウィンドウを管理画面にした。** 一覧、作成、検査、スクリプトの生成と、Play 中のスコープの木・プールの表。
+- `LifetimeStatistics.Describe()`・`DescribeJson()`（実行中の状態の文字列出力）。
+- **テストの補助** `DIecast.Testing`（`MoldTestHost`・`SpawnedMold`・`EventRecorder<T>`）。PlayMode のテストで使う。
+- AI エージェント向けの指示ファイルへの Mold の一覧の書き込み（設定の **Context file**。`<!-- spels:begin -->` と `<!-- spels:end -->` の間だけを書き換える）。
+- サンプル **Shooting**。
+- エラー ID を追加（`SPELS0116`〜`0124`）。
+
+**非推奨**
+
+- `LifetimePool` と `LifetimePoolStorage<T>`。2.0.0 で公開をやめる。数は `PooledFactory` の `ActiveCount`・`IdleCount`、Mold 以外のプールは `UnityEngine.Pool.ObjectPool<T>` を使う。
+
+**確認の範囲。** @@VERIFICATION@@
+
 ## 1.3.0
 
 **使用ごとの割当と入力の作り直しを減らし、Transform の親を移した対象の扱いを増やした版です。** 保存形式（5）は変わらず、再生成は要りません。利用者の作業はありません（非推奨の型を使っている場合は、警告が出ます）。

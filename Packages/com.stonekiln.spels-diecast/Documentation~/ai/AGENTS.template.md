@@ -7,5 +7,6 @@
   `Unity -batchmode -nographics -projectPath . -executeMethod DIecast.Editor.MoldBatch.Validate -spelsReport Logs/spels.json`
   Exit code 0 means no errors, 2 means findings, 3 means the check itself failed. Do not add `-quit`.
 - Each finding has an `id`, a `next` line and a `url`. Follow `next`, then run the command again.
-- The check does not find a component that is missing from `Register`. That appears when the game runs, as `SPELS0025` or `SPELS0111`.
+- Create or change Molds with `DIecast.Editor.MoldAuthoring` (see `<docs>/en/Authoring.md`), not by editing prefab YAML.
+- A scope type that does not override `Register` registers its components automatically. The check does not find a component that is missing from a hand-written `Register`. That appears when the game runs, as `SPELS0025` or `SPELS0111`.
 - `Injection` only assigns fields. Subscribe in `Subscribe`, and add `.AddTo(context.Lifetime)`.
