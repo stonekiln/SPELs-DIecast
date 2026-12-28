@@ -50,6 +50,7 @@ namespace DIecast.Scopes
         internal bool IsUsable => !closed && Container != null && lifecycle != null;
         internal bool AcceptsSpawning => !closed && (lifecycle?.State == LifecycleState.Starting || lifecycle?.State == LifecycleState.Active);
         internal bool IsFinalized => finalized;
+        internal GameObject Model => model;
 
         protected sealed override void Awake()
         {

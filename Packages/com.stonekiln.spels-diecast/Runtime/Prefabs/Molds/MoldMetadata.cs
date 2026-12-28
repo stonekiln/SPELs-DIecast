@@ -150,6 +150,9 @@ namespace DIecast.Prefabs.Molds
             participants = null;
         }
 
+        // テストの補助が、部品を持たない親スコープを作るためのデータ。
+        internal void InitializeEmpty() => format = CurrentFormat;
+
         internal static bool IsAutoRegistrable(MonoBehaviour component)
             => component is IInjectable or IViewUpdatable or IViewBindable or IUsageSubscriber or IReleasable or ILifetimeSpawner
                 or IAutoRegisteredComponent;
