@@ -47,6 +47,7 @@ namespace DIecast.Editor
             if (!MoldSettings.AiEnabled)
                 throw new InvalidOperationException(SpelsMessage.Format(114, "The AI support output is off. Turn it on in Project Settings > SPELs-DIecast, or set ai.enabled in " + MoldSettings.FilePath + "."));
             Debug.Log("[SPELs-DIecast] " + MoldDescriber.Export() + " file(s) changed in " + MoldSettings.AiOutputRoot);
+            AiContextFile.Update();
             return ExitOk;
         });
 

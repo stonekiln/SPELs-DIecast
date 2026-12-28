@@ -570,8 +570,12 @@ namespace DIecast.Editor
         // 出力に失敗しても、事前生成の結果は正しいので、Play を止めない。
         internal static void ExportDescription()
         {
-            if (!MoldSettings.AiEnabled || !MoldSettings.AiExportOnBake) return;
-            try { Reports.MoldDescriber.Export(); }
+            if (!MoldSettings.AiEnabled) return;
+            try
+            {
+                if (MoldSettings.AiExportOnBake) Reports.MoldDescriber.Export();
+                Reports.AiContextFile.Update();
+            }
             catch (Exception exception) { Debug.LogException(exception); }
         }
 

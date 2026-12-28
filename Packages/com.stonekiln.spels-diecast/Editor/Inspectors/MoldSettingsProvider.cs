@@ -96,6 +96,7 @@ namespace DIecast.Editor.Inspectors
             {
                 exportOnBake = EditorGUILayout.Toggle("Export on every rebuild", exportOnBake);
                 outputRoot = editingAiOutputRoot = EditorGUILayout.DelayedTextField("Output folder", outputRoot);
+                DrawContextFile();
             }
             if (isEnabled == MoldSettings.AiEnabled && exportOnBake == MoldSettings.AiExportOnBake && outputRoot == MoldSettings.AiOutputRoot) return;
             try
@@ -106,6 +107,20 @@ namespace DIecast.Editor.Inspectors
             }
             catch (Exception exception) { failure = exception.Message; }
             editingAiOutputRoot = null;
+        }
+
+        static void DrawContextFile()
+        {
+            string path = EditorGUILayout.DelayedTextField(new GUIContent("Context file",
+                "For example AGENTS.md. Only the lines between <!-- spels:begin --> and <!-- spels:end --> are replaced with the list of Molds."),
+                MoldSettings.AiContextFile);
+            if (path == MoldSettings.AiContextFile) return;
+            try
+            {
+                MoldSettings.SaveAiContextFile(path);
+                failure = null;
+            }
+            catch (Exception exception) { failure = exception.Message; }
         }
 
         static void DrawScripts()

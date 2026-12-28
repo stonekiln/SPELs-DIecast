@@ -24,6 +24,14 @@ namespace DIecast.Editor.Reports
         [MenuItem(DocsItem, true)]
         static bool CanExportDocs() => MoldSettings.AiEnabled;
 
+        const string ContextItem = "SPELs-DIecast/Update AI context file";
+
+        [MenuItem(ContextItem)]
+        static void UpdateContext() => Debug.Log("[SPELs-DIecast] Context file: " + AiContextFile.Update());
+
+        [MenuItem(ContextItem, true)]
+        static bool CanUpdateContext() => MoldSettings.AiEnabled && MoldSettings.AiContextFile.Length != 0;
+
         /// <summary>誤りは1件ずつ、資産を選べる形で出す。知らせるだけのものは数にまとめ、Console を埋めない。</summary>
         internal static void Log(ValidationReport report)
         {
