@@ -58,7 +58,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a37fa24c605a4c759d82ae6b8d36937e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: DIecast.Runtime::DIecast.Prefabs.Molds.MoldMetadata
-  format: 5
+  format: 6
   components:
   - {fileID: 1003}
   - {fileID: 2003}
@@ -70,6 +70,7 @@ MonoBehaviour:
   - {fileID: 2003}
   subscribers: []
   releasables: []
+  autoComponents: 0000000001000000
   bindings:
   - owner: {fileID: 1003}
     fieldName: itemFactory
@@ -88,6 +89,7 @@ MonoBehaviour:
       rid: 1000
     assigned: 0
   placedMolds: []
+  rootIsScope: 0
   editorComponents:
   - name: MoldInspectorDemoSpawner
     interfaces:

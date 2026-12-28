@@ -70,6 +70,7 @@ namespace DIecast.Editor
         [TestCase(2)]
         [TestCase(3)]
         [TestCase(4)]
+        [TestCase(5)]
         public void OldLifecycleTableIsRejectedUntilRebaked(int oldFormat)
         {
             MoldMetadata metadata = MakeMetadata("scope");
@@ -78,7 +79,7 @@ namespace DIecast.Editor
             Assert.That(metadata.IsBaked, Is.False);
             metadata.EditorBake(Array.Empty<MonoBehaviour>(), Array.Empty<FactoryBinding>());
             Assert.That(metadata.IsBaked, Is.True);
-            Assert.That(format.GetValue(metadata), Is.EqualTo(5));
+            Assert.That(format.GetValue(metadata), Is.EqualTo(6));
         }
 
         [Test]

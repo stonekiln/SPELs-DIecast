@@ -121,9 +121,13 @@ namespace DIecast.Scopes
         }
 
         /// <summary>このスコープのサービスを登録する。コンテナを構築するときに、個体ごとに1回呼ばれる。</summary>
-        protected abstract void Install(ContainerInstaller installer);
-        /// <summary>このスコープの部品（Mold の中の MonoBehaviour）を登録する。コンテナを構築するときに、個体ごとに1回呼ばれる。</summary>
-        protected abstract void Register(ComponentRegister register);
+        protected virtual void Install(ContainerInstaller installer) { }
+        /// <summary>
+        /// このスコープの部品（Mold の中の MonoBehaviour）を登録する。コンテナを構築するときに、個体ごとに1回呼ばれる。
+        /// 上書きしなければ（または base を呼べば）、SPELs のライフサイクルや Factory を持つ部品を、その型で自動登録する。
+        /// 同じ型が2つ以上ある部品と、<see cref="ComponentRegister.ComponentInChild{T}"/> で登録した部品は、自動登録しない。
+        /// </summary>
+        protected virtual void Register(ComponentRegister register) => register.RequestAutoRegistration();
 
         protected sealed override void Configure(IContainerBuilder builder)
         {
@@ -136,7 +140,9 @@ namespace DIecast.Scopes
             arguments ??= LifetimeArguments.Create();
             arguments.Register(builder);
             Install(new(builder));
-            Register(new(builder, metadata));
+            ComponentRegister register = new(builder, metadata);
+            Register(register);
+            register.AddAutoRegistrations();
             builder.RegisterBuildCallback(BuildCallback);
         }
 
