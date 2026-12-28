@@ -34,6 +34,8 @@ namespace DIecast.Events
         bool applying;
         bool reapply;
         bool disposed;
+        // 最後に適用した集合の版。同じ版なら、有効にする Map は変わらないので、適用（集合と写しの作成）を省く。
+        int appliedVersion;
 
         public InputMapLeases(InputActionAsset source, InputMapPriority priority = null)
         {
@@ -177,7 +179,8 @@ namespace DIecast.Events
 
         void Apply()
         {
-            if (disposed) return;
+            // 適用の途中や、更新の後まで待っている間に版が変わったときは、その適用が最新の集合を読む。
+            if (disposed || table.ActiveVersion == appliedVersion) return;
             if (inUpdate)
             {
                 applyPending = true;
@@ -214,6 +217,7 @@ namespace DIecast.Events
 
         void ApplyOnce()
         {
+            appliedVersion = table.ActiveVersion;
             var wanted = new HashSet<string>(table.ActiveMaps());
             // 先に止めてから、有効にする。入れ替わりの間に両方が有効にならないようにする。
             foreach (string mapName in new List<string>(enabledMaps))

@@ -18,11 +18,27 @@ namespace DIecast.Events
         /// <summary>貸出が増減したあとに呼ばれる。</summary>
         public event Action Changed;
 
+        /// <summary>
+        /// 有効であるべき Map の集合が変わりうるたびに増える。貸出の件数だけが変わったときは増えない。
+        /// Changed は件数だけの変化でも従来どおり呼ぶので、集合が要る側が、この値を見て作り直しを省く。
+        /// </summary>
+        internal int ActiveVersion { get; private set; }
+
         public IDisposable Acquire(string mapName, bool exclusive = false)
         {
             if (string.IsNullOrEmpty(mapName)) throw new ArgumentException(SpelsMessage.Format(57, "The Map name is empty."), nameof(mapName));
-            if (exclusive) exclusiveStack.Add(mapName);
-            else shared[mapName] = (shared.TryGetValue(mapName, out int count) ? count : 0) + 1;
+            if (exclusive)
+            {
+                if (exclusiveStack.Count == 0 || exclusiveStack[exclusiveStack.Count - 1] != mapName) ActiveVersion++;
+                exclusiveStack.Add(mapName);
+            }
+            else
+            {
+                bool isHeld = shared.TryGetValue(mapName, out int count);
+                shared[mapName] = count + 1;
+                // 排他の貸出がある間は、共有の増減は集合に出ない。排他が返るときに必ず増えるので、ここで数えなくてよい。
+                if (!isHeld && exclusiveStack.Count == 0) ActiveVersion++;
+            }
             Changed?.Invoke();
             return new Lease(this, mapName, exclusive);
         }
@@ -49,12 +65,18 @@ namespace DIecast.Events
             {
                 // 返す順は借りた順と一致するとは限らないので、いちばん新しい同名の貸出を1件外す。
                 int index = exclusiveStack.LastIndexOf(mapName);
+                bool isTop = index == exclusiveStack.Count - 1;
                 if (index >= 0) exclusiveStack.RemoveAt(index);
+                if (isTop && (exclusiveStack.Count == 0 || exclusiveStack[exclusiveStack.Count - 1] != mapName)) ActiveVersion++;
             }
             else if (shared.TryGetValue(mapName, out int count))
             {
-                if (count <= 1) shared.Remove(mapName);
-                else shared[mapName] = count - 1;
+                if (count > 1) shared[mapName] = count - 1;
+                else
+                {
+                    shared.Remove(mapName);
+                    if (exclusiveStack.Count == 0) ActiveVersion++;
+                }
             }
             Changed?.Invoke();
         }
