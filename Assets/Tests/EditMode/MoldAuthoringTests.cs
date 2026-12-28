@@ -5,6 +5,7 @@ using NUnit.Framework;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -153,6 +154,18 @@ namespace DIecast.Editor
                 Throws.ArgumentException);
             Assert.That(Directory.GetFiles(FolderPath, "*.cs"), Is.Empty);
             Assert.That(MoldAuthoring.PendingMolds(), Is.Empty);
+        }
+
+        [Test]
+        public void CatalogRowsShowStateAndPath()
+        {
+            MoldAuthoring.Create(Folder + "/Card", typeof(AuthoringLifetime), _ => { });
+            MoldAuthoring.Create(Folder + "/Other", null, _ => { });
+            List<DIecast.Editor.Inspectors.MoldRow> rows = DIecast.Editor.Inspectors.MoldCatalogModel.Collect()
+                .Where(row => row.Path.StartsWith(Folder + "/", StringComparison.Ordinal)).ToList();
+            Assert.That(rows.Select(row => row.Path), Is.EqualTo(new[] { Folder + "/Card", Folder + "/Other" }));
+            Assert.That(rows.Select(row => row.State), Is.EqualTo(new[] { MoldScriptState.Configured, MoldScriptState.NotGenerated }));
+            Assert.That(DIecast.Editor.Inspectors.MoldCatalogModel.ScriptOf(typeof(AuthoringLifetime)).name, Is.EqualTo(nameof(AuthoringLifetime)));
         }
 
         // 名前の違うファイルにある型は、Prefab に保存できない。

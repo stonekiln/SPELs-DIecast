@@ -74,6 +74,18 @@ namespace DIecast.Editor.Inspectors
             else if (current == null)
                 EditorGUILayout.HelpBox(hasName ? SpelsMessage.Format(5, "The configured scope type was not found. Select it again.") : SpelsMessage.Format(4, "The scope type is not set. It is required for Molds spawned by a Factory and for Molds placed in a scene."), MessageType.Warning);
             if (error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
+            DrawGenerateEntry(current == null && !hasName);
+        }
+
+        // 型が未設定の Mold の Prefab からは、生成の画面をそのまま開ける。
+        void DrawGenerateEntry(bool isUnset)
+        {
+            if (!isUnset || EditorWindow.focusedWindow is MoldCatalogWindow) return;
+            string assetPath = AssetDatabase.GetAssetPath(metadata.gameObject);
+            string root = MoldBaker.PrefabRoot + "/";
+            if (!assetPath.StartsWith(root, StringComparison.Ordinal) || !assetPath.EndsWith(".prefab", StringComparison.Ordinal)) return;
+            if (GUILayout.Button("Generate script..."))
+                MoldCatalogWindow.Open(assetPath.Substring(root.Length, assetPath.Length - root.Length - ".prefab".Length));
         }
 
         // 生成した個体の形の選択。置いた Mold は常にルートがスコープなので、Factory で生成する個体だけに効く。

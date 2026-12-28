@@ -282,9 +282,19 @@ namespace DIecast.Editor
             Assert.That(Probe.Count("release"), Is.EqualTo(3));
             Assert.That(pooled.Spawn(), Is.Not.Null);
             Assert.That((pooled.ActiveCount, pooled.IdleCount), Is.EqualTo((1, 1)));
+            AssertStateText();
             EndOwner(world);
             Assert.That((pooled.ActiveCount, pooled.IdleCount), Is.EqualTo((0, 0)));
             pooled.EndAll();
+        }
+
+        static void AssertStateText()
+        {
+            string text = LifetimeStatistics.Describe();
+            Assert.That(text, Does.Contain("RootScope").And.Contain("active 1, idle 1"));
+            var json = (DIecast.Editor.Json.JsonObject)DIecast.Editor.Json.JsonText.Parse(LifetimeStatistics.DescribeJson());
+            Assert.That(json.TryGetValue("scopes", out object scopes) && ((DIecast.Editor.Json.JsonArray)scopes).Count > 0, Is.True);
+            Assert.That(json.TryGetValue("pools", out object pools) && ((DIecast.Editor.Json.JsonArray)pools).Count > 0, Is.True);
         }
 
         // 終える途中で生成した個体は、そのまま残す。

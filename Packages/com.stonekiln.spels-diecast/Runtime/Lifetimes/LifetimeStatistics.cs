@@ -12,7 +12,7 @@ namespace DIecast.Lifetimes
     /// 実行中のスコープとプールの数を読む窓口。Editor と Development Build だけで数える。
     /// リリースビルドでも型は残る（呼び出し側に条件付きコンパイルを書かせない）が、記録の呼び出しは消え、値は常に 0・空になる。
     /// </summary>
-    public static class LifetimeStatistics
+    public static partial class LifetimeStatistics
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>この実行環境で数えているか。</summary>
