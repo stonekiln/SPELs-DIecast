@@ -35,6 +35,11 @@
       "displayName": "InputSystem",
       "description": "新 Input System の Action を、Map の貸出とイベントへつなぐ最小の例（Input System が必要）",
       "path": "Samples~/InputSystem"
+    },
+    {
+      "displayName": "Shooting",
+      "description": "弾を撃つ題材で、プール・親子のスコープ・外から進める時間・別の場所へ移すポップアップを使う例",
+      "path": "Samples~/Shooting"
     }
   ]
 }
