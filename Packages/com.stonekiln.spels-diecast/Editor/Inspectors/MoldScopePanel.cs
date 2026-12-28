@@ -33,6 +33,7 @@ namespace DIecast.Editor.Inspectors
             if (metadata.TryGetComponent(out MoldSceneBootstrap _)) return;
 
             DrawScopeType();
+            DrawRootIsScope();
             DrawRuntimeOnlyArguments();
             DrawArguments();
         }
@@ -73,6 +74,26 @@ namespace DIecast.Editor.Inspectors
             else if (current == null)
                 EditorGUILayout.HelpBox(hasName ? SpelsMessage.Format(5, "The configured scope type was not found. Select it again.") : SpelsMessage.Format(4, "The scope type is not set. It is required for Molds spawned by a Factory and for Molds placed in a scene."), MessageType.Warning);
             if (error != null) EditorGUILayout.HelpBox(error, MessageType.Error);
+        }
+
+        // 生成した個体の形の選択。置いた Mold は常にルートがスコープなので、Factory で生成する個体だけに効く。
+        void DrawRootIsScope()
+        {
+            using (new EditorGUI.DisabledScope(PrefabUtility.IsPartOfPrefabInstance(metadata)))
+            {
+                EditorGUI.BeginChangeCheck();
+                bool next = EditorGUILayout.Toggle(new GUIContent("Use root as scope",
+                    "Add the scope to the root of the spawned instance, instead of creating a separate scope GameObject under the parent Lifetime. Placed Molds always work this way."),
+                    metadata.RootIsScope);
+                if (EditorGUI.EndChangeCheck()) ApplyRootIsScope(next);
+            }
+        }
+
+        internal void ApplyRootIsScope(bool value)
+        {
+            Undo.RecordObject(metadata, "Change Mold Root Scope");
+            metadata.EditorSetRootIsScope(value);
+            EditorUtility.SetDirty(metadata);
         }
 
         // 型を変えたら、[MoldArgument] の宣言に合わせて引数スロットを作り直す（同じ型のスロットは入力値を引き継ぐ）。

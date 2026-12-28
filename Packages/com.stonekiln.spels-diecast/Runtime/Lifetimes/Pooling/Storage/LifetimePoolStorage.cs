@@ -15,6 +15,7 @@ namespace DIecast.Lifetimes.Pooling.Storage
         readonly Action<T, LifetimeArguments> begin;
         readonly Action<T> destroy;
         readonly Func<T, bool> isAlive;
+        readonly Func<T, bool> needsDestroy;
         readonly HashSet<Entry> entries = new();
         readonly Dictionary<T, Entry> instances = new(IdentityComparer.Instance);
         readonly ObjectPool<Entry> pool;
@@ -46,11 +47,17 @@ namespace DIecast.Lifetimes.Pooling.Storage
 
         public LifetimePoolStorage(Func<LifetimeArguments, T> create, Action<T, LifetimeArguments> begin,
             Action<T> destroy, Func<T, bool> isAlive, int maxRetained = 64)
+            : this(create, begin, destroy, isAlive, maxRetained, isAlive) { }
+
+        // needsDestroy は、使い回せなくなった個体にも後始末の呼び出しが要るかを返す。
+        internal LifetimePoolStorage(Func<LifetimeArguments, T> create, Action<T, LifetimeArguments> begin,
+            Action<T> destroy, Func<T, bool> isAlive, int maxRetained, Func<T, bool> needsDestroy)
         {
             this.create = create ?? throw new ArgumentNullException(nameof(create));
             this.begin = begin ?? throw new ArgumentNullException(nameof(begin));
             this.destroy = destroy ?? throw new ArgumentNullException(nameof(destroy));
             this.isAlive = isAlive ?? throw new ArgumentNullException(nameof(isAlive));
+            this.needsDestroy = needsDestroy ?? isAlive;
             if (maxRetained <= 0) throw new ArgumentOutOfRangeException(nameof(maxRetained));
             pool = new ObjectPool<Entry>(CreateEntry, null, null, DestroyEntry, true, 0, maxRetained);
         }
@@ -67,7 +74,7 @@ namespace DIecast.Lifetimes.Pooling.Storage
                 RecordRent(isHit);
                 if (!isHit)
                 {
-                    RemoveInstance(entry);
+                    DestroyInstance(entry);
                     T instance = create(arguments) ?? throw new InvalidOperationException(SpelsMessage.Format(18, "The pool failed to create an instance."));
                     if (disposed)
                     {
@@ -153,7 +160,7 @@ namespace DIecast.Lifetimes.Pooling.Storage
         {
             T instance = entry.Instance;
             RemoveInstance(entry);
-            if (Alive(instance)) destroy(instance);
+            if (instance is not null && needsDestroy(instance)) destroy(instance);
         }
         void DestroyEntry(Entry entry)
         {

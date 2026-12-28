@@ -28,7 +28,9 @@ namespace DIecast.Lifetimes.Pooling
             storage = new LifetimePoolStorage<LifetimeObject>(create,
                 (scope, arguments) => scope.BeginUse(arguments),
                 scope => scope.DestroyForOwner(),
-                scope => scope && scope.IsUsable, maxRetained);
+                scope => scope && scope.IsUsable, maxRetained,
+                // 先に壊された個体は使い回せないが、コンテナや購読は残っているので、後始末は要る。
+                scope => !scope.IsFinalized);
             owner.TrackPool(this);
         }
 

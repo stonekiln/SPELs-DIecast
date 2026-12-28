@@ -52,6 +52,9 @@ namespace DIecast.Prefabs.Molds
         [SerializeField, HideInInspector] string scopeTypeName = string.Empty;
         [SerializeField, HideInInspector] MoldArgumentSlot[] argumentSlots = Array.Empty<MoldArgumentSlot>();
         [SerializeField, HideInInspector] MoldPlacement[] placedMolds = Array.Empty<MoldPlacement>();
+        // true の Mold は、生成した個体もルートにスコープを付ける（配置した Mold と同じ形）。既定は、スコープ用の GameObject を別に作る従来の形。
+        // Bake はこの値を変えない。
+        [SerializeField, HideInInspector] bool rootIsScope;
         LifecycleParticipants participants;
         // Type.GetType は文字列の解決で割り当てるので、型名が変わらない間は解決結果を持つ。Inspector で型名を変えたときは名前の比較で解決し直す。
         [NonSerialized] Type resolvedScopeType;
@@ -70,6 +73,7 @@ namespace DIecast.Prefabs.Molds
         internal MonoBehaviour[] ComponentArray => components;
         internal MonoBehaviour[] SpawnerArray => spawners;
         public bool IsBaked => format == CurrentFormat;
+        internal bool RootIsScope => rootIsScope;
         internal string ScopeTypeName => scopeTypeName;
         internal Type ScopeType
         {
@@ -146,6 +150,8 @@ namespace DIecast.Prefabs.Molds
 
         // 型の検証は Baker が行う。ここでは名前だけを保存し、Inspector・テストが同じ入口を使えるようにする。
         internal void EditorSetScopeType(Type scope) => scopeTypeName = scope?.AssemblyQualifiedName ?? string.Empty;
+
+        internal void EditorSetRootIsScope(bool value) => rootIsScope = value;
 
         [Serializable]
         public sealed class ComponentInfo
