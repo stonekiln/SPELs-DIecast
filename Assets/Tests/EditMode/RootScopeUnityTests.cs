@@ -263,6 +263,114 @@ namespace DIecast.Editor
             created.Clear();
         }
 
+        // PooledFactory の数・まとめて終える操作・先に作る操作（E2）。両方の形で同じに働く。
+        [UnityTest]
+        public IEnumerator PooledFactoryCountsAndEndsAllInUse([Values(false, true)] bool rootIsScope)
+        {
+            yield return new EnterPlayMode();
+            Probe.Reset();
+            World world = BuildWorld(rootIsScope, displayActive: true);
+            PooledFactory<Func<RootView>> pooled = world.Spawner.Pooled;
+            Assert.That((pooled.ActiveCount, pooled.IdleCount), Is.EqualTo((0, 0)));
+            pooled.EndAll();
+            RootView first = pooled.Spawn();
+            pooled.Spawn();
+            pooled.Spawn();
+            Assert.That((pooled.ActiveCount, pooled.IdleCount), Is.EqualTo((3, 0)));
+            pooled.EndAll();
+            Assert.That((pooled.ActiveCount, pooled.IdleCount), Is.EqualTo((0, 2)), "保持数を超えた個体は破棄する");
+            Assert.That(Probe.Count("release"), Is.EqualTo(3));
+            Assert.That(pooled.Spawn(), Is.Not.Null);
+            Assert.That((pooled.ActiveCount, pooled.IdleCount), Is.EqualTo((1, 1)));
+            EndOwner(world);
+            Assert.That((pooled.ActiveCount, pooled.IdleCount), Is.EqualTo((0, 0)));
+            pooled.EndAll();
+        }
+
+        // 終える途中で生成した個体は、そのまま残す。
+        [UnityTest]
+        public IEnumerator EndAllKeepsInstancesSpawnedWhileEnding()
+        {
+            yield return new EnterPlayMode();
+            Probe.Reset();
+            World world = BuildWorld(rootIsScope: false, displayActive: true);
+            SpawnWhileEnding(world);
+            Assert.That(world.Spawner.Pooled.ActiveCount, Is.EqualTo(1));
+        }
+
+        static void SpawnWhileEnding(World world)
+        {
+            world.Spawner.Pooled.Spawn();
+            bool spawned = false;
+            Probe.OnRelease = () =>
+            {
+                if (spawned) return;
+                spawned = true;
+                world.Spawner.Pooled.Spawn();
+            };
+            try { world.Spawner.Pooled.EndAll(); }
+            finally { Probe.OnRelease = null; }
+        }
+
+        [UnityTest]
+        public IEnumerator PrewarmBuildsIdleInstancesWithoutStartingThem([Values(false, true)] bool rootIsScope, [Values(false, true)] bool diagnostics)
+        {
+            yield return new EnterPlayMode();
+            Probe.Reset();
+            if (diagnostics) EnableDiagnostics();
+            World world = BuildWorld(rootIsScope, displayActive: true);
+            PooledFactory<Func<RootView>> pooled = world.Spawner.Pooled;
+            pooled.Prewarm(2);
+            pooled.Prewarm(1);
+            Assert.That((pooled.ActiveCount, pooled.IdleCount), Is.EqualTo((0, 2)));
+            Assert.That(ChildScopesOf(world.Owner), Is.EqualTo(2));
+            Assert.That(Probe.Record, Is.Empty, "Injection・Subscribe・Awake は使うときに行う");
+            RootView view = pooled.Spawn();
+            Assert.That(Probe.Record, Is.EqualTo(new[] { "inject", "subscribe", "awake", "enable" }));
+            Assert.That((pooled.ActiveCount, pooled.IdleCount), Is.EqualTo((1, 1)));
+            pooled.Prewarm(2);
+            Assert.That(ChildScopesOf(world.Owner), Is.EqualTo(2));
+            EndOwner(world);
+            yield return null;
+            yield return null;
+            Assert.That((bool)view, Is.False);
+            Assert.That(Probe.Count("release"), Is.EqualTo(1), "使っていない個体は Release しない");
+            Assert.That(Probe.Disposed, Is.EqualTo(1), "解決していないサービスは作られないので解放もない");
+            Assert.That(UnityEngine.Object.FindObjectsByType<RootScope>(FindObjectsInactive.Include, FindObjectsSortMode.None), Is.Empty);
+        }
+
+        // 親の使用が終わるだけ（プールへ戻る親）のときは、先に作った個体を残す。
+        [UnityTest]
+        public IEnumerator EndingTheUsageOfAPooledParentKeepsPrewarmedInstances([Values(false, true)] bool rootIsScope)
+        {
+            yield return new EnterPlayMode();
+            Probe.Reset();
+            World world = BuildWorld(rootIsScope, displayActive: true, nested: true);
+            RootView card = world.Spawner.Pooled.Spawn();
+            RootSpawner inner = card.GetComponent<RootSpawner>();
+            inner.Pooled.Prewarm(2);
+            card.Events.End.OnNext(new());
+            Assert.That(inner.Pooled.IdleCount, Is.EqualTo(2));
+            Assert.That(world.Spawner.Pooled.Spawn(), Is.SameAs(card));
+            inner.Pooled.Spawn();
+            Assert.That((inner.Pooled.ActiveCount, inner.Pooled.IdleCount), Is.EqualTo((1, 1)));
+        }
+
+        [UnityTest]
+        public IEnumerator PrewarmRejectsCountsThePoolCannotKeep()
+        {
+            yield return new EnterPlayMode();
+            Probe.Reset();
+            World world = BuildWorld(rootIsScope: false, displayActive: true);
+            AssertPrewarmRejects(world, 3, "SPELS0118");
+            AssertPrewarmRejects(world, -1, "count");
+            EndOwner(world);
+            AssertPrewarmRejects(world, 1, "SPELS0014");
+        }
+
+        static void AssertPrewarmRejects(World world, int count, string message)
+            => Assert.That(() => world.Spawner.Pooled.Prewarm(count), Throws.Exception.With.Message.Contains(message));
+
         static void SpawnExpectingFailure(World world, string stage, bool pooled)
         {
             Probe.FailAt = stage;
@@ -400,6 +508,7 @@ namespace DIecast.Editor
             public static int Disposed;
             public static string FailAt;
             public static bool TouchInRelease;
+            public static Action OnRelease;
 
             public static void Reset()
             {
@@ -407,6 +516,7 @@ namespace DIecast.Editor
                 Disposed = 0;
                 FailAt = null;
                 TouchInRelease = false;
+                OnRelease = null;
             }
 
             public static int Count(string entry) => Record.Count(recorded => recorded == entry);
@@ -473,6 +583,7 @@ namespace DIecast.Editor
             {
                 Probe.Add("release");
                 if (Probe.TouchInRelease) gameObject.name = "released";
+                Probe.OnRelease?.Invoke();
             }
             void Awake() => Probe.Add("awake");
             void OnEnable() => Probe.Add("enable");

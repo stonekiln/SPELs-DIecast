@@ -2,6 +2,7 @@ using DIecast.Lifetimes;
 using DIecast.Lifetimes.Pooling;
 using System;
 using VContainer;
+using DIecast.Scopes.Messages;
 
 namespace DIecast.Prefabs
 {
@@ -22,9 +23,39 @@ namespace DIecast.Prefabs
     /// </summary>
     public sealed class PooledFactory<TDelegate> : IMoldFactory where TDelegate : Delegate
     {
+        readonly LifetimePool pool;
+        readonly Func<LifetimeArguments> emptyArguments;
+
         /// <summary>型引数と同じシグネチャの生成処理。待機個体があれば再利用し、空なら新しく作る。</summary>
         public TDelegate Spawn { get; }
-        internal PooledFactory(TDelegate spawn) => Spawn = spawn ?? throw new ArgumentNullException(nameof(spawn));
+        /// <summary>貸し出し中の個体の数。親の Lifetime が終わってプールが閉じた後は 0。</summary>
+        public int ActiveCount => pool is null ? 0 : pool.ActiveCount;
+        /// <summary>待機している個体の数。プールが閉じた後は 0。</summary>
+        public int IdleCount => pool is null ? 0 : pool.InactiveCount;
+
+        internal PooledFactory(TDelegate spawn, LifetimePool pool = null, Func<LifetimeArguments> emptyArguments = null)
+        {
+            Spawn = spawn ?? throw new ArgumentNullException(nameof(spawn));
+            this.pool = pool;
+            this.emptyArguments = emptyArguments;
+        }
+
+        /// <summary>
+        /// 呼んだ時点で貸し出し中の個体の使用を、まとめて終える（個体はプールへ戻る）。終える途中で新しく貸し出した個体は対象にしない。
+        /// 親の Lifetime が終了中のときは、親の終了に任せて何もしない。
+        /// </summary>
+        public void EndAll() => pool?.EndRented();
+
+        /// <summary>
+        /// 貸し出し中と待機の合計が <paramref name="count"/> になるまで、待機個体を先に作る。作るのはコンテナの構築までで、
+        /// Injection・Subscribe・表示と Mold の Awake は、最初に使うときに行う。引数の値はまだ無いので、構築時の [Inject] には既定値が渡る。
+        /// 親の使用開始（Subscribe など）の後に呼ぶ。<paramref name="count"/> は保持数（maxRetained）以下にする。
+        /// </summary>
+        public void Prewarm(int count)
+        {
+            if (pool is null) throw new InvalidOperationException(SpelsMessage.Format(14, "Cannot prewarm because this factory has no pool."));
+            pool.Prewarm(count, emptyArguments());
+        }
     }
 
     /// <summary>引数の型ごとに、型付きのデリゲートを作る。リフレクションを使わず、IL2CPP でも安全に生成できる。</summary>

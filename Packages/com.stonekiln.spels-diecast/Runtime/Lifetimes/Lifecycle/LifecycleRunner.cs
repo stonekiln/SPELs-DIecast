@@ -186,6 +186,8 @@ namespace DIecast.Lifetimes.Lifecycle
         {
             if (State == LifecycleState.Destroying || State == LifecycleState.Disposed) return;
             if (State == LifecycleState.Released && !permanently) return;
+            // 先に作っただけの（まだ使っていない）プールの個体は、使用の終了では何もしない。待機のまま残す。
+            if (State == LifecycleState.Created && returnToPool != null && !permanently) return;
             endRequested = true;
             destroyRequested |= permanently;
             if (!running && State != LifecycleState.Releasing) FinishEnd();

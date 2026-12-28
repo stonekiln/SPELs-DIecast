@@ -45,6 +45,22 @@ namespace DIecast.Lifetimes.Pooling
             }
         }
 
+        internal void EndRented()
+        {
+            if (disposed || !owner || !owner.AcceptsSpawning) return;
+            storage.ForEachRented(scope => scope.EndByFactory());
+        }
+
+        internal void Prewarm(int count, LifetimeArguments arguments)
+        {
+            if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
+            if (count > maxRetained)
+                throw new ArgumentOutOfRangeException(nameof(count), SpelsMessage.Format(118, moldName + ": Prewarm cannot create more instances than the pool retains. Pass a count of " + maxRetained + " or less, or raise maxRetained."));
+            if (disposed || !owner || !owner.AcceptsSpawning)
+                throw new InvalidOperationException(SpelsMessage.Format(14, "Cannot spawn because the owner Lifetime has already ended."));
+            storage.Prewarm(count, arguments);
+        }
+
         internal PoolSnapshot CaptureSnapshot(int scopeIndex) => new(scopeIndex, moldName, ActiveCount, InactiveCount, maxRetained,
             storage?.HitCount ?? 0, storage?.MissCount ?? 0, storage?.DiscardCount ?? 0);
 

@@ -211,6 +211,13 @@ namespace DIecast.Scopes
 
         internal void UntrackPool(LifetimePool pool) => pools.Remove(pool);
 
+        // PooledFactory.EndAll から呼ぶ。先に壊された個体は、返せないので後始末する。
+        internal void EndByFactory()
+        {
+            if (!this) DestroyForOwner();
+            else lifecycle?.EndForOwner();
+        }
+
         void ReturnToPool()
         {
             if (!poolOwner || !poolOwner.Return(this)) DestroyForOwner();
