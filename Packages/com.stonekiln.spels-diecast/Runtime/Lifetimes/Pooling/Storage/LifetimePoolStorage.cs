@@ -1,3 +1,4 @@
+#pragma warning disable 0618 // LifetimePool と LifetimePoolStorage は 2.0.0 で internal にする予告つき。内部と契約の試験では使う。
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -9,6 +10,7 @@ using DIecast.Scopes.Messages;
 namespace DIecast.Lifetimes.Pooling.Storage
 {
     /// <summary>Unityのプールを使用し、貸出中と待機中の両方の個体を所有する。</summary>
+    [Obsolete("Use PooledFactory for Molds, or UnityEngine.Pool.ObjectPool<T> for other objects. LifetimePoolStorage becomes internal in 2.0.0.")]
     public sealed class LifetimePoolStorage<T> : IDisposable where T : class
     {
         readonly Func<LifetimeArguments, T> create;

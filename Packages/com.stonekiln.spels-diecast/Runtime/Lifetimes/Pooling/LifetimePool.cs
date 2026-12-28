@@ -1,3 +1,4 @@
+#pragma warning disable 0618 // LifetimePool と LifetimePoolStorage は 2.0.0 で internal にする予告つき。内部と契約の試験では使う。
 using DIecast.Lifetimes.Pooling.Storage;
 using DIecast.Lifetimes.Profiling;
 using DIecast.Scopes;
@@ -9,6 +10,7 @@ using DIecast.Scopes.Messages;
 namespace DIecast.Lifetimes.Pooling
 {
     /// <summary>スポナーに自動付与され、同じ親スコープ・同じファクトリーの個体を保持する。</summary>
+    [Obsolete("Use PooledFactory (ActiveCount, IdleCount, EndAll, Prewarm). LifetimePool becomes internal in 2.0.0.")]
     public sealed class LifetimePool : MonoBehaviour, IDisposable
     {
         LifetimePoolStorage<LifetimeObject> storage;

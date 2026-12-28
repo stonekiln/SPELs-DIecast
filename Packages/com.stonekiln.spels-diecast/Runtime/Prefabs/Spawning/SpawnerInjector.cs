@@ -1,3 +1,4 @@
+#pragma warning disable 0618 // LifetimePool と LifetimePoolStorage は 2.0.0 で internal にする予告つき。内部と契約の試験では使う。
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Pooling;
 using System;

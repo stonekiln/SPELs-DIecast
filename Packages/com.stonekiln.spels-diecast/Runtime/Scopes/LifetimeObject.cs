@@ -1,3 +1,4 @@
+#pragma warning disable 0618 // 予告つきの型（LifetimeOwnership、LifetimePool）は、2.0.0 まで中身として使う。
 using DIecast.Events;
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Lifecycle;
@@ -19,9 +20,7 @@ namespace DIecast.Scopes
     {
         enum ScopeKind { Spawned, SceneRoot, Placed }
 
-#pragma warning disable 0618 // 利用者向けには廃止予定だが、2.0.0 まで中身として使い、DI にも登録し続ける。
         readonly LifetimeOwnership ownership = new();
-#pragma warning restore 0618
         readonly List<LifetimeObject> children = new();
         readonly List<LifetimePool> pools = new();
         LifetimeObject parentOwner;
@@ -134,10 +133,8 @@ namespace DIecast.Scopes
         {
             if (!prepared) throw new InvalidOperationException(SpelsMessage.Format(23, "The container cannot be built before the scope is prepared."));
             builder.RegisterEventHub<LifecycleEventHub>();
-#pragma warning disable 0618
             // 登録は1件のまま、型を2つにする（登録1件ごとに、診断 on の費用がかかる）。
             builder.RegisterInstance<LifetimeOwnership, IOwnershipTracker>(ownership);
-#pragma warning restore 0618
             arguments ??= LifetimeArguments.Create();
             arguments.Register(builder);
             Install(new(builder));
