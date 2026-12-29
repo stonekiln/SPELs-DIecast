@@ -110,9 +110,9 @@ The saved format of baked Molds is **6**. It was 5 from 1.0.0 to 1.3.0, so **upd
 - **1.1.2**: exception and Console messages are English only and carry an ID such as `SPELS0007` and a link to an explanation page. If your tests or log monitoring match Japanese message text, match the ID instead.
 - **1.1.3**: fixes a compile error in 1.1.2 that occurs when the Input System package (`com.unity.inputsystem`) is installed (`CS0122`: `SpelsMessage` is inaccessible). **If you use 1.1.2, update to 1.1.3.**
 - **1.1.4**: depends on VContainer 1.19.0 (if your manifest references `jp.hadashikick.vcontainer` directly, set it to 1.19.0). Spawning uses fewer call levels, which mainly matters while diagnostics are on. A Player build that is not a Development Build now warns (`SPELS0098`) if diagnostics are on. No regeneration or code changes are needed.
+- **1.2.0**: adds Mold checking (**Validate Molds**, headless `MoldBatch`), a configurable generated folder, runtime statistics and optional AI output. No regeneration is needed. `MoldBaker.GeneratedRoot` changed from a constant to a property; if you used it where a constant is required (such as an attribute argument), use `MoldSettings.DefaultGeneratedRoot`.
 - **1.3.0**: fewer allocations per use and fewer input rebuilds; adds `IOwnershipTracker` and deprecates `LifetimeOwnership` and `ChildObjects`. No regeneration is needed.
 - **1.4.0**: **regeneration required** (format 6). A scope type that does not override `Register` now registers its components automatically, and instances made by a `Factory` end when the spawner's GameObject is destroyed. Adds the option to use a Mold's root as the scope, `MoldAuthoring`, `PooledFactory.ActiveCount`/`IdleCount`/`EndAll`/`Prewarm`, `DIecast.Testing` and a Shooting sample. Deprecates `LifetimePool` and `LifetimePoolStorage`.
-- **1.2.0**: adds Mold checking (**Validate Molds**, headless `MoldBatch`), a configurable generated folder, runtime statistics and optional AI output. No regeneration is needed. `MoldBaker.GeneratedRoot` changed from a constant to a property; if you used it where a constant is required (such as an attribute argument), use `MoldSettings.DefaultGeneratedRoot`.
 
 Updating from a 0.x release: see the [0.6.1 tag's CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) and the Reference site's [API & migration page](https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog).
 
@@ -253,9 +253,9 @@ Git URL の `#main` は「常に最新」ではありません。Unity は参照
 - **1.1.2**: 例外と Console のメッセージが英語だけになり、`SPELS0007` のような ID と解説ページへのリンクが付きます。日本語の語句でメッセージを調べているテストやログの監視は、ID で調べる形に直してください。
 - **1.1.3**: Input System（`com.unity.inputsystem`）が入っているプロジェクトで、1.1.2 がコンパイルできない不具合（`CS0122`: `SpelsMessage` にアクセスできない）を直しました。**1.1.2 を使っている場合は、1.1.3 に上げてください。**
 - **1.1.4**: 依存の VContainer が 1.19.0 になりました（manifest に `jp.hadashikick.vcontainer` を直接書いている場合は 1.19.0 に揃えてください）。個体生成の呼び出しの段を減らしました（効くのは主に診断が on のときです）。診断が on のまま Development Build でない Player をビルドすると、警告（`SPELS0098`）が出ます。再生成もコードの修正も要りません。
+- **1.2.0**: Mold の検査（**Validate Molds**、画面なしの `MoldBatch`）、生成先の設定、実行時の統計、任意の AI 向け出力を足しました。再生成は要りません。`MoldBaker.GeneratedRoot` が定数からプロパティになりました。定数が要る場所（属性の引数など）で使っている場合は、`MoldSettings.DefaultGeneratedRoot` に替えてください。
 - **1.3.0**: 使用ごとの割当と入力の作り直しを減らしました。`IOwnershipTracker` を足し、`LifetimeOwnership` と `ChildObjects` を非推奨にしました。再生成は要りません。
 - **1.4.0**: **再生成が必要です**（保存形式 6）。`Register` を上書きしていないスコープ型は、部品を自動登録します。`Factory` で作った個体は、生成元の GameObject が破棄されると片付きます。Mold のルートをスコープにする指定、`MoldAuthoring`、`PooledFactory` の `ActiveCount`・`IdleCount`・`EndAll`・`Prewarm`、`DIecast.Testing`、サンプル Shooting を足しました。`LifetimePool` と `LifetimePoolStorage` は非推奨です。
-- **1.2.0**: Mold の検査（**Validate Molds**、画面なしの `MoldBatch`）、生成先の設定、実行時の統計、任意の AI 向け出力を足しました。再生成は要りません。`MoldBaker.GeneratedRoot` が定数からプロパティになりました。定数が要る場所（属性の引数など）で使っている場合は、`MoldSettings.DefaultGeneratedRoot` に替えてください。
 
 0.x から更新するときは、[0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md)と、リファレンスサイトの[API・移行](https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog)を参照してください。
 
