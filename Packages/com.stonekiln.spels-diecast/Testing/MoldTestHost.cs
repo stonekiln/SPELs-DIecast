@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を、中身として使う。
 using DIecast.Lifetimes.Pooling;
 using DIecast.Prefabs;
 using DIecast.Prefabs.Catalogs;
@@ -26,11 +25,6 @@ namespace DIecast.Testing
 
         /// <param name="register">親スコープに登録するサービス（Mold が親から受け取るイベントやモデル）。</param>
         public MoldTestHost(Action<IContainerBuilder> register) => Start(register, null);
-
-        /// <param name="register">親スコープに登録するサービス（Mold が親から受け取るイベントやモデル）。</param>
-        /// <param name="catalog">生成する Mold が、さらに Factory で別の Mold を生成するときのカタログ。</param>
-        [Obsolete("Use MoldTestHost.WithCatalog. PrefabCatalog becomes internal in 2.0.0.")]
-        public MoldTestHost(Action<IContainerBuilder> register = null, PrefabCatalog catalog = null) => Start(register, catalog);
 
         MoldTestHost(PrefabCatalog catalog, Action<IContainerBuilder> register) => Start(register, catalog);
 

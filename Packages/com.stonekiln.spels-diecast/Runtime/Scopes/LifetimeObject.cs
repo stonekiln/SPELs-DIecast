@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 予告つきの型（LifetimeOwnership、LifetimePool）は、2.0.0 まで中身として使う。
 using DIecast.Events;
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Lifecycle;
@@ -43,8 +42,7 @@ namespace DIecast.Scopes
         LifecycleRunner lifecycle;
         // 使用ごとの情報を持たない元の resolver。使用のたびに作らず、スコープに1つだけ持つ。
         InjectableResolver containerResolver;
-        [Obsolete("ChildObjects becomes internal in 2.0.0. Keep your own references to the objects you track.")]
-        public IReadOnlyList<GameObject> ChildObjects => ownership.Objects;
+        internal IReadOnlyList<GameObject> ChildObjects => ownership.Objects;
         internal bool IsInitialized => lifecycle?.State == LifecycleState.Active;
         internal bool IsUsable => !closed && Container != null && lifecycle != null;
         internal bool AcceptsSpawning => !closed && (lifecycle?.State == LifecycleState.Starting || lifecycle?.State == LifecycleState.Active);
@@ -133,8 +131,7 @@ namespace DIecast.Scopes
         {
             if (!prepared) throw new InvalidOperationException(SpelsMessage.Format(23, "The container cannot be built before the scope is prepared."));
             builder.RegisterEventHub<LifecycleEventHub>();
-            // 登録は1件のまま、型を2つにする（登録1件ごとに、診断 on の費用がかかる）。
-            builder.RegisterInstance<LifetimeOwnership, IOwnershipTracker>(ownership);
+            builder.RegisterInstance<IOwnershipTracker>(ownership);
             arguments ??= LifetimeArguments.Create();
             arguments.Register(builder);
             Install(new(builder));

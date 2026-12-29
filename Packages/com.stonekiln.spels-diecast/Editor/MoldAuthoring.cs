@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を、中身として使う。
 using System;
 using System.Collections.Generic;
 using System.IO;

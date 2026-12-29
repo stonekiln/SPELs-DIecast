@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を、中身として使う。
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -93,7 +92,6 @@ namespace DIecast.Editor.Reports
                 { "events", metadata ? Events(metadata.Components) : new JsonArray() },
                 { "objects", MoldStateReader.ReadObjects(prefab) }
             };
-            // 既定の形の Mold では出さない。版を上げただけで、書き出し済みの説明が全部変わらないようにする。
             return description;
         }
 

@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // LifetimePool と LifetimePoolStorage は 2.0.0 で internal にする予告つき。内部と契約の試験では使う。
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Pooling;
 using DIecast.Lifetimes.Profiling;
@@ -17,8 +16,7 @@ namespace DIecast.Prefabs
         readonly Transform spawnerTransform;
         readonly LifetimeObject parent;
         readonly MoldMetadata metadata;
-        [Obsolete("Use the SpawnerBuilder passed to ILifetimeSpawner.SpawnConfigure. This constructor becomes internal in 2.0.0.")]
-        public SpawnerBuilder(Transform transform, LifetimeObject scope)
+        internal SpawnerBuilder(Transform transform, LifetimeObject scope)
         { spawnerTransform = transform; parent = scope; }
         internal SpawnerBuilder(MonoBehaviour spawner, LifetimeObject parent, MoldMetadata metadata)
         { this.spawner = spawner; spawnerTransform = spawner.transform; this.parent = parent; this.metadata = metadata; }

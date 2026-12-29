@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を、中身として使う。
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Lifecycle;
 using DIecast.Scopes;
@@ -10,9 +9,8 @@ using DIecast.Scopes.Messages;
 
 namespace DIecast.Prefabs.Molds
 {
-    [Obsolete("It is internal data of baked Molds. Read ai/index.json (AI output) instead. FactoryBinding becomes internal in 2.0.0.")]
     [Serializable]
-    public sealed class FactoryBinding
+    internal sealed class FactoryBinding
     {
         [SerializeField] MonoBehaviour owner;
         [SerializeField] string fieldName;
@@ -73,8 +71,7 @@ namespace DIecast.Prefabs.Molds
         [NonSerialized] IReadOnlyList<FactoryBinding> bindingsView;
         public IReadOnlyList<MonoBehaviour> Components => ReadOnlyViews.Of(components, ref viewedComponents, ref componentsView);
         public IReadOnlyList<MonoBehaviour> Spawners => ReadOnlyViews.Of(spawners, ref viewedSpawners, ref spawnersView);
-        [Obsolete("Read ai/index.json (AI output) instead. Bindings becomes internal in 2.0.0.")]
-        public IReadOnlyList<FactoryBinding> Bindings => ReadOnlyViews.Of(bindings, ref viewedBindings, ref bindingsView);
+        internal IReadOnlyList<FactoryBinding> Bindings => ReadOnlyViews.Of(bindings, ref viewedBindings, ref bindingsView);
         // パッケージ内の使用ごとの経路は、窓を介さず配列を直接読む（列挙子の割り当てと間接呼び出しを増やさない）。
         internal MonoBehaviour[] ComponentArray => components;
         internal MonoBehaviour[] SpawnerArray => spawners;
@@ -137,8 +134,7 @@ namespace DIecast.Prefabs.Molds
         public IReadOnlyList<ComponentInfo> EditorComponents => ReadOnlyViews.Of(editorComponents, ref viewedEditorComponents, ref editorComponentsView);
         internal IReadOnlyList<MoldViewInputs> ViewInputs => viewInputs;
 
-        [Obsolete("Use DIecast.Editor.MoldAuthoring to create and bake Molds. EditorBake becomes internal in 2.0.0.")]
-        public void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings)
+        internal void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings)
             => EditorBake(targets, factoryBindings, viewInputs);
 
         internal void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings, MoldViewInputs[] previewInputs,

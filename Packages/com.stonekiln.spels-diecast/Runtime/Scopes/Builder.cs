@@ -15,8 +15,7 @@ namespace DIecast.Scopes
     public class ContainerInstaller
     {
         IContainerBuilder Builder { get; init; }
-        [Obsolete("Use the ContainerInstaller passed to LifetimeObject.Install. This constructor becomes internal in 2.0.0.")]
-        public ContainerInstaller(IContainerBuilder builder)
+        internal ContainerInstaller(IContainerBuilder builder)
         {
             Builder = builder;
         }
@@ -41,8 +40,7 @@ namespace DIecast.Scopes
         ulong registeredByHand;
         bool[] registeredByHandRest;
         bool isAutoRequested;
-        [Obsolete("Use the ComponentRegister passed to LifetimeObject.Register. This constructor becomes internal in 2.0.0.")]
-        public ComponentRegister(IContainerBuilder builder, MoldMetadata metadata)
+        internal ComponentRegister(IContainerBuilder builder, MoldMetadata metadata)
         {
             Builder = builder;
             Metadata = metadata;

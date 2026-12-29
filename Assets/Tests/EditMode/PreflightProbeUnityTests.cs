@@ -1,5 +1,3 @@
-#pragma warning disable 0618 // LifetimePool と LifetimePoolStorage は 2.0.0 で internal にする予告つき。内部と契約の試験では使う。
-#pragma warning disable 0618 // 廃止予定の LifetimeOwnership が、2.0.0 まで今の動作を保つことを確かめる。
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Pooling;
 using DIecast.Prefabs;
@@ -412,7 +410,7 @@ namespace DIecast.Editor
 
         public sealed class TrackOnToggle : MonoBehaviour
         {
-            public LifetimeOwnership Owner;
+            internal LifetimeOwnership Owner;
             public GameObject Victim;
             public string Phase;
             void OnEnable() { if (Phase == "OnEnable") Owner.Track(Victim); }
@@ -482,7 +480,9 @@ namespace DIecast.Editor
             {
                 resolver.Inject(out Argument);
                 resolver.Inject(out Events);
-                resolver.Inject(out ownership);
+                // 非 active にして預ける内部の Track(GameObject) を調べるので、実体の型で持つ。
+                resolver.Inject(out IOwnershipTracker tracker);
+                ownership = (LifetimeOwnership)tracker;
                 // 返却時の再注入では引数が default になるので、実際の使用開始のときだけ失敗させる。
                 if (FailAt == "Injection" && Argument != null) throw new InvalidOperationException("injected Injection failure");
             }

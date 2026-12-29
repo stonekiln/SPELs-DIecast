@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を試験する。
 using DIecast.Events;
 using DIecast.Lifetimes;
 using NUnit.Framework;
@@ -47,7 +46,7 @@ namespace DIecast.Tests.InputSupport
 
         public override void TearDown()
         {
-            usage.Dispose();
+            ((System.IDisposable)usage).Dispose();
             leases.Dispose();
             Object.DestroyImmediate(source);
             Object.DestroyImmediate(canvas);

@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を試験する。
 using DIecast.Events;
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Lifecycle;
@@ -218,7 +217,7 @@ namespace DIecast.Editor
             int disposed = 0;
             Disposable.Create(() => disposed++).AddTo(oldUsage);
             var token = oldUsage.Token;
-            oldUsage.Dispose(); oldUsage.Dispose();
+            ((System.IDisposable)oldUsage).Dispose(); ((System.IDisposable)oldUsage).Dispose();
             Disposable.Create(() => disposed++).AddTo(oldUsage);
             using UsageLifetime nextUsage = new();
             Assert.That(disposed, Is.EqualTo(2));
@@ -236,12 +235,12 @@ namespace DIecast.Editor
             Disposable.Create(() =>
             {
                 trace.Add("first");
-                lifetime.Dispose();
+                ((System.IDisposable)lifetime).Dispose();
                 Disposable.Create(() => trace.Add("late")).AddTo(lifetime);
             }).AddTo(lifetime);
             Disposable.Create(() => trace.Add("second")).AddTo(lifetime);
 
-            lifetime.Dispose();
+            ((System.IDisposable)lifetime).Dispose();
             Assert.That(trace, Is.EqualTo(new[] { "first", "late", "second", "cancel" }));
         }
 
@@ -253,10 +252,10 @@ namespace DIecast.Editor
             Disposable.Create(() => throw new InvalidOperationException()).AddTo(lifetime);
             Disposable.Create(() => disposed++).AddTo(lifetime);
             lifetime.Token.Register(() => throw new ArgumentException());
-            Assert.Throws<AggregateException>(lifetime.Dispose);
+            Assert.Throws<AggregateException>(((System.IDisposable)lifetime).Dispose);
             Assert.That(disposed, Is.EqualTo(1));
             Assert.That(lifetime.Token.IsCancellationRequested, Is.True);
-            Assert.DoesNotThrow(lifetime.Dispose);
+            Assert.DoesNotThrow(((System.IDisposable)lifetime).Dispose);
         }
 
         [Test]

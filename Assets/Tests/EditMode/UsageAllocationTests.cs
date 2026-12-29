@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を試験する。
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -21,7 +20,7 @@ namespace DIecast.Editor
             CancellationToken first = usage.Token;
             Assert.That(usage.Token, Is.EqualTo(first));
             Assert.That(first.IsCancellationRequested, Is.False);
-            usage.Dispose();
+            ((System.IDisposable)usage).Dispose();
             Assert.That(first.IsCancellationRequested, Is.True);
             Assert.That(usage.Token, Is.EqualTo(first));
         }
@@ -30,7 +29,7 @@ namespace DIecast.Editor
         public void TokenTakenForTheFirstTimeAfterTheEndIsAlreadyCanceled()
         {
             var usage = new UsageLifetime();
-            usage.Dispose();
+            ((System.IDisposable)usage).Dispose();
             bool isNotified = false;
             CancellationToken token = usage.Token;
             token.Register(() => isNotified = true);
@@ -50,7 +49,7 @@ namespace DIecast.Editor
                 token = usage.Token;
                 wasCanceledInside = token.IsCancellationRequested;
             }).AddTo(usage);
-            usage.Dispose();
+            ((System.IDisposable)usage).Dispose();
             Assert.That(wasCanceledInside, Is.False);
             Assert.That(token.IsCancellationRequested, Is.True);
         }
@@ -64,7 +63,7 @@ namespace DIecast.Editor
                 var tokens = new CancellationToken[8];
                 System.Threading.Tasks.Parallel.For(0, tokens.Length, index => tokens[index] = usage.Token);
                 Assert.That(new HashSet<CancellationToken>(tokens), Has.Count.EqualTo(1));
-                usage.Dispose();
+                ((System.IDisposable)usage).Dispose();
             }
         }
 
