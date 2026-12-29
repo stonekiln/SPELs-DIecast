@@ -87,4 +87,4 @@ ownership.Untrack(popup);         // Remove it without destroying it or changing
 
 Tracking the same object again with the same settings does nothing. Different settings throw (`SPELS0110`), so call `Untrack` first.
 
-The older `LifetimeOwnership.Track(gameObject)` still behaves the same (deactivates the object at once and activates it at the next show), but is deprecated. `LifetimeOwnership` and `LifetimeObject.ChildObjects` stop being public in 2.0.0.
+The older `LifetimeOwnership` and `LifetimeObject.ChildObjects` stopped being public in 2.0.0. Use `IOwnershipTracker`.

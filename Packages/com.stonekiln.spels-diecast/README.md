@@ -24,7 +24,7 @@ A Unity framework built on VContainer (DI) and R3 (events): per-instance scopes,
 This package is in active development, **and further feature additions and changes are expected. Some are API changes** (renamed or reorganized public types and members). Please keep the following in mind.
 
 - Releases follow [SemVer](https://semver.org/) from 1.0.0. A change that breaks compatibility goes into a new major version, and every release is described in the [CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md), including whether you need to regenerate Molds or change your code.
-- **Pin an exact version** (for example `"1.5.0"`) and read the CHANGELOG before you update. Published versions are never moved or deleted.
+- **Pin an exact version** (for example `"2.0.0"`) and read the CHANGELOG before you update. Published versions are never moved or deleted.
 - The Input System integration is experimental.
 - Documentation is written for the current version. Behavior of 0.x releases is not documented here; if you must look at one, use the [0.6.1 tag](https://github.com/stonekiln/SPELs-DIecast/tree/0.6.1) (history only).
 
@@ -54,7 +54,7 @@ Add the OpenUPM registry and the dependency to `Packages/manifest.json`. VContai
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.5.0"
+    "com.stonekiln.spels-diecast": "2.0.0"
   },
   "scopedRegistries": [
     {
@@ -78,17 +78,17 @@ In the Unity Editor you can register the same four scopes (including `com.stonek
 If you cannot use OpenUPM, reference a GitHub tag directly. You need the same `scopedRegistries` as above (without the `com.stonekiln` scope).
 
 ```json
-"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.5.0"
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#2.0.0"
 ```
 
-The repository is public, so no authentication is needed. `?path=` is the package folder inside the repository and `#1.5.0` is the version tag. In Package Manager, **+** > **Install package from git URL** accepts the same URL.
+The repository is public, so no authentication is needed. `?path=` is the package folder inside the repository and `#2.0.0` is the version tag. In Package Manager, **+** > **Install package from git URL** accepts the same URL.
 
 #### Which reference to use
 
 | Reference | When | How to update |
 |---|---|---|
-| OpenUPM (`"1.5.0"`) | Normal use. Reproducible, and Package Manager shows newer versions | **Update** in Package Manager |
-| Git URL tag (`#1.5.0`) | When OpenUPM is unavailable | Edit the tag in the manifest |
+| OpenUPM (`"2.0.0"`) | Normal use. Reproducible, and Package Manager shows newer versions | **Update** in Package Manager |
+| Git URL tag (`#2.0.0`) | When OpenUPM is unavailable | Edit the tag in the manifest |
 | Git URL `#main` | Trying the latest alongside development | Update in Package Manager, or delete the lock entry |
 
 A Git URL `#main` does not follow `main` by itself: Unity records the resolved commit in `Packages/packages-lock.json` (`hash`) and keeps it until you update.
@@ -114,6 +114,7 @@ The saved format of baked Molds is **6**. It was 5 from 1.0.0 to 1.3.0, so **upd
 - **1.3.0**: fewer allocations per use and fewer input rebuilds; adds `IOwnershipTracker` and deprecates `LifetimeOwnership` and `ChildObjects`. No regeneration is needed.
 - **1.4.0**: **regeneration required** (format 6). A scope type that does not override `Register` now registers its components automatically, and instances made by a `Factory` end when the spawner's GameObject is destroyed. Adds the option to use a Mold's root as the scope, `MoldAuthoring`, `PooledFactory.ActiveCount`/`IdleCount`/`EndAll`/`Prewarm`, `DIecast.Testing` and a Shooting sample. Deprecates `LifetimePool` and `LifetimePoolStorage`.
 - **1.5.0**: deprecates every type and member that stops being public in 2.0.0, and adds replacements (`ComponentTestHost`, `MoldTestHost.WithCatalog`, `MoldAuthoring.RebuildOpenScenes`/`PrepareBuild`). To move to 2.0.0, first clear the warnings on 1.5.0. No regeneration is needed.
+- **2.0.0**: removes the deprecated types and members from the public API, makes every `Factory` instance use the Mold root as its scope, and adds `IEventSource<T>`. No code changes are needed if 1.5.0 shows no deprecation warnings. No regeneration is needed.
 
 Updating from a 0.x release: see the [0.6.1 tag's CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) and the Reference site's [API & migration page](https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog).
 
@@ -168,7 +169,7 @@ VContainer（DI）と R3（イベント）の上に、Unity の個体ごとの�
 このパッケージは開発の途中にあり、**今後も機能の追加や変更が多くあります。API の変更（公開する型やメンバーの名前・構成の見直し）も予定しています。** 次の点に注意してください。
 
 - 1.0.0 から [SemVer](https://semver.org/lang/ja/) に従います。互換を壊す変更は新しい major 版で出し、各版の [CHANGELOG](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) に、再生成やコードの修正が要るかを書きます。
-- **版を固定して**（例: `"1.5.0"`）導入し、更新の前に CHANGELOG を読んでください。公開済みの版は動かさず、削除もしません。
+- **版を固定して**（例: `"2.0.0"`）導入し、更新の前に CHANGELOG を読んでください。公開済みの版は動かさず、削除もしません。
 - Input System 連携は実験的です。
 - ドキュメントは現行の版を基準に書いています。0.x の説明はここには載せません。どうしても見る場合は、[0.6.1 のタグ](https://github.com/stonekiln/SPELs-DIecast/tree/0.6.1)を履歴として参照してください。
 
@@ -198,7 +199,7 @@ VContainer（DI）と R3（イベント）の上に、Unity の個体ごとの�
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.5.0"
+    "com.stonekiln.spels-diecast": "2.0.0"
   },
   "scopedRegistries": [
     {
@@ -222,17 +223,17 @@ Unity エディターからは、Edit > Project Settings > Package Manager の S
 OpenUPM を使えないときは、GitHub のタグを直接参照できます。`scopedRegistries` は、上と同じものが要ります（`com.stonekiln` のスコープは不要）。
 
 ```json
-"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.5.0"
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#2.0.0"
 ```
 
-リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#1.5.0` は版のタグです。Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
+リポジトリは公開（public）なので、認証なしで解決されます。`?path=` はリポジトリ内のパッケージの場所、`#2.0.0` は版のタグです。Window > Package Manager の **+** > **Install package from git URL** に、同じ URL（`#` の後ろも含む）を貼っても導入できます。
 
 #### 参照先の選び方
 
 | 参照先 | 向いている場面 | 更新のしかた |
 |---|---|---|
-| OpenUPM（`"1.5.0"`） | 通常の利用。版が変わらないので、再現できる。Package Manager に新しい版が表示される | Package Manager の **Update** |
-| Git URL のタグ（`#1.5.0`） | OpenUPM を使えないとき | manifest のタグを書き換える |
+| OpenUPM（`"2.0.0"`） | 通常の利用。版が変わらないので、再現できる。Package Manager に新しい版が表示される | Package Manager の **Update** |
+| Git URL のタグ（`#2.0.0`） | OpenUPM を使えないとき | manifest のタグを書き換える |
 | Git URL の `#main` | 開発と並行して、最新を試すとき | Package Manager の更新か、ロックの削除 |
 
 Git URL の `#main` は「常に最新」ではありません。Unity は参照先を、解決した時点のコミット ID にして `Packages/packages-lock.json`（`hash`）に記録し、更新するまで動かしません。
@@ -258,6 +259,7 @@ Git URL の `#main` は「常に最新」ではありません。Unity は参照
 - **1.3.0**: 使用ごとの割当と入力の作り直しを減らしました。`IOwnershipTracker` を足し、`LifetimeOwnership` と `ChildObjects` を非推奨にしました。再生成は要りません。
 - **1.4.0**: **再生成が必要です**（保存形式 6）。`Register` を上書きしていないスコープ型は、部品を自動登録します。`Factory` で作った個体は、生成元の GameObject が破棄されると片付きます。Mold のルートをスコープにする指定、`MoldAuthoring`、`PooledFactory` の `ActiveCount`・`IdleCount`・`EndAll`・`Prewarm`、`DIecast.Testing`、サンプル Shooting を足しました。`LifetimePool` と `LifetimePoolStorage` は非推奨です。
 - **1.5.0**: 2.0.0 で公開をやめる型とメンバーのすべてに非推奨の予告を付け、代わり（`ComponentTestHost`、`MoldTestHost.WithCatalog`、`MoldAuthoring.RebuildOpenScenes`・`PrepareBuild`）を足しました。2.0.0 へは、1.5.0 で警告を 0 にしてから上げます。再生成は要りません。
+- **2.0.0**: 非推奨にした型とメンバーを公開から外し、`Factory` の個体は常に Mold のルートをスコープにします。`IEventSource<T>` を足しました。1.5.0 で非推奨の警告が 0 なら、コードの修正は要りません。再生成は要りません。
 
 0.x から更新するときは、[0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md)と、リファレンスサイトの[API・移行](https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog)を参照してください。
 

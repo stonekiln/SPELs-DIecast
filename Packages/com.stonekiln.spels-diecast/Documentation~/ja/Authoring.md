@@ -52,17 +52,9 @@ string path = MoldAuthoring.Create("UI/Popup", typeof(PopupLifetime), root =>
 
 同じ内容は `DIecast.Lifetimes.LifetimeStatistics.Describe()`（文字列）と `DescribeJson()`（JSON）でも読めます。Editor と Development Build だけで数えます。
 
-## ルートをスコープにする
+## 生成される個体の形
 
-`MoldMetadata` の Inspector の **Use root as scope** を on にすると、`Factory` で生成した個体は、ルートの GameObject にスコープが付きます。off（既定）では、スコープ用の GameObject を作り、その下に個体を置きます。シーンに置いた Mold は、どちらの設定でもルートがスコープです。
-
-| | off（既定） | on |
-|---|---|---|
-| 生成される階層 | 親の Lifetime の下にスコープ、その下に個体 | 生成元の表示親の下に個体だけ |
-| 診断ウィンドウの名前 | スコープ型の名前 | 個体の名前 |
-| 生成元の表示親の子 | 増えない | 末尾に `[SPELs-DIecast] Spawn Holder` が 1 つ付く（個体の兄弟の番号は変わらない） |
-
-on のときは、個体の Transform を親にたどる処理や、階層を名前で探す処理を確認してください。表示親の子を全部壊すと置き場も壊れ、次の生成で作り直します。壊した同じフレームに生成すると、新しい個体も一緒に片付くので、生成元の使用を End で終えてください。全 Mold をまとめて on にするメニューは **SPELs-DIecast > Use the root as the scope in all Molds** です。
+`Factory` で生成した個体は、Mold のルートの GameObject にスコープが付きます（2.0.0 から。シーンに置いた Mold は以前からこの形です）。個体は生成元の表示親の下に置き、表示親の子の末尾に `[SPELs-DIecast] Spawn Holder` が 1 つ付きます（個体の兄弟の番号は変わりません）。表示親の子を全部壊すと置き場も壊れ、次の生成で作り直します。壊した同じフレームに生成すると、新しい個体も一緒に片付くので、生成元の使用は End で終えてください。
 
 ## テストで生成する
 

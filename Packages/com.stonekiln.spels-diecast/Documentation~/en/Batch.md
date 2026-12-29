@@ -34,7 +34,7 @@ Unity -batchmode -nographics -projectPath . -executeMethod DIecast.Editor.MoldBa
 {
   "schemaVersion": 1,
   "kind": "validation",
-  "packageVersion": "1.5.0",
+  "packageVersion": "2.0.0",
   "ok": false,
   "errorCount": 1,
   "infoCount": 0,
