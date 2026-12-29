@@ -66,7 +66,15 @@ When you turn it on, check code that walks up from an instance's Transform or se
 
 ## Spawning in tests
 
-The `DIecast.Testing` assembly is a small tool to spawn and end Molds from PlayMode tests. Add `DIecast.Testing` to the references of your test asmdef (it is not included in other builds).
+The `DIecast.Testing` assembly is a small tool to spawn and end Molds from PlayMode tests. It is not included in other builds.
+
+First list the package in `Packages/manifest.json`; without this the assembly is not compiled.
+
+```json
+"testables": ["com.stonekiln.spels-diecast"]
+```
+
+In a test asmdef, add `DIecast.Testing` to the references. Projects without asmdefs (tests in an `Editor` folder) can use it as is (since 1.5.0). Using it from game code (code in neither an `Editor` folder nor an asmdef) is a compile error, `SPELS0127`, because the test helpers are not included in Player builds.
 
 ```csharp
 using var host = new MoldTestHost(builder => builder.RegisterEvent<HitEvent>());
@@ -79,7 +87,25 @@ Assert.AreEqual(1, hits.Events.Count);
 target.End();
 ```
 
-Register in `register` the services the Mold receives from its parent. If the Mold spawns other Molds, pass a `catalog`. `Dispose` destroys the host and everything it spawned.
+Register in `register` the services the Mold receives from its parent. If the Mold spawns other Molds, create the host with `MoldTestHost.WithCatalog(catalog, register)` and pass the scene's generated catalog (`Catalog_*.asset`) as a `ScriptableObject`. `Dispose` destroys the host and everything it spawned.
+
+## Testing components without a Mold
+
+`ComponentTestHost` reuses the components of a GameObject built in code as one instance (since 1.5.0). Pass the arguments to `Begin`, and end the use with `End` (or an EndRequest from a component). Components are called in the same order as when a `PooledFactory` instance is returned and rented again.
+
+```csharp
+using var host = new ComponentTestHost(cardObject, builder => builder.RegisterEventHub<CardEventHub>());
+host.Begin(firstSkill);
+host.End();
+host.Begin(secondSkill);
+Assert.AreEqual(LifecycleState.Active, host.State);
+```
+
+Components with SPELs interfaces are registered automatically; register the others in `register`. Components with Factories are not supported, so use `MoldTestHost` for them.
+
+## Baking from code
+
+`MoldAuthoring.RebuildOpenScenes()` is the same as the **Rebuild open scenes** menu. Before passing a scene that is not in Build Settings to `BuildPipeline.BuildPlayer`, call `MoldAuthoring.PrepareBuild(scenePaths)`.
 
 ## Instruction files for AI agents
 

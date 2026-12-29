@@ -1,3 +1,4 @@
+#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を、中身として使う。
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Lifecycle;
 using DIecast.Scopes;
@@ -9,6 +10,7 @@ using DIecast.Scopes.Messages;
 
 namespace DIecast.Prefabs.Molds
 {
+    [Obsolete("It is internal data of baked Molds. Read ai/index.json (AI output) instead. FactoryBinding becomes internal in 2.0.0.")]
     [Serializable]
     public sealed class FactoryBinding
     {
@@ -70,6 +72,7 @@ namespace DIecast.Prefabs.Molds
         [NonSerialized] IReadOnlyList<FactoryBinding> bindingsView;
         public IReadOnlyList<MonoBehaviour> Components => ReadOnlyViews.Of(components, ref viewedComponents, ref componentsView);
         public IReadOnlyList<MonoBehaviour> Spawners => ReadOnlyViews.Of(spawners, ref viewedSpawners, ref spawnersView);
+        [Obsolete("Read ai/index.json (AI output) instead. Bindings becomes internal in 2.0.0.")]
         public IReadOnlyList<FactoryBinding> Bindings => ReadOnlyViews.Of(bindings, ref viewedBindings, ref bindingsView);
         // パッケージ内の使用ごとの経路は、窓を介さず配列を直接読む（列挙子の割り当てと間接呼び出しを増やさない）。
         internal MonoBehaviour[] ComponentArray => components;
@@ -120,6 +123,11 @@ namespace DIecast.Prefabs.Molds
             }
             return match ?? throw new InvalidOperationException(SpelsMessage.Format(8, owner.GetType().Name + ": No factory binding was found. Check the Mold attribute and rebuild."));
         }
+        // テストの補助（ComponentTestHost）も使うので、Player にも含める。
+        internal static bool IsAutoRegistrable(MonoBehaviour component)
+            => component is IInjectable or IViewUpdatable or IViewBindable or IUsageSubscriber or IReleasable or ILifetimeSpawner
+                or IAutoRegisteredComponent;
+
 #if UNITY_EDITOR
         // 実行時の参照と同じ順序で保存し、参照先のスクリプトを失っても名前を表示する。
         [SerializeField, HideInInspector] ComponentInfo[] editorComponents = Array.Empty<ComponentInfo>();
@@ -129,6 +137,7 @@ namespace DIecast.Prefabs.Molds
         public IReadOnlyList<ComponentInfo> EditorComponents => ReadOnlyViews.Of(editorComponents, ref viewedEditorComponents, ref editorComponentsView);
         internal IReadOnlyList<MoldViewInputs> ViewInputs => viewInputs;
 
+        [Obsolete("Use DIecast.Editor.MoldAuthoring to create and bake Molds. EditorBake becomes internal in 2.0.0.")]
         public void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings)
             => EditorBake(targets, factoryBindings, viewInputs);
 
@@ -152,10 +161,6 @@ namespace DIecast.Prefabs.Molds
 
         // テストの補助が、部品を持たない親スコープを作るためのデータ。
         internal void InitializeEmpty() => format = CurrentFormat;
-
-        internal static bool IsAutoRegistrable(MonoBehaviour component)
-            => component is IInjectable or IViewUpdatable or IViewBindable or IUsageSubscriber or IReleasable or ILifetimeSpawner
-                or IAutoRegisteredComponent;
 
         // 同じ型が2つ以上ある部品は、どれを解決するか決められないので、自動登録しない。
         static int[] AutoRegistrable(MonoBehaviour[] targets)

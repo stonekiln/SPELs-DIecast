@@ -7,6 +7,7 @@ using DIecast.Scopes.Messages;
 
 namespace DIecast.Prefabs.Catalogs
 {
+    [Obsolete("Load Molds with MoldObjects.Load, and read ai/index.json (AI output) for the list. In tests, use MoldTestHost.WithCatalog. PrefabCatalog becomes internal in 2.0.0.")]
     public sealed class PrefabCatalog : ScriptableObject
     {
         [SerializeField, HideInInspector] MoldEntry[] entries = Array.Empty<MoldEntry>();

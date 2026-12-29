@@ -17,6 +17,7 @@ namespace DIecast.Prefabs
         readonly Transform spawnerTransform;
         readonly LifetimeObject parent;
         readonly MoldMetadata metadata;
+        [Obsolete("Use the SpawnerBuilder passed to ILifetimeSpawner.SpawnConfigure. This constructor becomes internal in 2.0.0.")]
         public SpawnerBuilder(Transform transform, LifetimeObject scope)
         { spawnerTransform = transform; parent = scope; }
         internal SpawnerBuilder(MonoBehaviour spawner, LifetimeObject parent, MoldMetadata metadata)

@@ -9,6 +9,7 @@ using UnityEngine;
 using DIecast.Scopes.Messages;
 namespace DIecast.Prefabs.Molds
 {
+    [Obsolete("The scene bake adds and configures it; do not refer to it. MoldSceneBootstrap becomes internal in 2.0.0.")]
     [DefaultExecutionOrder(-10000)]
     [DisallowMultipleComponent]
     public sealed class MoldSceneBootstrap : MonoBehaviour

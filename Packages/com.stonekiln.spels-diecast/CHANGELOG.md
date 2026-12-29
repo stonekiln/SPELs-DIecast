@@ -2,6 +2,47 @@
 
 正式版（1.0.0 以降）の変更履歴です。正式版前の変更は [0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。
 
+## 1.5.0
+
+再生成は要りません（保存形式は 6 のままです）。**2.0.0 で公開をやめる型とメンバーに、非推奨の予告を付ける版です。** 2.0.0 への移行は「この版で警告を 0 にする → 2.0.0 に上げる」の 2 段で済みます。使っていなければ、何もすることはありません。
+
+**追加（予告した型の代わり）**
+
+- `DIecast.Testing.ComponentTestHost`。Mold を作らずに、コードで組んだ部品を使い回して試す。
+- `MoldTestHost.WithCatalog(catalog)`。
+- `MoldAuthoring.RebuildOpenScenes()` と `MoldAuthoring.PrepareBuild(scenePaths)`。
+
+**変わる点**
+
+- `DIecast.Testing` は、asmdef を使わないプロジェクト（`Assembly-CSharp-Editor` のテスト）からも参照できる（`autoReferenced`）。テスト用の定義がないビルドには、これまでどおり含まれない。
+- ゲーム本体（`Assembly-CSharp`・`Assembly-CSharp-firstpass`）が `DIecast.Testing` の型を使うと、コンパイルエラー `SPELS0127` になる。Player のビルドで初めて失敗するのを防ぐ。同梱の `DIecast.Compat.Generator.dll` に解析を足した。
+- **`DIecast.Testing` を使うには、`Packages/manifest.json` に `"testables": ["com.stonekiln.spels-diecast"]` が要る。** 1.4.0 の説明に、この手順が抜けていました。
+
+**非推奨**
+
+| 予告した型・メンバー | 代わり |
+|---|---|
+| `LifetimeArguments`・`LifecycleRunner`・`LifecycleParticipants` | 生成は `Factory`・`PooledFactory`。テストは `ComponentTestHost` |
+| `UsageLifetime.Dispose()` の直接の呼び出し | 使用の終了は `LifecycleEventHub.End`。自分で作った `UsageLifetime` は `using` で終える |
+| `MoldBaker` | `MoldAuthoring.RebuildOpenScenes`・`PrepareBuild`、`MoldBatch`、`MoldSettings.PrefabRoot`・`GeneratedRoot` |
+| `MoldBuildGuard` | なし（ビルドのたびに自動で動く） |
+| `PrefabCatalog`・`MoldEntry`・`MoldDependency` | `MoldObjects.Load`、AI 向け出力の `index.json`。テストは `MoldTestHost.WithCatalog` |
+| `MoldTestHost` の `catalog` を受け取るコンストラクター | `MoldTestHost.WithCatalog` |
+| `FactoryBinding`・`MoldMetadata.Bindings`・`EventHubMetadata` | 内部のデータ。AI 向け出力の `index.json` |
+| `MoldMetadata.EditorBake` | `MoldAuthoring` |
+| `MoldSceneBootstrap` | なし（事前生成がシーンに足す） |
+| `SpawnerBuilder`・`ComponentRegister`・`ContainerInstaller` のコンストラクター | `SpawnConfigure`・`Register`・`Install` が受け取るものを使う |
+
+1.3.0・1.4.0 で予告した `LifetimeOwnership`・`ChildObjects`・`LifetimePool`・`LifetimePoolStorage<T>` は、そのままです。`UsageLifetime` の型は公開のままで、2.0.0 では `Dispose` が `IDisposable` の明示的な実装になります。
+
+エラー ID を追加しました（`SPELS0125`・`SPELS0126`）。
+
+**確認の範囲。** Windows 11 の PC 1 台で確認した。
+
+- Unity 6000.3.5f2 と 6000.4.9f1 で、EditMode のテスト（472 件）と PlayMode のテスト（80 件成功、2 件は Ignore）。
+- AetherAlmachina の複製で、テスト 2 ファイルを代わりの API に書き換え、非推奨の警告 0、EditMode のテスト（6 件）、**Validate Molds**（誤り 0）、`Debug` シーンの IL2CPP の Player のビルド。同じ複製の本体のコードから `DIecast.Testing` を使うと `SPELS0127` で止まることも確かめた（6000.3.5f2）。
+- 速度の回帰の測定（B5）は省いた。1.4.0 と Player 向けのアセンブリの IL を比べ、759 のメソッドで本体の変化と削除が 0、増えたのは実行時に呼ばない 1 件で、ほかの違いは属性などの付随する情報だけだったため。
+
 ## 1.4.0
 
 **再生成が必要です（保存形式が 5 から 6 に変わりました）。** 対象のシーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンと、変わった Prefab をコミットしてください。コードの修正は要りません（非推奨の型を使っている場合は、警告が出ます）。

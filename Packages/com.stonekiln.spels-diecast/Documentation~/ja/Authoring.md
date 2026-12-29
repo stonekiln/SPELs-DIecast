@@ -66,7 +66,15 @@ on のときは、個体の Transform を親にたどる処理や、階層を名
 
 ## テストで生成する
 
-`DIecast.Testing` アセンブリは、PlayMode のテストから Mold を生成して終わらせる最小の道具です。テストの asmdef の参照に `DIecast.Testing` を足して使います（テスト以外のビルドには含まれません）。
+`DIecast.Testing` アセンブリは、PlayMode のテストから Mold を生成して終わらせる最小の道具です。テスト以外のビルドには含まれません。
+
+使う前に、`Packages/manifest.json` にパッケージを書き足します。これがないと、アセンブリがコンパイルされません。
+
+```json
+"testables": ["com.stonekiln.spels-diecast"]
+```
+
+テストの asmdef では、参照に `DIecast.Testing` を足します。asmdef を使わないプロジェクト（`Editor` フォルダのテスト）からは、そのまま使えます（1.5.0 から）。ゲーム本体（`Editor` フォルダでも asmdef でもないコード）から使うと、コンパイルエラー `SPELS0127` になります。テストの補助は Player のビルドに含まれないためです。
 
 ```csharp
 using var host = new MoldTestHost(builder => builder.RegisterEvent<HitEvent>());
@@ -79,7 +87,25 @@ Assert.AreEqual(1, hits.Events.Count);
 target.End();
 ```
 
-`register` には、Mold が親から受け取るサービスを登録します。Mold がさらに別の Mold を生成する場合は、`catalog` を渡してください。`Dispose` で、親と生成した個体をまとめて破棄します。
+`register` には、Mold が親から受け取るサービスを登録します。Mold がさらに別の Mold を生成する場合は、`MoldTestHost.WithCatalog(catalog, register)` で作り、そのシーンの生成されたカタログ（`Catalog_*.asset`）を `ScriptableObject` として渡してください。`Dispose` で、親と生成した個体をまとめて破棄します。
+
+## Mold を作らずに部品を試す
+
+`ComponentTestHost` は、コードで組んだ GameObject の部品を、1つの個体として使い回します（1.5.0 から）。引数は `Begin` で渡し、`End`（または部品が発行する EndRequest）で使用を終えます。`PooledFactory` で返して借り直したときと同じ順で、部品が呼ばれます。
+
+```csharp
+using var host = new ComponentTestHost(cardObject, builder => builder.RegisterEventHub<CardEventHub>());
+host.Begin(firstSkill);
+host.End();
+host.Begin(secondSkill);
+Assert.AreEqual(LifecycleState.Active, host.State);
+```
+
+SPELs のインターフェイスを持つ部品は自動で登録します。それ以外の部品は `register` で登録してください。Factory を持つ部品は扱えないので、`MoldTestHost` を使います。
+
+## コードから事前生成する
+
+`MoldAuthoring.RebuildOpenScenes()` は、メニューの **Rebuild open scenes** と同じです。Build Settings にないシーンを `BuildPipeline.BuildPlayer` に渡すときは、先に `MoldAuthoring.PrepareBuild(scenePaths)` を呼びます。
 
 ## AI エージェント向けの指示ファイル
 
