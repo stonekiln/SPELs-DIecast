@@ -74,7 +74,7 @@ on のときは、個体の Transform を親にたどる処理や、階層を名
 "testables": ["com.stonekiln.spels-diecast"]
 ```
 
-テストの asmdef では、参照に `DIecast.Testing` を足します。asmdef を使わないプロジェクト（`Editor` フォルダのテスト）からは、そのまま使えます（1.5.0 から）。
+テストの asmdef では、参照に `DIecast.Testing` を足します。asmdef を使わないプロジェクト（`Editor` フォルダのテスト）からは、そのまま使えます（1.5.0 から）。ゲーム本体（`Editor` フォルダでも asmdef でもないコード）から使うと、コンパイルエラー `SPELS0127` になります。テストの補助は Player のビルドに含まれないためです。
 
 ```csharp
 using var host = new MoldTestHost(builder => builder.RegisterEvent<HitEvent>());

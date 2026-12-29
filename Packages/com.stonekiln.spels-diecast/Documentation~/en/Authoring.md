@@ -74,7 +74,7 @@ First list the package in `Packages/manifest.json`; without this the assembly is
 "testables": ["com.stonekiln.spels-diecast"]
 ```
 
-In a test asmdef, add `DIecast.Testing` to the references. Projects without asmdefs (tests in an `Editor` folder) can use it as is (since 1.5.0).
+In a test asmdef, add `DIecast.Testing` to the references. Projects without asmdefs (tests in an `Editor` folder) can use it as is (since 1.5.0). Using it from game code (code in neither an `Editor` folder nor an asmdef) is a compile error, `SPELS0127`, because the test helpers are not included in Player builds.
 
 ```csharp
 using var host = new MoldTestHost(builder => builder.RegisterEvent<HitEvent>());

@@ -15,6 +15,7 @@
 **変わる点**
 
 - `DIecast.Testing` は、asmdef を使わないプロジェクト（`Assembly-CSharp-Editor` のテスト）からも参照できる（`autoReferenced`）。テスト用の定義がないビルドには、これまでどおり含まれない。
+- ゲーム本体（`Assembly-CSharp`・`Assembly-CSharp-firstpass`）が `DIecast.Testing` の型を使うと、コンパイルエラー `SPELS0127` になる。Player のビルドで初めて失敗するのを防ぐ。同梱の `DIecast.Compat.Generator.dll` に解析を足した。
 - **`DIecast.Testing` を使うには、`Packages/manifest.json` に `"testables": ["com.stonekiln.spels-diecast"]` が要る。** 1.4.0 の説明に、この手順が抜けていました。
 
 **非推奨**
@@ -38,8 +39,8 @@
 
 **確認の範囲。** Windows 11 の PC 1 台で確認した。
 
-- Unity 6000.3.5f2 と 6000.4.9f1 で、EditMode のテスト（468 件）と PlayMode のテスト（80 件成功、2 件は Ignore）。
-- AetherAlmachina の複製で、テスト 2 ファイルを代わりの API に書き換え、非推奨の警告 0、EditMode のテスト（6 件）、**Validate Molds**（誤り 0）、`Debug` シーンの IL2CPP の Player のビルド。
+- Unity 6000.3.5f2 と 6000.4.9f1 で、EditMode のテスト（472 件）と PlayMode のテスト（80 件成功、2 件は Ignore）。
+- AetherAlmachina の複製で、テスト 2 ファイルを代わりの API に書き換え、非推奨の警告 0、EditMode のテスト（6 件）、**Validate Molds**（誤り 0）、`Debug` シーンの IL2CPP の Player のビルド。同じ複製の本体のコードから `DIecast.Testing` を使うと `SPELS0127` で止まることも確かめた（6000.3.5f2）。
 - 速度の回帰の測定（B5）は省いた。1.4.0 と Player 向けのアセンブリの IL を比べ、759 のメソッドで本体の変化と削除が 0、増えたのは実行時に呼ばない 1 件で、ほかの違いは属性などの付随する情報だけだったため。
 
 ## 1.4.0
