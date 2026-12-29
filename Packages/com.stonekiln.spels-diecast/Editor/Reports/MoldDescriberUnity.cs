@@ -94,7 +94,6 @@ namespace DIecast.Editor.Reports
                 { "objects", MoldStateReader.ReadObjects(prefab) }
             };
             // 既定の形の Mold では出さない。版を上げただけで、書き出し済みの説明が全部変わらないようにする。
-            if (metadata && metadata.RootIsScope) description["rootIsScope"] = true;
             return description;
         }
 

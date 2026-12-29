@@ -35,7 +35,6 @@ namespace DIecast.Editor.Inspectors
 
             DrawScopeType();
             DrawRegistration();
-            DrawRootIsScope();
             DrawRuntimeOnlyArguments();
             DrawArguments();
         }
@@ -95,26 +94,6 @@ namespace DIecast.Editor.Inspectors
         {
             string registration = MoldCatalogModel.DescribeRegistration(metadata);
             if (registration != null) EditorGUILayout.LabelField("Registration", registration, EditorStyles.wordWrappedLabel);
-        }
-
-        // 生成した個体の形の選択。置いた Mold は常にルートがスコープなので、Factory で生成する個体だけに効く。
-        void DrawRootIsScope()
-        {
-            using (new EditorGUI.DisabledScope(PrefabUtility.IsPartOfPrefabInstance(metadata)))
-            {
-                EditorGUI.BeginChangeCheck();
-                bool next = EditorGUILayout.Toggle(new GUIContent("Use root as scope",
-                    "Add the scope to the root of the spawned instance, instead of creating a separate scope GameObject under the parent Lifetime. Placed Molds always work this way."),
-                    metadata.RootIsScope);
-                if (EditorGUI.EndChangeCheck()) ApplyRootIsScope(next);
-            }
-        }
-
-        internal void ApplyRootIsScope(bool value)
-        {
-            Undo.RecordObject(metadata, "Change Mold Root Scope");
-            metadata.EditorSetRootIsScope(value);
-            EditorUtility.SetDirty(metadata);
         }
 
         // 型を変えたら、[MoldArgument] の宣言に合わせて引数スロットを作り直す（同じ型のスロットは入力値を引き継ぐ）。
