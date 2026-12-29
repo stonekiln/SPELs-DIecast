@@ -1,3 +1,4 @@
+#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を試験する。
 using DIecast.Tests.Fixtures.MoldInspector;
 using NUnit.Framework;
 using System;

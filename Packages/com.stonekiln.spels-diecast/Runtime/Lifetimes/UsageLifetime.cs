@@ -51,6 +51,7 @@ namespace DIecast.Lifetimes
             resource.Dispose();
         }
 
+        [Obsolete("Do not call Dispose on a UsageLifetime. To end a use, publish EndRequest on LifecycleEventHub.End; end one that you created yourself with a using statement. Dispose becomes an explicit IDisposable implementation in 2.0.0.")]
         public void Dispose()
         {
             List<IDisposable> pending;

@@ -11,6 +11,7 @@ namespace DIecast.Lifetimes.Lifecycle
     public enum LifecycleState { Created, Starting, Active, Releasing, Released, Destroying, Disposed }
 
     /// <summary>対象一覧と固定コンテナを維持し、使用期間ごとに開始・終了する。</summary>
+    [Obsolete("Spawn Molds with a Factory, or drive components with DIecast.Testing.ComponentTestHost in tests. LifecycleRunner becomes internal in 2.0.0.")]
     public sealed class LifecycleRunner : IDisposable
     {
         readonly LifecycleParticipants participants;

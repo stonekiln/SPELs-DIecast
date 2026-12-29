@@ -17,7 +17,7 @@ namespace Layer1Perf.J
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             new GameObject("J Cost").AddComponent<JCostRunner>();
             if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new BuildFailedException("Could not save the J scene.");
-            MoldBaker.RebuildOpenScenes();
+            MoldAuthoring.RebuildOpenScenes();
             Layer1PlayerBuild.Run(ScenePath);
         }
     }

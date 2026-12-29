@@ -1,3 +1,4 @@
+#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を、中身として使う。
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -20,6 +21,16 @@ namespace DIecast.Editor
     public static partial class MoldAuthoring
     {
         const string DefaultName = "NewMold";
+
+        /// <summary>全 Mold と、開いているシーンの事前生成を行う（メニュー <b>SPELs-DIecast &gt; Rebuild open scenes</b> と同じ）。Edit Mode で呼ぶ。</summary>
+        public static void RebuildOpenScenes() => MoldBaker.RebuildOpenScenes();
+
+        /// <summary>
+        /// 全 Mold と、<paramref name="scenePaths"/> のシーンの事前生成を行う。Build Settings のシーンはビルドの前に自動で生成するので、
+        /// それ以外のシーンを <see cref="BuildPipeline.BuildPlayer(BuildPlayerOptions)"/> に渡すときに、先に呼ぶ。
+        /// </summary>
+        public static void PrepareBuild(IEnumerable<string> scenePaths)
+            => MoldBaker.PrepareBuild(scenePaths ?? throw new ArgumentNullException(nameof(scenePaths)));
 
         /// <summary>
         /// Mold を新しく作る。<paramref name="build"/> にはルートだけの GameObject を渡すので、部品を付け、子はルートの下に作る。

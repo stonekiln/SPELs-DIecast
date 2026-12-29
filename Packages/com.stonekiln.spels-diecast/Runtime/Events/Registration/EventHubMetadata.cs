@@ -10,6 +10,7 @@ namespace DIecast.Events.Registration
     /// <summary>
     /// 実行時登録とビルド前検証で共有する、型ごとの不変な解析結果。
     /// </summary>
+    [Obsolete("It is an implementation detail of RegisterEventHub. EventHubMetadata becomes internal in 2.0.0.")]
     public sealed class EventHubMetadata
     {
         static readonly ConcurrentDictionary<Type, Lazy<EventHubMetadata>> Cache = new();

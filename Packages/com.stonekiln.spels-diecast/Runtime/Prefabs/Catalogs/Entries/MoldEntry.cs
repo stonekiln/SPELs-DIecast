@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace DIecast.Prefabs.Catalogs.Entries
 {
+    [Obsolete("Read ai/index.json (AI output) instead. MoldEntry becomes internal in 2.0.0.")]
     [Serializable]
     public sealed class MoldEntry
     {
@@ -14,6 +15,7 @@ namespace DIecast.Prefabs.Catalogs.Entries
         public MoldEntry(string path, MoldMetadata prefab) { this.path = path; this.prefab = prefab; }
     }
 
+    [Obsolete("Read ai/index.json (AI output) instead. MoldDependency becomes internal in 2.0.0.")]
     [Serializable]
     public sealed class MoldDependency
     {

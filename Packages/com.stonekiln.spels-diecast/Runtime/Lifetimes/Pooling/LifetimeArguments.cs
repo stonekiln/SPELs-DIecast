@@ -6,6 +6,7 @@ using DIecast.Scopes.Messages;
 namespace DIecast.Lifetimes.Pooling
 {
     /// <summary>コンテナを構築し直さず、ファクトリー引数だけを差し替える。</summary>
+    [Obsolete("Pass arguments to a Factory, or to DIecast.Testing.ComponentTestHost.Begin in tests. LifetimeArguments becomes internal in 2.0.0.")]
     public sealed class LifetimeArguments
     {
         readonly Dictionary<Type, IArgument> arguments = new();

@@ -1,3 +1,4 @@
+#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を、中身として使う。
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine.SceneManagement;
