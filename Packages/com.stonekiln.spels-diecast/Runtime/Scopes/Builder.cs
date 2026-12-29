@@ -36,6 +36,10 @@ namespace DIecast.Scopes
     {
         IContainerBuilder Builder { get; init; }
         MoldMetadata Metadata { get; init; }
+        // 手で登録した部品の番号。先頭の 64 個は割り当てなしで覚える。
+        ulong registeredByHand;
+        bool[] registeredByHandRest;
+        bool isAutoRequested;
         public ComponentRegister(IContainerBuilder builder, MoldMetadata metadata)
         {
             Builder = builder;
@@ -55,11 +59,44 @@ namespace DIecast.Scopes
                 if (components[index] is T match)
                 {
                     target = match;
+                    MarkRegisteredByHand(index);
                     break;
                 }
             }
             if (!target) throw new InvalidOperationException(SpelsMessage.Format(25, typeof(T).Name + " is not in the baked component list."));
             return Builder.RegisterComponent(target);
         }
+
+        internal void RequestAutoRegistration() => isAutoRequested = true;
+
+        // Register の後に呼ぶ。手で登録した部品を除けるように、呼ばれた順に依らず最後にまとめて登録する。
+        internal void AddAutoRegistrations()
+        {
+            if (!isAutoRequested) return;
+            int[] indices = Metadata.AutoComponentArray;
+            MonoBehaviour[] components = Metadata.ComponentArray;
+            List<MonoBehaviour> targets = null;
+            foreach (int index in indices)
+            {
+                MonoBehaviour component = components[index];
+                if (!component || IsRegisteredByHand(index)) continue;
+                Builder.RegisterInstance((object)component, component.GetType());
+                (targets ??= new(indices.Length)).Add(component);
+            }
+            // RegisterComponent と同じく、構築の直後に [Inject] を1回だけ行う。
+            if (targets != null) Builder.RegisterBuildCallback(container =>
+            {
+                foreach (MonoBehaviour target in targets) container.Inject(target);
+            });
+        }
+
+        void MarkRegisteredByHand(int index)
+        {
+            if (index < 64) registeredByHand |= 1UL << index;
+            else (registeredByHandRest ??= new bool[Metadata.ComponentArray.Length])[index] = true;
+        }
+
+        bool IsRegisteredByHand(int index)
+            => index < 64 ? (registeredByHand & (1UL << index)) != 0 : registeredByHandRest != null && registeredByHandRest[index];
     }
 }

@@ -2,6 +2,63 @@
 
 正式版（1.0.0 以降）の変更履歴です。正式版前の変更は [0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。
 
+## 1.4.0
+
+**再生成が必要です（保存形式が 5 から 6 に変わりました）。** 対象のシーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンと、変わった Prefab をコミットしてください。コードの修正は要りません（非推奨の型を使っている場合は、警告が出ます）。
+
+**Mold を書きやすくし、Mold のルートをスコープにする指定を足した版です。**
+
+**変わる挙動**
+
+- `Register` を上書きしていないスコープ型（`base.Register` を呼んだ場合を含む）は、ライフサイクル・Factory・Input System の受け口を持つ部品を、その型で自動登録する。これまで解決できなかった部品が解決できるようになり、親スコープに同じ型の登録があるときは、そのスコープの部品が優先される。自動登録した部品には、VContainer の `[Inject]` も適用される。同じ型が 2 つ以上ある部品は登録しない（**Validate Molds** が `SPELS0119` で知らせる）。
+- `Factory`（プールしない）で作った個体は、生成元の表示親（`Spawn` する部品の GameObject）が破棄されると、使用を終えて片付ける。これまではスコープが残っていた。
+
+**追加**
+
+- **ルートをスコープにする指定。** `MoldMetadata` の Inspector の **Use root as scope** を on にした Mold は、生成した個体のルートにスコープを付ける（スコープ用の GameObject を別に作らない）。既定は off で、off の Mold の形は変わらない。まとめて on にするメニュー **SPELs-DIecast > Use the root as the scope in all Molds** がある。on にした場合の違いは [Authoring.md](Documentation~/ja/Authoring.md)。
+- **部品の自動登録**（上の「変わる挙動」）。
+- `PooledFactory` の `ActiveCount`・`IdleCount`・`EndAll()`・`Prewarm(count)`。
+- **コードから Mold を作る・直す** `DIecast.Editor.MoldAuthoring`（`Create`・`Edit`・`Plan`・`SetReference`）と、メニュー **Assets > Create > SPELs-DIecast > Mold**。
+- **Lifetime のスクリプトの生成**（`MoldAuthoring.GenerateScripts`）。置き場所と名前空間の既定は Project Settings で指定する。
+- **Mold catalog ウィンドウを管理画面にした。** 一覧、作成、検査、スクリプトの生成、登録のしかた（自動か手書きか）の表示と、Play 中のスコープの木・プールの表。
+- `LifetimeStatistics.Describe()`・`DescribeJson()`（実行中の状態の文字列出力）。
+- **テストの補助** `DIecast.Testing`（`MoldTestHost`・`SpawnedMold`・`EventRecorder<T>`）。PlayMode のテストで使う。
+- AI エージェント向けの指示ファイルへの Mold の一覧の書き込み（設定の **Context file**。`<!-- spels:begin -->` と `<!-- spels:end -->` の間だけを書き換える）。
+- サンプル **Shooting**。
+- エラー ID を追加（`SPELS0116`〜`0124`）。
+
+**非推奨**
+
+- `LifetimePool` と `LifetimePoolStorage<T>`。2.0.0 で公開をやめる。数は `PooledFactory` の `ActiveCount`・`IdleCount`、Mold 以外のプールは `UnityEngine.Pool.ObjectPool<T>` を使う。
+
+**確認の範囲。** Windows 11 の PC 1 台で確認した。
+
+確認できたこと:
+
+- Unity 6000.3.5f2 と 6000.4.9f1 で、EditMode のテスト（463 件）と PlayMode のテスト（80 件成功、2 件は Ignore）。
+- AetherAlmachina の複製にこの版を参照させ、コンパイル、`Debug` シーンの再生成、**Validate Molds**（誤り 0）、EditMode のテスト、`Debug` シーンの Play（300 フレーム、警告とエラーなし）。
+- 同じ複製の IL2CPP の Player で、`Debug` シーンがビルドでき、起動して手札まで生成されること（Unity 6000.3.5f2）。
+- 同じ複製のすべての Mold で **Use root as scope** を on にした Play（エディター）。手札の兄弟の番号は変わらず、表示親の末尾に `[SPELs-DIecast] Spawn Holder` が 1 つ増える。
+
+速度（回帰の測定 B5、1.3.0 との比較、IL2CPP の Release Player、Use root as scope は off）:
+
+合否は「不確定あり」で、閾値を満たした記録ではない。下の実ゲームの不確定と、診断 on の未判定を記録したうえで公開する（2026-12-29 決定）。
+
+- 診断（`EnableDiagnostics`）が off のはしご 12 条件は、すべて通過した（2 条件は取り直しで解消）。
+- **診断が off の実ゲームは不確定。** 1.3.0 に対する時間の比は、本式で 1.032 倍（95% 区間 1.003〜1.066）、取り直しで 1.013 倍（0.972〜1.049）だった。1% 前後遅くなっている可能性は否定できない。
+- **診断が on のときは、合否を判定できていない。** 対照（VContainer だけの条件）が 0.967 倍（取り直し 0.962 倍）で、許容の 0.97〜1.03 を外れたため。「遅くなった」と判定した条件はない。12 条件の点推定はすべて 1.00 未満（0.92〜0.99）だが、対照も同じ向きにずれたので、速くなったとは読まない。対照がずれる原因は分かっていない。
+
+確認・測定していないこと:
+
+- **Use root as scope** を on にしたときの速度と、IL2CPP の Player での動作。
+- 1.3.0 より前の版との速度の差。
+- 実ゲームは 1 本（AetherAlmachina の `Debug` シーン）だけ。保存形式 6 の生成物の影響と、実行時のコードの影響は分けていない。
+- はしごは、個数 100、3 段、部品 1 と 32 の条件だけで、部品の自動登録を通らない（`Register` を書き換えた条件のため）。
+- この版で足した API を使う経路の速度（項目ごとには測っていない）と、割り当て。
+- 管理ウィンドウのボタンを手で操作すること（表示だけ確認した）。
+- `DIecast.Testing` を PlayMode テスト用の asmdef から使うこと。
+- Windows 以外、Mono の Player、ほかの PC。Unity 6000.3.5f2 以外（6000.4.9f1 を含む）の Player のビルドと速度。
+
 ## 1.3.0
 
 **使用ごとの割当と入力の作り直しを減らし、Transform の親を移した対象の扱いを増やした版です。** 保存形式（5）は変わらず、再生成は要りません。利用者の作業はありません（非推奨の型を使っている場合は、警告が出ます）。

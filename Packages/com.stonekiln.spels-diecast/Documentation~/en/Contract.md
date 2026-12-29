@@ -71,6 +71,8 @@ public class ShotSpawner : MonoBehaviour, ILifetimeSpawner
 
 Put each class in its own file (Unity requires this to save a MonoBehaviour in a prefab).
 
+The example registers its component in `Register`. A scope type that does not write `Register` registers the components that have a lifecycle or a Factory automatically (except components whose type appears twice or more).
+
 ## Getting the instance
 
 With a `Func`, such as `Factory<Func<ShotOrder, Shot>>`, `Spawn` returns the component. All seven steps have finished when it returns. If the use ends while it is starting, `Spawn` throws.

@@ -1,3 +1,4 @@
+#pragma warning disable 0618 // LifetimePool と LifetimePoolStorage は 2.0.0 で internal にする予告つき。内部と契約の試験では使う。
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Pooling;
 using DIecast.Lifetimes.Profiling;
@@ -42,9 +43,23 @@ namespace DIecast.Prefabs
             {
                 if (!parent || maxRetained <= 0) throw new InvalidOperationException(SpelsMessage.Format(15, "A pool needs a live owner Lifetime and a retained count of 1 or more."));
                 LifetimePool pool = spawnerTransform.gameObject.AddComponent<LifetimePool>();
-                pool.Configure(parent, prefab.name, arguments => CreateScope(scopeType, prefab, arguments, pool), maxRetained);
+                // 従来の形のプールは、表示親と一緒に消える LifetimePool が個体を破棄するので、見張りは要らない。
+                SpawnHolder poolHolder = null;
+                if (prefab.RootIsScope)
+                {
+                    poolHolder = SpawnHolder.CreateUnder(spawnerTransform, parent);
+                    poolHolder.Watch(pool);
+                }
+                pool.Configure(parent, prefab.name, arguments => CreateScope(scopeType, prefab, arguments, pool, ref poolHolder), maxRetained);
                 // Spawn のマーカーは Rent の中にある。包みのラムダを挟むと、貸出から登録・使用開始までの呼び出しの段が1つ増える。
                 return pool.Rent;
+            }
+            SpawnHolder holder = null;
+            if (parent)
+            {
+                holder = prefab.RootIsScope
+                    ? SpawnHolder.CreateUnder(spawnerTransform, parent)
+                    : SpawnHolder.Attach(spawnerTransform.gameObject, parent);
             }
             return arguments =>
             {
@@ -52,7 +67,7 @@ namespace DIecast.Prefabs
                 {
                     if (!parent || !parent.AcceptsSpawning)
                         throw new InvalidOperationException(SpelsMessage.Format(14, "Cannot spawn because the owner Lifetime has already ended."));
-                    LifetimeObject scope = CreateScope(scopeType, prefab, arguments, null);
+                    LifetimeObject scope = CreateScope(scopeType, prefab, arguments, null, ref holder);
                     try { scope.BeginUse(arguments); return scope.Container; }
                     catch { scope.DestroyForOwner(); throw; }
                 }
@@ -73,8 +88,10 @@ namespace DIecast.Prefabs
             return scopeType;
         }
         // CreateScope マーカーはこのメソッドの中にある。マーカーだけの包みメソッドを挟むと、スコープ構築中（登録時）の呼び出しの段が1つ増える。
-        LifetimeObject CreateScope(Type scopeType, MoldMetadata prefab, LifetimeArguments arguments, LifetimePool pool)
+        LifetimeObject CreateScope(Type scopeType, MoldMetadata prefab, LifetimeArguments arguments, LifetimePool pool, ref SpawnHolder holder)
         {
+            // Mold のルートがスコープになる形は別の手順で作る。従来の形の呼び出しの段は変えない。
+            if (prefab.RootIsScope) return CreateRootScope(scopeType, prefab, arguments, pool, ref holder);
             using (LifetimeMarkers.CreateScope.Auto())
             {
                 GameObject scopeObject = new(scopeType.Name);
@@ -101,6 +118,7 @@ namespace DIecast.Prefabs
                         scopeObject.SetActive(true);
                     }
                     scope.Prepare(parent, instance, parent ? parent.Catalog : null, arguments, pool, spawnerTransform);
+                    scope.SetSpawnHolder(holder);
                     scope.BuildPrepared();
                     return scope;
                 }
@@ -108,6 +126,42 @@ namespace DIecast.Prefabs
                 {
                     if (scope) scope.DestroyForOwner();
                     else UnityEngine.Object.Destroy(scopeObject);
+                    throw;
+                }
+            }
+        }
+        // Mold のルート自身にスコープを付ける。置き場（非 active）の下に作り、非 active のまま構築して表示親へ移すので、
+        // Mold の Awake は従来と同じく最初の表示で1回だけ走る。
+        LifetimeObject CreateRootScope(Type scopeType, MoldMetadata prefab, LifetimeArguments arguments, LifetimePool pool, ref SpawnHolder holder)
+        {
+            using (LifetimeMarkers.CreateScope.Auto())
+            {
+                if (!holder)
+                {
+                    if (!spawnerTransform)
+                        throw new InvalidOperationException(SpelsMessage.Format(117, prefab.name + ": Cannot spawn because the Transform of the spawner has been destroyed."));
+                    // 表示親の子をまとめて壊す処理は置き場も壊すので、作り直す。
+                    holder = SpawnHolder.CreateUnder(spawnerTransform, parent);
+                    if (pool) holder.Watch(pool);
+                }
+                MoldMetadata instance = UnityEngine.Object.Instantiate(prefab, holder.transform, false);
+                LifetimeObject scope = null;
+                try
+                {
+                    instance.gameObject.SetActive(false);
+                    scope = (LifetimeObject)instance.gameObject.AddComponent(scopeType);
+                    scope.AwakeBeforeBuild();
+                    scope.Prepare(parent, instance, parent ? parent.Catalog : null, arguments, pool, spawnerTransform);
+                    scope.SetSpawnHolder(holder);
+                    scope.BuildPrepared();
+                    // 表示親の子の番号を、従来の形と同じに保つ。置き場を末尾へ移せば、個体の番号は置き場が無いときと変わらない。
+                    holder.transform.SetAsLastSibling();
+                    return scope;
+                }
+                catch
+                {
+                    if (scope) scope.DestroyForOwner();
+                    else UnityEngine.Object.Destroy(instance.gameObject);
                     throw;
                 }
             }

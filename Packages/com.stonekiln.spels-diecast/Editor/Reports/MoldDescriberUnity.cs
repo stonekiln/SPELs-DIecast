@@ -77,7 +77,7 @@ namespace DIecast.Editor.Reports
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
             prefab.TryGetComponent(out MoldMetadata metadata);
             Type scopeType = metadata ? metadata.ScopeType : null;
-            return new JsonObject
+            var description = new JsonObject
             {
                 { "schemaVersion", SchemaVersion },
                 { "kind", "mold" },
@@ -92,6 +92,9 @@ namespace DIecast.Editor.Reports
                 { "events", metadata ? Events(metadata.Components) : new JsonArray() },
                 { "objects", MoldStateReader.ReadObjects(prefab) }
             };
+            // 既定の形の Mold では出さない。版を上げただけで、書き出し済みの説明が全部変わらないようにする。
+            if (metadata && metadata.RootIsScope) description["rootIsScope"] = true;
+            return description;
         }
 
         static JsonObject DescribeScene(string scenePath)

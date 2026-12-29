@@ -25,6 +25,10 @@ namespace DIecast.Editor
         const string AiEnabledKey = "ai.enabled";
         const string AiExportOnBakeKey = "ai.exportOnBake";
         const string AiOutputRootKey = "ai.outputRoot";
+        const string AiContextFileKey = "ai.contextFile";
+        const string ScriptFolderKey = "scripts.folder";
+        const string ScriptNamespaceKey = "scripts.namespace";
+        internal const string DefaultScriptFolder = "Assets/DIecastScripts";
 
         // 読んで検査した結果。取り込みごとに読まれるので、作り直すのはファイルの更新日時が変わったときだけにする。
         sealed class Values
@@ -34,6 +38,9 @@ namespace DIecast.Editor
             internal bool AiEnabled;
             internal bool AiExportOnBake;
             internal string AiOutputRoot;
+            internal string AiContextFile = string.Empty;
+            internal string ScriptFolder = DefaultScriptFolder;
+            internal string ScriptNamespace = string.Empty;
         }
 
         static Values cached;
@@ -53,6 +60,43 @@ namespace DIecast.Editor
 
         /// <summary>AI 向けの出力の置き場所（プロジェクトのルート起点）。指定が無ければ、カタログの隣の ai フォルダ。</summary>
         internal static string AiOutputRoot => Current.AiOutputRoot ?? Current.GeneratedRoot + "/ai";
+
+        /// <summary>生成するスクリプトの置き場所。"{name}" は Prefab の名前に置き換える。</summary>
+        internal static string ScriptFolder => Current.ScriptFolder;
+
+        /// <summary>生成するスクリプトの名前空間。空なら付けない。"{name}" は Prefab の名前に置き換える。</summary>
+        internal static string ScriptNamespace => Current.ScriptNamespace;
+
+        internal static void SaveScripts(string folder, string scriptNamespace) => Edit(document =>
+        {
+            string trimmedFolder = string.IsNullOrWhiteSpace(folder) ? DefaultScriptFolder : folder.Trim().Replace('\\', '/').TrimEnd('/');
+            SetOrReset(document, ScriptFolderKey, trimmedFolder, DefaultScriptFolder);
+            SetOrReset(document, ScriptNamespaceKey, scriptNamespace?.Trim() ?? string.Empty, string.Empty);
+        });
+
+        /// <summary>Mold の一覧を書き込む指示ファイル（プロジェクトのルート起点）。空なら書かない。</summary>
+        internal static string AiContextFile => Current.AiContextFile;
+
+        internal static void SaveAiContextFile(string raw)
+        {
+            string path = string.Empty;
+            if (!string.IsNullOrWhiteSpace(raw) && !TryNormalizeContextFile(raw, out path))
+                throw new ArgumentException(ContextFileError, nameof(raw));
+            Edit(document => SetOrReset(document, AiContextFileKey, path, string.Empty));
+        }
+
+        const string ContextFileError = "Specify a text file inside the project, relative to its root (for example: AGENTS.md). Files in folders managed by Unity or git cannot be used.";
+
+        // ".codex/AGENTS.md" のような場所もあるので、点で始まる名前は .git だけを断る。
+        static bool TryNormalizeContextFile(string raw, out string normalized)
+        {
+            normalized = (raw ?? string.Empty).Trim().Replace('\\', '/');
+            string[] segments = normalized.Split('/');
+            string[] reserved = { "Library", "Temp", "Obj", "Logs", "UserSettings", "ProjectSettings", "Packages", ".git" };
+            return !Path.IsPathRooted(normalized) && normalized.IndexOfAny(new[] { ':', '*', '?', '"', '<', '>', '|' }) < 0
+                && Array.TrueForAll(segments, segment => segment.Length != 0 && segment != "." && segment != "..")
+                && !Array.Exists(reserved, name => string.Equals(name, segments[0], StringComparison.OrdinalIgnoreCase));
+        }
 
         static Values Current
         {
@@ -216,6 +260,14 @@ namespace DIecast.Editor
             values.PrefabRoot = ReadPrefabRoot(document, ref values.GeneratedRoot);
             values.AiEnabled = Read(document, AiEnabledKey, false);
             values.AiExportOnBake = Read(document, AiExportOnBakeKey, false);
+            string contextFile = Read<string>(document, AiContextFileKey, null);
+            if (!string.IsNullOrWhiteSpace(contextFile))
+            {
+                if (TryNormalizeContextFile(contextFile, out string normalizedContextFile)) values.AiContextFile = normalizedContextFile;
+                else LogInvalid(AiContextFileKey, "no context file", ContextFileError);
+            }
+            values.ScriptFolder = Read(document, ScriptFolderKey, DefaultScriptFolder);
+            values.ScriptNamespace = Read(document, ScriptNamespaceKey, string.Empty);
             string output = Read<string>(document, AiOutputRootKey, null);
             if (!string.IsNullOrWhiteSpace(output) && !ProjectFolder.TryNormalizeOutput(output, out values.AiOutputRoot, out string error))
                 LogInvalid(AiOutputRootKey, "the ai folder next to the catalogs", error);

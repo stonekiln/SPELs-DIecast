@@ -47,7 +47,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a37fa24c605a4c759d82ae6b8d36937e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: DIecast.Runtime::DIecast.Prefabs.Molds.MoldMetadata
-  format: 5
+  format: 6
   components:
   - {fileID: 2003}
   - {fileID: 3003}
@@ -63,10 +63,12 @@ MonoBehaviour:
   - {fileID: 4003}
   subscribers: []
   releasables: []
+  autoComponents: 000000000100000002000000
   bindings: []
   scopeTypeName: 
   argumentSlots: []
   placedMolds: []
+  rootIsScope: 0
   editorComponents:
   - name: PreviewDemoIcon
     interfaces:

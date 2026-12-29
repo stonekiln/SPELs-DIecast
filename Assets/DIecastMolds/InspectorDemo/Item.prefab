@@ -57,7 +57,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a37fa24c605a4c759d82ae6b8d36937e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: DIecast.Runtime::DIecast.Prefabs.Molds.MoldMetadata
-  format: 5
+  format: 6
   components:
   - {fileID: 1003}
   spawners: []
@@ -67,6 +67,7 @@ MonoBehaviour:
   - {fileID: 1003}
   subscribers: []
   releasables: []
+  autoComponents: 00000000
   bindings: []
   scopeTypeName: DIecast.Tests.Fixtures.MoldInspector.MoldInspectorDemoScope, DIecast.Tests.Fixtures,
     Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -77,6 +78,7 @@ MonoBehaviour:
       rid: 1000
     assigned: 0
   placedMolds: []
+  rootIsScope: 0
   editorComponents:
   - name: MoldInspectorDemoView
     interfaces:

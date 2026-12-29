@@ -17,7 +17,7 @@ namespace DIecast.Editor.Inspectors
         static SettingsProvider Create() => new("Project/SPELs-DIecast", SettingsScope.Project)
         {
             label = "SPELs-DIecast",
-            keywords = new[] { "SPELs-DIecast", "DIecast", "Mold", "Prefab", "Generated", "AI", "Export" },
+            keywords = new[] { "SPELs-DIecast", "DIecast", "Mold", "Prefab", "Generated", "AI", "Export", "Script", "Namespace" },
             activateHandler = (_, _) => Load(),
             guiHandler = _ => Draw()
         };
@@ -78,6 +78,7 @@ namespace DIecast.Editor.Inspectors
             }
             if (failure != null) EditorGUILayout.HelpBox(failure, MessageType.Error);
             DrawAi();
+            DrawScripts();
             EditorGUILayout.HelpBox("After changing a folder, run SPELs-DIecast > Rebuild open scenes to rebuild the open scenes.", MessageType.Info);
         }
 
@@ -95,6 +96,7 @@ namespace DIecast.Editor.Inspectors
             {
                 exportOnBake = EditorGUILayout.Toggle("Export on every rebuild", exportOnBake);
                 outputRoot = editingAiOutputRoot = EditorGUILayout.DelayedTextField("Output folder", outputRoot);
+                DrawContextFile();
             }
             if (isEnabled == MoldSettings.AiEnabled && exportOnBake == MoldSettings.AiExportOnBake && outputRoot == MoldSettings.AiOutputRoot) return;
             try
@@ -105,6 +107,37 @@ namespace DIecast.Editor.Inspectors
             }
             catch (Exception exception) { failure = exception.Message; }
             editingAiOutputRoot = null;
+        }
+
+        static void DrawContextFile()
+        {
+            string path = EditorGUILayout.DelayedTextField(new GUIContent("Context file",
+                "For example AGENTS.md. Only the lines between <!-- spels:begin --> and <!-- spels:end --> are replaced with the list of Molds."),
+                MoldSettings.AiContextFile);
+            if (path == MoldSettings.AiContextFile) return;
+            try
+            {
+                MoldSettings.SaveAiContextFile(path);
+                failure = null;
+            }
+            catch (Exception exception) { failure = exception.Message; }
+        }
+
+        static void DrawScripts()
+        {
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Script generation", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Default folder and namespace of the scripts generated in the Mold catalog. {name} is replaced by the Prefab name. Default folder: "
+                + MoldSettings.DefaultScriptFolder, EditorStyles.wordWrappedMiniLabel);
+            string folder = EditorGUILayout.DelayedTextField("Script folder", MoldSettings.ScriptFolder);
+            string scriptNamespace = EditorGUILayout.DelayedTextField("Script namespace", MoldSettings.ScriptNamespace);
+            if (folder == MoldSettings.ScriptFolder && scriptNamespace == MoldSettings.ScriptNamespace) return;
+            try
+            {
+                MoldSettings.SaveScripts(folder, scriptNamespace);
+                failure = null;
+            }
+            catch (Exception exception) { failure = exception.Message; }
         }
 
         // 例外のまま IMGUI の外へ出すと、画面の描画が崩れて理由が読めないので、欄の下に出す。

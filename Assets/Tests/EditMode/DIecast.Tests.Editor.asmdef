@@ -4,6 +4,7 @@
     "references": [
         "DIecast.Runtime",
         "DIecast.Editor",
+        "DIecast.Testing",
         "DIecast.Tests.Fixtures",
         "VContainer",
         "UnityEngine.TestRunner",

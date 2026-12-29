@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using DIecast.Prefabs.Molds;
 using DIecast.Scopes;
 using DIecast.Scopes.Messages;
@@ -90,7 +91,23 @@ namespace DIecast.Editor.Reports
                     if (component is LifetimeObject)
                         findings.Add(new MoldFinding(FindingSeverity.Error, assetPath, Location(component), SpelsMessage.Format(72, assetPath + ": Do not place a LifetimeObject directly inside a Mold.")));
                 }
+                CheckDuplicatedComponents(metadata, root, assetPath);
                 CheckObjects(root, assetPath);
+            }
+
+            // 同じ型が2つ以上ある部品は自動登録しない。Register を書いていないスコープでは、解決できない理由が分かりにくいので知らせる。
+            void CheckDuplicatedComponents(MoldMetadata metadata, GameObject root, string assetPath)
+            {
+                Type scopeType = metadata ? metadata.ScopeType : null;
+                if (scopeType == null || !typeof(LifetimeObject).IsAssignableFrom(scopeType)) return;
+                if (!Inspectors.MoldCatalogModel.UsesDefaultRegister(scopeType)) return;
+                foreach (IGrouping<Type, MonoBehaviour> group in root.GetComponentsInChildren<MonoBehaviour>(true)
+                    .Where(component => component && MoldMetadata.IsAutoRegistrable(component)).GroupBy(component => component.GetType()))
+                {
+                    if (group.Count() < 2) continue;
+                    findings.Add(new MoldFinding(FindingSeverity.Info, assetPath, group.Key.Name, SpelsMessage.Format(119,
+                        assetPath + ": " + group.Count() + " components of " + group.Key.Name + " are not registered automatically, because the scope could not tell them apart.")));
+                }
             }
 
             internal void CheckScene(string scenePath)

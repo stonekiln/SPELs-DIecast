@@ -1,3 +1,4 @@
+#pragma warning disable 0618 // 予告つきの型（LifetimeOwnership、LifetimePool）は、2.0.0 まで中身として使う。
 using DIecast.Events;
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Lifecycle;
@@ -19,13 +20,13 @@ namespace DIecast.Scopes
     {
         enum ScopeKind { Spawned, SceneRoot, Placed }
 
-#pragma warning disable 0618 // 利用者向けには廃止予定だが、2.0.0 まで中身として使い、DI にも登録し続ける。
         readonly LifetimeOwnership ownership = new();
-#pragma warning restore 0618
         readonly List<LifetimeObject> children = new();
         readonly List<LifetimePool> pools = new();
         LifetimeObject parentOwner;
         LifetimePool poolOwner;
+        // 生成元の表示親を見張る部品。表示親が壊れたとき、この部品を手がかりに自分が作った個体を後始末する。
+        SpawnHolder spawnHolder;
         LifetimeArguments arguments;
         GameObject model;
         Transform modelParent;
@@ -37,6 +38,7 @@ namespace DIecast.Scopes
         bool closed;
         bool destroyScheduled;
         bool finalized;
+        bool awakened;
         bool isDestructionRecorded;
         LifecycleRunner lifecycle;
         // 使用ごとの情報を持たない元の resolver。使用のたびに作らず、スコープに1つだけ持つ。
@@ -46,12 +48,20 @@ namespace DIecast.Scopes
         internal bool IsInitialized => lifecycle?.State == LifecycleState.Active;
         internal bool IsUsable => !closed && Container != null && lifecycle != null;
         internal bool AcceptsSpawning => !closed && (lifecycle?.State == LifecycleState.Starting || lifecycle?.State == LifecycleState.Active);
+        internal bool IsFinalized => finalized;
+        internal GameObject Model => model;
 
         protected sealed override void Awake()
         {
             autoRun = false;
             base.Awake();
+            awakened = true;
         }
+
+        // ルートがスコープになる形では、部品の Awake を遅らせるため非 active のまま構築するので、Unity の Awake は構築より後になる。
+        // VContainer の Awake は診断 on のとき収集器の名前を決めるので、構築の前にここで1回呼ぶ。
+        // 後で Unity が呼ぶ2回目は、名前が決まっていれば何も変えない。
+        internal void AwakeBeforeBuild() => Awake();
 
         internal void Prepare(LifetimeObject parent, MoldMetadata metadata, PrefabCatalog catalog,
             LifetimeArguments arguments, LifetimePool pool, Transform displayParent, bool sceneRoot = false)
@@ -60,6 +70,9 @@ namespace DIecast.Scopes
             poolOwner = pool;
             modelParent = displayParent;
         }
+
+        // 生成元の見張りを覚える。構築の前に呼ぶ。
+        internal void SetSpawnHolder(SpawnHolder holder) => spawnHolder = holder;
 
         internal void PreparePlaced(LifetimeObject parent, MoldMetadata metadata, PrefabCatalog catalog, LifetimeArguments arguments)
             => PrepareCore(parent, metadata, catalog, arguments, ScopeKind.Placed);
@@ -108,22 +121,26 @@ namespace DIecast.Scopes
         }
 
         /// <summary>このスコープのサービスを登録する。コンテナを構築するときに、個体ごとに1回呼ばれる。</summary>
-        protected abstract void Install(ContainerInstaller installer);
-        /// <summary>このスコープの部品（Mold の中の MonoBehaviour）を登録する。コンテナを構築するときに、個体ごとに1回呼ばれる。</summary>
-        protected abstract void Register(ComponentRegister register);
+        protected virtual void Install(ContainerInstaller installer) { }
+        /// <summary>
+        /// このスコープの部品（Mold の中の MonoBehaviour）を登録する。コンテナを構築するときに、個体ごとに1回呼ばれる。
+        /// 上書きしなければ（または base を呼べば）、SPELs のライフサイクルや Factory を持つ部品を、その型で自動登録する。
+        /// 同じ型が2つ以上ある部品と、<see cref="ComponentRegister.ComponentInChild{T}"/> で登録した部品は、自動登録しない。
+        /// </summary>
+        protected virtual void Register(ComponentRegister register) => register.RequestAutoRegistration();
 
         protected sealed override void Configure(IContainerBuilder builder)
         {
             if (!prepared) throw new InvalidOperationException(SpelsMessage.Format(23, "The container cannot be built before the scope is prepared."));
             builder.RegisterEventHub<LifecycleEventHub>();
-#pragma warning disable 0618
             // 登録は1件のまま、型を2つにする（登録1件ごとに、診断 on の費用がかかる）。
             builder.RegisterInstance<LifetimeOwnership, IOwnershipTracker>(ownership);
-#pragma warning restore 0618
             arguments ??= LifetimeArguments.Create();
             arguments.Register(builder);
             Install(new(builder));
-            Register(new(builder, metadata));
+            ComponentRegister register = new(builder, metadata);
+            Register(register);
+            register.AddAutoRegistrations();
             builder.RegisterBuildCallback(BuildCallback);
         }
 
@@ -131,8 +148,8 @@ namespace DIecast.Scopes
         {
             if (!prepared) throw new InvalidOperationException(SpelsMessage.Format(23, "The container cannot be built before the scope is prepared."));
             if (model) model.transform.SetParent(modelParent, false);
-            // 配置した Mold の DI 上の親は、シーンの Transform の親とは独立している。
-            if (scopeKind != ScopeKind.Placed && Parent) transform.SetParent(Parent.transform, false);
+            // 配置した Mold の DI 上の親は、シーンの Transform の親とは独立している。ルートがスコープになる個体も、表示親の下に置く。
+            if (scopeKind != ScopeKind.Placed && Parent && model != gameObject) transform.SetParent(Parent.transform, false);
             parentOwner = Parent as LifetimeObject;
             parentOwner?.children.Add(this);
             foreach (MonoBehaviour component in metadata.SpawnerArray)
@@ -192,6 +209,13 @@ namespace DIecast.Scopes
 
         internal void UntrackPool(LifetimePool pool) => pools.Remove(pool);
 
+        // PooledFactory.EndAll から呼ぶ。先に壊された個体は、返せないので後始末する。
+        internal void EndByFactory()
+        {
+            if (!this) DestroyForOwner();
+            else lifecycle?.EndForOwner();
+        }
+
         void ReturnToPool()
         {
             if (!poolOwner || !poolOwner.Return(this)) DestroyForOwner();
@@ -205,8 +229,13 @@ namespace DIecast.Scopes
             // 子の終了で children から外れるため、配列に写してから回す。
             foreach (LifetimeObject child in children.ToArray())
             {
-                if (!child || child.closed) continue;
-                try { child.lifecycle?.EndForOwner(); }
+                if (child is null || child.closed) continue;
+                try
+                {
+                    // 一度も active にならないまま壊された子には OnDestroy が届かないので、ここで後始末する。
+                    if (!child) child.DestroyForOwner();
+                    else child.lifecycle?.EndForOwner();
+                }
                 catch (Exception exception) { (failures ??= new()).Add(exception); }
             }
             if (failures != null) throw new AggregateException(failures);
@@ -218,7 +247,12 @@ namespace DIecast.Scopes
             closed = true;
             List<Exception> failures = null;
             try { lifecycle?.Dispose(); }
-            catch (Exception exception) { (failures ??= new()).Add(exception); }
+            catch (Exception exception)
+            {
+                if (this) (failures ??= new()).Add(exception);
+                // 先に壊されたオブジェクトでは、部品の Release が Unity のオブジェクトに触れて失敗しうる。残りの後始末を続ける。
+                else Debug.LogWarning(SpelsMessage.Format(116, GetType().Name + ": Cleanup of an instance whose GameObject had already been destroyed failed. " + exception));
+            }
             foreach (LifetimePool pool in pools.ToArray())
             {
                 if (!pool) continue;
@@ -228,7 +262,8 @@ namespace DIecast.Scopes
             pools.Clear();
             foreach (LifetimeObject child in children.ToArray())
             {
-                if (!child) continue;
+                // 壊された GameObject は == null になるが、管理側の後始末が済んでいなければ、ここで行う。
+                if (child is null) continue;
                 try { child.DestroyForOwner(); }
                 catch (Exception exception) { (failures ??= new()).Add(exception); }
             }
@@ -245,11 +280,11 @@ namespace DIecast.Scopes
             try { CloseOwned(); }
             finally
             {
-                try { DisposeCore(); }
+                try { DisposeContainer(); }
                 finally
                 {
                     try { DisposeOwnership(); }
-                    finally { Destroy(gameObject); }
+                    finally { DestroyObject(); }
                 }
             }
         }
@@ -258,13 +293,54 @@ namespace DIecast.Scopes
         {
             if (destroyScheduled) return;
             destroyScheduled = true;
+            // コンテナの解放は OnDestroy が行うが、一度も active にならなかった個体には届かないので、ここで解放する。
+            bool isUnreachable = !this || !didAwake;
             try { CloseOwned(); }
             finally
             {
-                try { DisposeOwnership(); }
-                finally { Destroy(gameObject); }
+                try
+                {
+                    if (isUnreachable)
+                    {
+                        finalized = true;
+                        DisposeContainer();
+                    }
+                }
+                finally
+                {
+                    try { DisposeOwnership(); }
+                    finally { DestroyObject(); }
+                }
             }
         }
+
+        // 収集器の名前は Awake で決まるので、Awake 前の失敗では VContainer の DisposeCore を呼ばず、コンテナだけを解放する。
+        void DisposeContainer()
+        {
+            if (awakened) DisposeCore();
+            else Container?.Dispose();
+        }
+
+        void DestroyObject()
+        {
+            if (this) Destroy(gameObject);
+        }
+
+        // 表示親が壊れるとき、見張りから呼ぶ。自分が作り、まだその表示親の下にある個体だけを後始末する。
+        internal void CloseSpawnedBy(SpawnHolder holder)
+        {
+            if (closed) return;
+            List<Exception> failures = null;
+            foreach (LifetimeObject child in children.ToArray())
+            {
+                if (child is null || !ReferenceEquals(child.spawnHolder, holder) || !child.IsUnderDisplayParent()) continue;
+                try { child.DestroyForOwner(); }
+                catch (Exception exception) { (failures ??= new()).Add(exception); }
+            }
+            if (failures != null) throw new AggregateException(failures);
+        }
+
+        bool IsUnderDisplayParent() => !this || !model || model.transform.parent == modelParent;
 
         // 預かった対象の破棄に失敗しても、親とプールへの通知は必ず届ける。
         void DisposeOwnership()

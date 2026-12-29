@@ -13,7 +13,7 @@ namespace DIecast.Events
     /// 入力用の Mold に付ける部品。Action 資産と Map の優先順位を Inspector で設定し、<see cref="InputMapLeases"/> を持つ。
     /// 設定を Mold の部品に置くので、シーンに置いた Mold でも、Factory で生成する Mold でも同じように使える。
     /// </summary>
-    public sealed class InputSystemHost : MonoBehaviour
+    public sealed class InputSystemHost : MonoBehaviour, IAutoRegisteredComponent
     {
         [SerializeField] InputActionAsset actions;
         [SerializeField] InputMapPriority priority;

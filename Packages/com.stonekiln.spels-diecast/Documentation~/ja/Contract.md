@@ -71,6 +71,8 @@ public class ShotSpawner : MonoBehaviour, ILifetimeSpawner
 
 1 つのクラスを 1 ファイルにしてください（MonoBehaviour を Prefab に保存するための、Unity の制約です）。
 
+上の例は `Register` で部品を登録しています。`Register` を書かないスコープ型は、ライフサイクルや Factory を持つ部品を自動で登録します（同じ型が 2 つ以上ある部品を除く）。
+
 ## 個体を受け取る
 
 `Factory<Func<ShotOrder, Shot>>` のように `Func` にすると、`Spawn` の戻り値で部品を受け取れます。戻ったときには、上の 7 まで終わっています。開始の途中で使用が終わった場合、`Spawn` は例外になります。
@@ -92,7 +94,7 @@ public class ShotSpawner : MonoBehaviour, ILifetimeSpawner
 | 別の親へ移した対象を預ける | 注入した `IOwnershipTracker` の `Track(target, lifetime, visibility)`（[Lifecycle.md](Lifecycle.md)） |
 | Mold を作る側になる | `ILifetimeSpawner` の `void SpawnConfigure(SpawnerBuilder builder)` と、フィールドの `[Mold("パス")]` |
 | Factory を受け取る | `builder.Register().Inject(out factory)`、プールは `Inject(out pooled, maxRetained: n)` |
-| スコープを定義する | `LifetimeObject` の `Install(ContainerInstaller installer)` と `Register(ComponentRegister register)` |
+| スコープを定義する | `LifetimeObject` の `Install(ContainerInstaller installer)` と `Register(ComponentRegister register)`（どちらも省略できる） |
 | 引数の型を決める | スコープ型に `[MoldArgument(typeof(T))]` |
 
 `Factory` と `PooledFactory` の型引数は、引数 0〜3 個の `Action` か `Func` です。引数の型は、1 つの Factory の中で重複できません。

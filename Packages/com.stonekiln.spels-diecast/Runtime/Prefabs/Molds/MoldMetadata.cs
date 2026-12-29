@@ -40,7 +40,7 @@ namespace DIecast.Prefabs.Molds
     [DisallowMultipleComponent]
     public sealed class MoldMetadata : MonoBehaviour
     {
-        const int CurrentFormat = 5;
+        const int CurrentFormat = 6;
         [SerializeField, HideInInspector] int format;
         [SerializeField, HideInInspector] MonoBehaviour[] components = Array.Empty<MonoBehaviour>();
         [SerializeField, HideInInspector] MonoBehaviour[] spawners = Array.Empty<MonoBehaviour>();
@@ -48,10 +48,15 @@ namespace DIecast.Prefabs.Molds
         [SerializeField, HideInInspector] MonoBehaviour[] views = Array.Empty<MonoBehaviour>();
         [SerializeField, HideInInspector] MonoBehaviour[] subscribers = Array.Empty<MonoBehaviour>();
         [SerializeField, HideInInspector] MonoBehaviour[] releasables = Array.Empty<MonoBehaviour>();
+        // 自動登録の対象の、components の中の番号。
+        [SerializeField, HideInInspector] int[] autoComponents = Array.Empty<int>();
         [SerializeField, HideInInspector] FactoryBinding[] bindings = Array.Empty<FactoryBinding>();
         [SerializeField, HideInInspector] string scopeTypeName = string.Empty;
         [SerializeField, HideInInspector] MoldArgumentSlot[] argumentSlots = Array.Empty<MoldArgumentSlot>();
         [SerializeField, HideInInspector] MoldPlacement[] placedMolds = Array.Empty<MoldPlacement>();
+        // true の Mold は、生成した個体もルートにスコープを付ける（配置した Mold と同じ形）。既定は、スコープ用の GameObject を別に作る従来の形。
+        // Bake はこの値を変えない。
+        [SerializeField, HideInInspector] bool rootIsScope;
         LifecycleParticipants participants;
         // Type.GetType は文字列の解決で割り当てるので、型名が変わらない間は解決結果を持つ。Inspector で型名を変えたときは名前の比較で解決し直す。
         [NonSerialized] Type resolvedScopeType;
@@ -69,7 +74,9 @@ namespace DIecast.Prefabs.Molds
         // パッケージ内の使用ごとの経路は、窓を介さず配列を直接読む（列挙子の割り当てと間接呼び出しを増やさない）。
         internal MonoBehaviour[] ComponentArray => components;
         internal MonoBehaviour[] SpawnerArray => spawners;
+        internal int[] AutoComponentArray => autoComponents;
         public bool IsBaked => format == CurrentFormat;
+        internal bool RootIsScope => rootIsScope;
         internal string ScopeTypeName => scopeTypeName;
         internal Type ScopeType
         {
@@ -135,6 +142,7 @@ namespace DIecast.Prefabs.Molds
             views = targets.Where(c => c is IViewUpdatable || c is IViewBindable).ToArray();
             subscribers = targets.Where(c => c is IUsageSubscriber).ToArray();
             releasables = targets.Where(c => c is IReleasable).ToArray();
+            autoComponents = AutoRegistrable(targets);
             bindings = factoryBindings;
             viewInputs = previewInputs;
             placedMolds = placements ?? Array.Empty<MoldPlacement>();
@@ -142,10 +150,28 @@ namespace DIecast.Prefabs.Molds
             participants = null;
         }
 
+        // テストの補助が、部品を持たない親スコープを作るためのデータ。
+        internal void InitializeEmpty() => format = CurrentFormat;
+
+        internal static bool IsAutoRegistrable(MonoBehaviour component)
+            => component is IInjectable or IViewUpdatable or IViewBindable or IUsageSubscriber or IReleasable or ILifetimeSpawner
+                or IAutoRegisteredComponent;
+
+        // 同じ型が2つ以上ある部品は、どれを解決するか決められないので、自動登録しない。
+        static int[] AutoRegistrable(MonoBehaviour[] targets)
+        {
+            HashSet<Type> duplicated = new(targets.Where(IsAutoRegistrable).GroupBy(component => component.GetType())
+                .Where(group => group.Count() > 1).Select(group => group.Key));
+            return Enumerable.Range(0, targets.Length)
+                .Where(index => IsAutoRegistrable(targets[index]) && !duplicated.Contains(targets[index].GetType())).ToArray();
+        }
+
         internal void EditorSetArgumentSlots(MoldArgumentSlot[] slots) => argumentSlots = slots;
 
         // 型の検証は Baker が行う。ここでは名前だけを保存し、Inspector・テストが同じ入口を使えるようにする。
         internal void EditorSetScopeType(Type scope) => scopeTypeName = scope?.AssemblyQualifiedName ?? string.Empty;
+
+        internal void EditorSetRootIsScope(bool value) => rootIsScope = value;
 
         [Serializable]
         public sealed class ComponentInfo

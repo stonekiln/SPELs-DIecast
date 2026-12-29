@@ -16,7 +16,7 @@ builder.Register().Inject(out shots, maxRetained: 32);
 Shot shot = shots.Spawn(order);
 ```
 
-- プールは、スポナーの GameObject に自動で付く `LifetimePool` が持ち、親スコープが管理します。シーンに手で置く必要はありません。`ActiveCount` と `InactiveCount` で個体の数を確認できます。
+- プールは、スポナーの GameObject に自動で付く `LifetimePool` が持ち、親スコープが管理します。シーンに手で置く必要はありません。個体の数は `PooledFactory` の `ActiveCount`（貸出中）と `IdleCount`（待機中）で確認できます。
 - プールは、`Inject` した束縛ごとに別です。別の束縛どうしで、個体や親のコンテナは混ざりません。
 - 待機中の個体があれば再使用し、なければ Prefab から個体と DI コンテナを作ります。
 - `maxRetained` は待機しておく数の上限で、同時に貸し出せる数の上限ではありません。超えた返却は破棄します。
@@ -35,6 +35,11 @@ Shot shot = shots.Spawn(order);
 `EndRequest` は「使用を終える」要求です。返却か破棄かは、生成した側の型で決まります。個体は、どちらで作られたかを知る必要がありません。`DestroyRequest` は、必ず破棄します。
 
 固定のサービスの内部の状態、ゲームの状態、登録していない購読は、自動では戻りません。`IReleasable` か `Injected` の処理で戻してください。返却後の参照は使わないでください。同じ個体が、別の使用に貸し出されます。
+
+## まとめて終える・先に作る
+
+- `shots.EndAll()` は、呼んだ時点で貸し出し中の個体の使用をまとめて終えます（個体はプールへ戻ります）。終える途中で新しく貸し出した個体は対象にしません。
+- `shots.Prewarm(count)` は、貸し出し中と待機の合計が `count` になるまで、待機個体を先に作ります。作るのはコンテナの構築までで、`Injection`・`Subscribe`・表示と `Awake` は最初に使うときです。引数はまだ無いので、構築時の `[Inject]` には既定値が渡ります。親の使用開始の後に呼び、`count` は `maxRetained` 以下にします（超えると `SPELS0118`）。
 
 ## 親がプール対象のときの子
 
