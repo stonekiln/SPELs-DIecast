@@ -64,7 +64,7 @@ namespace DIecast.Editor.Processing
         internal static XDocument CreateDocument(IEnumerable<Type> hubTypes, IEnumerable<Type> scopeTypes = null)
         {
             // Hubを使わずRegisterEventだけで登録するEventPortも保持する。
-            HashSet<Type> preservedTypes = new() { typeof(EventPort<>), typeof(EventHubAttribute) };
+            HashSet<Type> preservedTypes = new() { typeof(EventPort<>), typeof(IEventSource<>), typeof(EventHubAttribute) };
             // スコープ型は MoldMetadata に型名の文字列で保存し、実行時に AddComponent するだけで、コードからは参照されない。
             // 型の参照を持つ Register<TScope> を廃止したので、IL2CPP のストリッピングで消えないよう保持する。
             if (scopeTypes != null) preservedTypes.UnionWith(scopeTypes);

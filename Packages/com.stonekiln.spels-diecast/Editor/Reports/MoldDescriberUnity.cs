@@ -192,7 +192,8 @@ namespace DIecast.Editor.Reports
             return new JsonArray(names);
         }
 
-        static bool IsPort(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(EventPort<>);
+        static bool IsPort(Type type) => type.IsGenericType
+            && (type.GetGenericTypeDefinition() == typeof(EventPort<>) || type.GetGenericTypeDefinition() == typeof(IEventSource<>));
 
         static string LogicalPath(string assetPath)
         {
