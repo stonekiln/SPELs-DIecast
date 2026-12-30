@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 予告つきの型（LifetimeOwnership、LifetimePool）は、2.0.0 まで中身として使う。
 using DIecast.Events;
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Lifecycle;
@@ -43,8 +42,7 @@ namespace DIecast.Scopes
         LifecycleRunner lifecycle;
         // 使用ごとの情報を持たない元の resolver。使用のたびに作らず、スコープに1つだけ持つ。
         InjectableResolver containerResolver;
-        [Obsolete("ChildObjects becomes internal in 2.0.0. Keep your own references to the objects you track.")]
-        public IReadOnlyList<GameObject> ChildObjects => ownership.Objects;
+        internal IReadOnlyList<GameObject> ChildObjects => ownership.Objects;
         internal bool IsInitialized => lifecycle?.State == LifecycleState.Active;
         internal bool IsUsable => !closed && Container != null && lifecycle != null;
         internal bool AcceptsSpawning => !closed && (lifecycle?.State == LifecycleState.Starting || lifecycle?.State == LifecycleState.Active);
@@ -58,7 +56,7 @@ namespace DIecast.Scopes
             awakened = true;
         }
 
-        // ルートがスコープになる形では、部品の Awake を遅らせるため非 active のまま構築するので、Unity の Awake は構築より後になる。
+        // 生成した個体は、部品の Awake を遅らせるため非 active のまま構築するので、Unity の Awake は構築より後になる。
         // VContainer の Awake は診断 on のとき収集器の名前を決めるので、構築の前にここで1回呼ぶ。
         // 後で Unity が呼ぶ2回目は、名前が決まっていれば何も変えない。
         internal void AwakeBeforeBuild() => Awake();
@@ -133,8 +131,7 @@ namespace DIecast.Scopes
         {
             if (!prepared) throw new InvalidOperationException(SpelsMessage.Format(23, "The container cannot be built before the scope is prepared."));
             builder.RegisterEventHub<LifecycleEventHub>();
-            // 登録は1件のまま、型を2つにする（登録1件ごとに、診断 on の費用がかかる）。
-            builder.RegisterInstance<LifetimeOwnership, IOwnershipTracker>(ownership);
+            builder.RegisterInstance<IOwnershipTracker>(ownership);
             arguments ??= LifetimeArguments.Create();
             arguments.Register(builder);
             Install(new(builder));
@@ -147,9 +144,8 @@ namespace DIecast.Scopes
         void BuildCallback(IObjectResolver container)
         {
             if (!prepared) throw new InvalidOperationException(SpelsMessage.Format(23, "The container cannot be built before the scope is prepared."));
+            // 生成した個体は表示親の下に置く。DI 上の親は Transform の親とは独立している（配置した Mold も同じ）。
             if (model) model.transform.SetParent(modelParent, false);
-            // 配置した Mold の DI 上の親は、シーンの Transform の親とは独立している。ルートがスコープになる個体も、表示親の下に置く。
-            if (scopeKind != ScopeKind.Placed && Parent && model != gameObject) transform.SetParent(Parent.transform, false);
             parentOwner = Parent as LifetimeObject;
             parentOwner?.children.Add(this);
             foreach (MonoBehaviour component in metadata.SpawnerArray)

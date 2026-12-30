@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を試験する。
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Pooling;
 using DIecast.Prefabs;
@@ -19,8 +18,7 @@ using VContainer.Unity;
 
 namespace DIecast.Editor
 {
-    // Mold のルートがスコープになる形（J3）と、表示親が先に壊れるときの後始末（J-R5）。
-    // 従来の形は、同じ手順で流して、表示親の見張りが今の振る舞いを壊していないことを確かめる。
+    // 生成した個体はルートがスコープになる。その形（J3・J4）と、表示親が先に壊れるときの後始末（J-R5）。
     [Category("UnityEditor")]
     public class RootScopeUnityTests
     {
@@ -31,7 +29,7 @@ namespace DIecast.Editor
         {
             yield return new EnterPlayMode();
             Probe.Reset();
-            World world = BuildWorld(rootIsScope: true, displayActive: true);
+            World world = BuildWorld(displayActive: true);
             RootView first = world.Spawner.Plain.Spawn();
             Assert.That(Probe.Record, Is.EqualTo(new[] { "inject", "subscribe", "awake", "enable" }));
             RootView second = world.Spawner.Plain.Spawn();
@@ -53,12 +51,12 @@ namespace DIecast.Editor
         }
 
         [UnityTest]
-        public IEnumerator DestroyingTheDisplayParentReleasesEverything([Values(false, true)] bool rootIsScope, [Values(false, true)] bool diagnostics)
+        public IEnumerator DestroyingTheDisplayParentReleasesEverything([Values(false, true)] bool diagnostics)
         {
             yield return new EnterPlayMode();
             Probe.Reset();
             if (diagnostics) EnableDiagnostics();
-            World world = BuildWorld(rootIsScope, displayActive: true);
+            World world = BuildWorld(displayActive: true);
             int collectors = Collectors();
             world.Spawner.Plain.Spawn();
             world.Spawner.Pooled.Spawn();
@@ -70,15 +68,14 @@ namespace DIecast.Editor
             AssertAllReleased(world, spawned: 3, collectors);
         }
 
-        // 一度も active にならない表示親には OnDestroy が届かない。ルートがスコープになる形は置き場が知らせ、
-        // 従来の形は DI の親の終了で回収する（今と同じ）。
+        // 一度も active にならない表示親には OnDestroy が届かないので、置き場が知らせる。
         [UnityTest]
-        public IEnumerator DestroyingANeverActiveDisplayParentReleasesEverything([Values(false, true)] bool rootIsScope, [Values(false, true)] bool diagnostics)
+        public IEnumerator DestroyingANeverActiveDisplayParentReleasesEverything([Values(false, true)] bool diagnostics)
         {
             yield return new EnterPlayMode();
             Probe.Reset();
             if (diagnostics) EnableDiagnostics();
-            World world = BuildWorld(rootIsScope, displayActive: false);
+            World world = BuildWorld(displayActive: false);
             int collectors = Collectors();
             world.Spawner.Plain.Spawn();
             world.Spawner.Pooled.Spawn();
@@ -86,12 +83,6 @@ namespace DIecast.Editor
             UnityEngine.Object.Destroy(world.Display);
             yield return null;
             yield return null;
-            if (!rootIsScope)
-            {
-                EndOwner(world);
-                yield return null;
-                yield return null;
-            }
             AssertAllReleased(world, spawned: 3, collectors);
         }
 
@@ -101,7 +92,7 @@ namespace DIecast.Editor
             yield return new EnterPlayMode();
             Probe.Reset();
             Probe.TouchInRelease = true;
-            World world = BuildWorld(rootIsScope: true, displayActive);
+            World world = BuildWorld(displayActive);
             world.Spawner.Plain.Spawn();
             world.Spawner.Pooled.Spawn();
             UnityEngine.Object.Destroy(world.Display);
@@ -115,7 +106,7 @@ namespace DIecast.Editor
         {
             yield return new EnterPlayMode();
             Probe.Reset();
-            World world = BuildWorld(rootIsScope: true, displayActive);
+            World world = BuildWorld(displayActive);
             RootView plain = world.Spawner.Plain.Spawn();
             RootView pooled = world.Spawner.Pooled.Spawn();
             RootView idle = world.Spawner.Pooled.Spawn();
@@ -134,7 +125,7 @@ namespace DIecast.Editor
         {
             yield return new EnterPlayMode();
             Probe.Reset();
-            World world = BuildWorld(rootIsScope: true, displayActive: false);
+            World world = BuildWorld(displayActive: false);
             RootView view = pooled ? world.Spawner.Pooled.Spawn() : world.Spawner.Plain.Spawn();
             UnityEngine.Object.Destroy(view.gameObject);
             yield return null;
@@ -149,7 +140,7 @@ namespace DIecast.Editor
         {
             yield return new EnterPlayMode();
             Probe.Reset();
-            World world = BuildWorld(rootIsScope: true, displayActive: true);
+            World world = BuildWorld(displayActive: true);
             RootView view = pooled ? world.Spawner.Pooled.Spawn() : world.Spawner.Plain.Spawn();
             UnityEngine.Object.Destroy(view.gameObject);
             yield return null;
@@ -162,7 +153,7 @@ namespace DIecast.Editor
         {
             yield return new EnterPlayMode();
             Probe.Reset();
-            World world = BuildWorld(rootIsScope: true, displayActive: true);
+            World world = BuildWorld(displayActive: true);
             world.Spawner.Plain.Spawn();
             world.Spawner.Pooled.Spawn();
             foreach (Transform child in world.Display.transform) UnityEngine.Object.Destroy(child.gameObject);
@@ -176,12 +167,12 @@ namespace DIecast.Editor
         }
 
         [UnityTest]
-        public IEnumerator UnloadingTheSceneOfTheDisplayParentReleasesEverything([Values(false, true)] bool rootIsScope, [Values(false, true)] bool ownerInTheScene)
+        public IEnumerator UnloadingTheSceneOfTheDisplayParentReleasesEverything([Values(false, true)] bool ownerInTheScene)
         {
             yield return new EnterPlayMode();
             Probe.Reset();
             Scene scene = SceneManager.CreateScene("root scope unload");
-            World world = BuildWorld(rootIsScope, displayActive: true);
+            World world = BuildWorld(displayActive: true);
             SceneManager.MoveGameObjectToScene(world.Display, scene);
             if (ownerInTheScene) SceneManager.MoveGameObjectToScene(world.Owner.gameObject, scene);
             world.Spawner.Plain.Spawn();
@@ -198,7 +189,7 @@ namespace DIecast.Editor
             yield return new EnterPlayMode();
             Probe.Reset();
             if (diagnostics) EnableDiagnostics();
-            World world = BuildWorld(rootIsScope: true, displayActive: true);
+            World world = BuildWorld(displayActive: true);
             int collectors = Collectors();
             SpawnExpectingFailure(world, stage, pooled);
             yield return null;
@@ -211,11 +202,11 @@ namespace DIecast.Editor
 
         // 生成した個体が自分の下へ生成する入れ子でも、外側の表示親が壊れれば内側まで回収する。
         [UnityTest]
-        public IEnumerator DestroyingTheDisplayParentReleasesNestedInstances([Values(false, true)] bool rootIsScope, [Values(false, true)] bool displayActive)
+        public IEnumerator DestroyingTheDisplayParentReleasesNestedInstances([Values(false, true)] bool displayActive)
         {
             yield return new EnterPlayMode();
             Probe.Reset();
-            World world = BuildWorld(rootIsScope, displayActive, nested: true);
+            World world = BuildWorld(displayActive, nested: true);
             RootView card = world.Spawner.Plain.Spawn();
             RootSpawner inner = card.GetComponent<RootSpawner>();
             inner.Plain.Spawn();
@@ -223,54 +214,52 @@ namespace DIecast.Editor
             UnityEngine.Object.Destroy(world.Display);
             yield return null;
             yield return null;
-            if (!rootIsScope && !displayActive)
-            {
-                EndOwner(world);
-                yield return null;
-                yield return null;
-            }
             AssertAllReleased(world, spawned: 3, Collectors());
         }
 
-        // UI の Mold を置き場の下で作ってから表示親へ移しても、配置は従来の形と変わらない。
+        // UI の Mold を置き場の下で作ってから表示親へ移しても、配置は表示親の下へ直接作った場合と変わらない。
         [UnityTest]
-        public IEnumerator UiLayoutOfTheSpawnedInstanceMatchesTheSeparateScopeForm()
+        public IEnumerator UiLayoutOfTheSpawnedInstanceMatchesADirectInstantiate()
         {
             yield return new EnterPlayMode();
             Probe.Reset();
-            var legacy = SpawnUi(rootIsScope: false);
-            var unified = SpawnUi(rootIsScope: true);
-            Assert.That(unified, Is.EqualTo(legacy));
+            CompareUiLayout();
         }
 
-        (Vector2, Vector2, Vector2, Vector2, Vector2, Vector3, Quaternion, Vector3, int) SpawnUi(bool rootIsScope)
+        void CompareUiLayout()
         {
-            World world = BuildWorld(rootIsScope, displayActive: true, userInterface: true);
-            RectTransform rect = (RectTransform)world.Spawner.Plain.Spawn().transform;
+            World world = BuildWorld(displayActive: true, userInterface: true);
+            var direct = Layout(UnityEngine.Object.Instantiate(world.Spawner.Template, world.Display.transform, false).transform);
+            Assert.That(Layout(world.Spawner.Plain.Spawn().transform), Is.EqualTo(direct));
+        }
+
+        static (Vector2, Vector2, Vector2, Vector2, Vector2, Vector3, Quaternion, Vector3, int) Layout(Transform transform)
+        {
+            RectTransform rect = (RectTransform)transform;
             return (rect.anchorMin, rect.anchorMax, rect.pivot, rect.anchoredPosition, rect.sizeDelta,
                 rect.localPosition, rect.localRotation, rect.localScale, rect.gameObject.layer);
         }
 
         // 生きた個体を残したまま Play を抜けても、例外やエラーが出ないこと。
         [UnityTest]
-        public IEnumerator LeavingPlayModeWithLiveInstancesLogsNothing([Values(false, true)] bool rootIsScope, [Values(false, true)] bool displayActive)
+        public IEnumerator LeavingPlayModeWithLiveInstancesLogsNothing([Values(false, true)] bool displayActive)
         {
             yield return new EnterPlayMode();
             Probe.Reset();
-            World world = BuildWorld(rootIsScope, displayActive);
+            World world = BuildWorld(displayActive);
             world.Spawner.Plain.Spawn();
             world.Spawner.Pooled.Spawn();
             world.Spawner.Pooled.Spawn().Events.End.OnNext(new());
             created.Clear();
         }
 
-        // PooledFactory の数・まとめて終える操作・先に作る操作（E2）。両方の形で同じに働く。
+        // PooledFactory の数・まとめて終える操作・先に作る操作（E2）。
         [UnityTest]
-        public IEnumerator PooledFactoryCountsAndEndsAllInUse([Values(false, true)] bool rootIsScope)
+        public IEnumerator PooledFactoryCountsAndEndsAllInUse()
         {
             yield return new EnterPlayMode();
             Probe.Reset();
-            World world = BuildWorld(rootIsScope, displayActive: true);
+            World world = BuildWorld(displayActive: true);
             PooledFactory<Func<RootView>> pooled = world.Spawner.Pooled;
             Assert.That((pooled.ActiveCount, pooled.IdleCount), Is.EqualTo((0, 0)));
             pooled.EndAll();
@@ -304,7 +293,7 @@ namespace DIecast.Editor
         {
             yield return new EnterPlayMode();
             Probe.Reset();
-            World world = BuildWorld(rootIsScope: false, displayActive: true);
+            World world = BuildWorld(displayActive: true);
             SpawnWhileEnding(world);
             Assert.That(world.Spawner.Pooled.ActiveCount, Is.EqualTo(1));
         }
@@ -324,12 +313,12 @@ namespace DIecast.Editor
         }
 
         [UnityTest]
-        public IEnumerator PrewarmBuildsIdleInstancesWithoutStartingThem([Values(false, true)] bool rootIsScope, [Values(false, true)] bool diagnostics)
+        public IEnumerator PrewarmBuildsIdleInstancesWithoutStartingThem([Values(false, true)] bool diagnostics)
         {
             yield return new EnterPlayMode();
             Probe.Reset();
             if (diagnostics) EnableDiagnostics();
-            World world = BuildWorld(rootIsScope, displayActive: true);
+            World world = BuildWorld(displayActive: true);
             PooledFactory<Func<RootView>> pooled = world.Spawner.Pooled;
             pooled.Prewarm(2);
             pooled.Prewarm(1);
@@ -352,11 +341,11 @@ namespace DIecast.Editor
 
         // 親の使用が終わるだけ（プールへ戻る親）のときは、先に作った個体を残す。
         [UnityTest]
-        public IEnumerator EndingTheUsageOfAPooledParentKeepsPrewarmedInstances([Values(false, true)] bool rootIsScope)
+        public IEnumerator EndingTheUsageOfAPooledParentKeepsPrewarmedInstances()
         {
             yield return new EnterPlayMode();
             Probe.Reset();
-            World world = BuildWorld(rootIsScope, displayActive: true, nested: true);
+            World world = BuildWorld(displayActive: true, nested: true);
             RootView card = world.Spawner.Pooled.Spawn();
             RootSpawner inner = card.GetComponent<RootSpawner>();
             inner.Pooled.Prewarm(2);
@@ -372,7 +361,7 @@ namespace DIecast.Editor
         {
             yield return new EnterPlayMode();
             Probe.Reset();
-            World world = BuildWorld(rootIsScope: false, displayActive: true);
+            World world = BuildWorld(displayActive: true);
             AssertPrewarmRejects(world, 3, "SPELS0118");
             AssertPrewarmRejects(world, -1, "count");
             EndOwner(world);
@@ -423,7 +412,7 @@ namespace DIecast.Editor
             internal RootSpawner Spawner;
         }
 
-        World BuildWorld(bool rootIsScope, bool displayActive, bool userInterface = false, bool nested = false)
+        World BuildWorld(bool displayActive, bool userInterface = false, bool nested = false)
         {
             GameObject template = Make("root scope template");
             if (userInterface)
@@ -444,12 +433,11 @@ namespace DIecast.Editor
             if (nested)
             {
                 RootSpawner inner = template.AddComponent<RootSpawner>();
-                inner.Template = LeafTemplate(rootIsScope);
+                inner.Template = LeafTemplate();
                 parts.Add(inner);
             }
             templateMetadata.EditorBake(parts.ToArray(), Array.Empty<FactoryBinding>());
             templateMetadata.EditorSetScopeType(typeof(RootScope));
-            templateMetadata.EditorSetRootIsScope(rootIsScope);
 
             // 表示親は、DI の親とは別の GameObject にする。
             World world = new() { Display = Make("root scope display parent") };
@@ -481,7 +469,7 @@ namespace DIecast.Editor
             return world;
         }
 
-        GameObject LeafTemplate(bool rootIsScope)
+        GameObject LeafTemplate()
         {
             GameObject leaf = Make("root scope leaf template");
             leaf.SetActive(false);
@@ -489,7 +477,6 @@ namespace DIecast.Editor
             MoldMetadata metadata = leaf.AddComponent<MoldMetadata>();
             metadata.EditorBake(new MonoBehaviour[] { view }, Array.Empty<FactoryBinding>());
             metadata.EditorSetScopeType(typeof(RootScope));
-            metadata.EditorSetRootIsScope(rootIsScope);
             return leaf;
         }
 

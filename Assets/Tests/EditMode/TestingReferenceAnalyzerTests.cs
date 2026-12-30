@@ -39,7 +39,6 @@ namespace DIecast.Editor
             Directory.CreateDirectory(folder);
             string source = folder + "/Probe.cs";
             File.WriteAllText(source, "public static class Probe { public static System.Type Host => typeof(DIecast.Testing.ComponentTestHost); }\n");
-#pragma warning disable 0618 // AssemblyBuilder は非推奨の予告中だが、生成器を指定してコンパイルする手段がほかにない。
             AssemblyBuilder builder = new(folder + "/" + name + ".dll", source)
             {
                 additionalReferences = new[] { typeof(ComponentTestHost).Assembly.Location },

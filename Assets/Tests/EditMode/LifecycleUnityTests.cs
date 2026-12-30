@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 廃止予定の LifetimeOwnership が、2.0.0 まで今の動作を保つことを確かめる。
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Pooling;
 using DIecast.Prefabs;
@@ -77,7 +76,7 @@ namespace DIecast.Editor
 
         public class NativeProbe : MonoBehaviour, ISubscribingViewUpdater, IReleasable
         {
-            LifetimeOwnership ownership;
+            IOwnershipTracker ownership;
             LifecycleEventHub events;
             UsageLifetime usage;
             public Transform Destination;

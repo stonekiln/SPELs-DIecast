@@ -11,8 +11,7 @@ namespace DIecast.Lifetimes.Lifecycle
     public enum LifecycleState { Created, Starting, Active, Releasing, Released, Destroying, Disposed }
 
     /// <summary>対象一覧と固定コンテナを維持し、使用期間ごとに開始・終了する。</summary>
-    [Obsolete("Spawn Molds with a Factory, or drive components with DIecast.Testing.ComponentTestHost in tests. LifecycleRunner becomes internal in 2.0.0.")]
-    public sealed class LifecycleRunner : IDisposable
+    internal sealed class LifecycleRunner : IDisposable
     {
         readonly LifecycleParticipants participants;
         readonly Action show;
@@ -241,7 +240,7 @@ namespace DIecast.Lifetimes.Lifecycle
             // 失敗は稀なので、一覧は最初の失敗のときに作る。各処理は順番を変えず、失敗しても残りを続ける。
             List<Exception> failures = null;
             Attempt(beforeRelease, ref failures);
-            try { usage.Dispose(); }
+            try { ((IDisposable)usage).Dispose(); }
             catch (Exception exception) { AddFailure(ref failures, exception); }
             IReleasable[] releasables = participants.Releasables;
             for (int index = releasables.Length - 1; index >= 0; index--)
@@ -290,7 +289,7 @@ namespace DIecast.Lifetimes.Lifecycle
 
         void CompleteDispose()
         {
-            try { management.Dispose(); }
+            try { ((IDisposable)management).Dispose(); }
             finally { State = LifecycleState.Disposed; }
         }
 

@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を、中身として使う。
 using DIecast.Editor.Settings;
 using DIecast.Lifetimes;
 using DIecast.Prefabs;
@@ -24,8 +23,7 @@ using DIecast.Scopes.Messages;
 
 namespace DIecast.Editor
 {
-    [Obsolete("Use MoldAuthoring.RebuildOpenScenes or PrepareBuild, MoldBatch, and MoldSettings (PrefabRoot, GeneratedRoot). MoldBaker becomes internal in 2.0.0.")]
-    public static class MoldBaker
+    internal static class MoldBaker
     {
         /// <summary>Mold を置くフォルダ。プロジェクトごとに ProjectSettings で変えられる。</summary>
         public static string PrefabRoot => MoldSettings.PrefabRoot;
@@ -654,8 +652,7 @@ namespace DIecast.Editor
         }
     }
 
-    [Obsolete("It runs automatically on every build; do not refer to it. MoldBuildGuard becomes internal in 2.0.0.")]
-    public sealed class MoldBuildGuard : IPreprocessBuildWithReport
+    internal sealed class MoldBuildGuard : IPreprocessBuildWithReport
     {
         public int callbackOrder => -10000;
         public void OnPreprocessBuild(BuildReport report)

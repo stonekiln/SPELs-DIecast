@@ -91,6 +91,7 @@ Yes. Use `PooledFactory` for things you spawn repeatedly, and keep `maxRetained`
 | Subscribe | `void Subscribe(SubscriptionContext context)` of `IUsageSubscriber` |
 | Clean up | `void Release()` of `IReleasable` |
 | Receive and subscribe | `ISubscriberComponent` |
+| Receive events without being able to publish | `AsObservable()` on an injected `IEventSource<T>` (since 2.0.0) |
 | Keep an object you moved to another parent | `Track(target, lifetime, visibility)` of the injected `IOwnershipTracker` ([Lifecycle.md](Lifecycle.md)) |
 | Spawn Molds | `void SpawnConfigure(SpawnerBuilder builder)` of `ILifetimeSpawner`, and `[Mold("path")]` on the field |
 | Get a factory | `builder.Register().Inject(out factory)`; for a pool, `Inject(out pooled, maxRetained: n)` |

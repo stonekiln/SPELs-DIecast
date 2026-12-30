@@ -12,10 +12,25 @@ namespace DIecast.Events
     public abstract record ResponseEvent : EventObject;
 
     /// <summary>
+    /// イベントを受け取るだけの窓口。<see cref="EventPort{T}"/> と同じものを、発行できない型で受け取る。
+    /// <c>RegisterEvent</c> と <c>RegisterEventHub</c> で登録したイベントは、この型でも注入できる。
+    /// </summary>
+    /// <typeparam name="T">イベントメッセージ</typeparam>
+    public interface IEventSource<T> where T : EventObject
+    {
+        /// <summary>購読に使う <see cref="Observable{T}"/> を返す。返る値からは発行できない。</summary>
+        Observable<T> AsObservable();
+    }
+
+    /// <summary>
     /// イベントを発行するためのクラス
     /// </summary>
     /// <typeparam name="T">イベントメッセージ</typeparam>
-    public class EventPort<T> : Subject<T> where T : EventObject { }
+    public class EventPort<T> : Subject<T>, IEventSource<T> where T : EventObject
+    {
+        // 明示的な実装にして、EventPort の型で使う側の Subscribe や演算子の解決を変えない。
+        Observable<T> IEventSource<T>.AsObservable() => ((Observable<T>)this).AsObservable();
+    }
 
     /// <summary>
     /// イベントから別のイベントへ処理を連結させるためのイベントオブジェクト

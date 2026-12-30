@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を、中身として使う。
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Lifecycle;
 using DIecast.Scopes;
@@ -10,9 +9,8 @@ using DIecast.Scopes.Messages;
 
 namespace DIecast.Prefabs.Molds
 {
-    [Obsolete("It is internal data of baked Molds. Read ai/index.json (AI output) instead. FactoryBinding becomes internal in 2.0.0.")]
     [Serializable]
-    public sealed class FactoryBinding
+    internal sealed class FactoryBinding
     {
         [SerializeField] MonoBehaviour owner;
         [SerializeField] string fieldName;
@@ -56,9 +54,10 @@ namespace DIecast.Prefabs.Molds
         [SerializeField, HideInInspector] string scopeTypeName = string.Empty;
         [SerializeField, HideInInspector] MoldArgumentSlot[] argumentSlots = Array.Empty<MoldArgumentSlot>();
         [SerializeField, HideInInspector] MoldPlacement[] placedMolds = Array.Empty<MoldPlacement>();
-        // true の Mold は、生成した個体もルートにスコープを付ける（配置した Mold と同じ形）。既定は、スコープ用の GameObject を別に作る従来の形。
-        // Bake はこの値を変えない。
+        // 1.4.0・1.5.0 の「ルートをスコープにする」の値。2.0.0 からはどの Mold もルートがスコープになるので読まない。次の版で消す。
+#pragma warning disable 0169
         [SerializeField, HideInInspector] bool rootIsScope;
+#pragma warning restore 0169
         LifecycleParticipants participants;
         // Type.GetType は文字列の解決で割り当てるので、型名が変わらない間は解決結果を持つ。Inspector で型名を変えたときは名前の比較で解決し直す。
         [NonSerialized] Type resolvedScopeType;
@@ -72,14 +71,12 @@ namespace DIecast.Prefabs.Molds
         [NonSerialized] IReadOnlyList<FactoryBinding> bindingsView;
         public IReadOnlyList<MonoBehaviour> Components => ReadOnlyViews.Of(components, ref viewedComponents, ref componentsView);
         public IReadOnlyList<MonoBehaviour> Spawners => ReadOnlyViews.Of(spawners, ref viewedSpawners, ref spawnersView);
-        [Obsolete("Read ai/index.json (AI output) instead. Bindings becomes internal in 2.0.0.")]
-        public IReadOnlyList<FactoryBinding> Bindings => ReadOnlyViews.Of(bindings, ref viewedBindings, ref bindingsView);
+        internal IReadOnlyList<FactoryBinding> Bindings => ReadOnlyViews.Of(bindings, ref viewedBindings, ref bindingsView);
         // パッケージ内の使用ごとの経路は、窓を介さず配列を直接読む（列挙子の割り当てと間接呼び出しを増やさない）。
         internal MonoBehaviour[] ComponentArray => components;
         internal MonoBehaviour[] SpawnerArray => spawners;
         internal int[] AutoComponentArray => autoComponents;
         public bool IsBaked => format == CurrentFormat;
-        internal bool RootIsScope => rootIsScope;
         internal string ScopeTypeName => scopeTypeName;
         internal Type ScopeType
         {
@@ -137,8 +134,7 @@ namespace DIecast.Prefabs.Molds
         public IReadOnlyList<ComponentInfo> EditorComponents => ReadOnlyViews.Of(editorComponents, ref viewedEditorComponents, ref editorComponentsView);
         internal IReadOnlyList<MoldViewInputs> ViewInputs => viewInputs;
 
-        [Obsolete("Use DIecast.Editor.MoldAuthoring to create and bake Molds. EditorBake becomes internal in 2.0.0.")]
-        public void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings)
+        internal void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings)
             => EditorBake(targets, factoryBindings, viewInputs);
 
         internal void EditorBake(MonoBehaviour[] targets, FactoryBinding[] factoryBindings, MoldViewInputs[] previewInputs,
@@ -176,7 +172,6 @@ namespace DIecast.Prefabs.Molds
         // 型の検証は Baker が行う。ここでは名前だけを保存し、Inspector・テストが同じ入口を使えるようにする。
         internal void EditorSetScopeType(Type scope) => scopeTypeName = scope?.AssemblyQualifiedName ?? string.Empty;
 
-        internal void EditorSetRootIsScope(bool value) => rootIsScope = value;
 
         [Serializable]
         public sealed class ComponentInfo

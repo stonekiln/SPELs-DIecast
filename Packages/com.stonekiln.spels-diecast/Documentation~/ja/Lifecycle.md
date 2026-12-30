@@ -87,4 +87,4 @@ ownership.Untrack(popup);         // 破棄も表示の変更もせずに外す
 
 同じ対象を同じ指定で預け直しても何も起きません。違う指定なら例外（`SPELS0110`）になるので、先に `Untrack` してください。
 
-以前の `LifetimeOwnership.Track(gameObject)` は、同じ動作（その場で非 active にし、次の表示で active にする）のまま使えますが、非推奨です。`LifetimeOwnership` と `LifetimeObject.ChildObjects` は、2.0.0 で公開をやめます。
+以前の `LifetimeOwnership` と `LifetimeObject.ChildObjects` は、2.0.0 で公開をやめました。`IOwnershipTracker` を使ってください。

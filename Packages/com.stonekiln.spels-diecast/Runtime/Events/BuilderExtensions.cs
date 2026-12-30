@@ -24,7 +24,7 @@ namespace DIecast.Events
             {
                 Type eventPortType = typeof(EventPort<TEvent>);
                 registrations.Validate(eventPortType, lifetime, eventPortType.ToString());
-                return registrations.Register(builder, eventPortType, lifetime, eventPortType.ToString());
+                return registrations.Register(builder, eventPortType, typeof(IEventSource<TEvent>), lifetime, eventPortType.ToString());
             }
         }
 
@@ -48,7 +48,7 @@ namespace DIecast.Events
                 for (int index = 0; index < plan.Registrations.Count; index++)
                 {
                     EventHubRegistrationPlan.Entry entry = plan.Registrations[index];
-                    registrations.Register(builder, entry.ServiceType, entry.Lifetime, entry.Origin);
+                    registrations.Register(builder, entry.ServiceType, entry.SourceType, entry.Lifetime, entry.Origin);
                 }
 
                 return registrations.Services[typeof(THub)].Builder;
@@ -66,12 +66,32 @@ namespace DIecast.Events
                         SpelsMessage.Format(47, $"{serviceType} has conflicting Lifetimes: {existing.Lifetime} ({existing.Origin}) / {lifetime} ({origin})"));
             }
 
-            internal RegistrationBuilder Register(IContainerBuilder builder, Type serviceType, VContainer.Lifetime lifetime, string origin)
+            // sourceType は EventPort のときだけ指定する（購読だけの型）。Hub は null。
+            internal RegistrationBuilder Register(IContainerBuilder builder, Type serviceType, Type sourceType, VContainer.Lifetime lifetime, string origin)
             {
                 if (Services.TryGetValue(serviceType, out RegisteredService existing)) return existing.Builder;
-                RegistrationBuilder registration = builder.Register(serviceType, lifetime);
+                RegistrationBuilder registration = sourceType == null
+                    ? builder.Register(serviceType, lifetime)
+                    : builder.Register<RegistrationBuilder>(new EventPortRegistrationBuilder(serviceType, sourceType, lifetime));
                 Services.Add(serviceType, new RegisteredService(registration, lifetime, origin));
                 return registration;
+            }
+        }
+
+        // EventPort の登録。自分の型に加えて、購読だけの型でも同じインスタンスを受け取れるようにする。
+        sealed class EventPortRegistrationBuilder : RegistrationBuilder
+        {
+            internal EventPortRegistrationBuilder(Type portType, Type sourceType, VContainer.Lifetime lifetime) : base(portType, lifetime)
+            {
+                As(sourceType);
+                AsSelf();
+            }
+
+            // 利用者が続けて呼んでも IEventSource が二重にならないようにする（VContainer は重複を除かずに足し、構築で競合になる）。
+            public override RegistrationBuilder AsImplementedInterfaces()
+            {
+                foreach (Type interfaceType in ImplementationType.GetInterfaces()) AddInterfaceType(interfaceType);
+                return this;
             }
         }
 

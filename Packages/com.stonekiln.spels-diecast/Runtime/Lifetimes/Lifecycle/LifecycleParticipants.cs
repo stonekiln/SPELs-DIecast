@@ -7,8 +7,7 @@ using DIecast.Scopes.Messages;
 namespace DIecast.Lifetimes.Lifecycle
 {
     /// <summary>分類はEditorで保存し、使用期間を繰り返しても再分類しない。</summary>
-    [Obsolete("Spawn Molds with a Factory, or drive components with DIecast.Testing.ComponentTestHost in tests. LifecycleParticipants becomes internal in 2.0.0.")]
-    public sealed class LifecycleParticipants
+    internal sealed class LifecycleParticipants
     {
         internal readonly IInjectable[] Injectables;
         internal readonly IViewUpdatable[] Views;

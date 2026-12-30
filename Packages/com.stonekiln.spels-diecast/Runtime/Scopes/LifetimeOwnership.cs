@@ -6,8 +6,7 @@ using UnityEngine;
 namespace DIecast.Scopes
 {
     /// <summary>Transformの親変更後も、生成元が表示と破棄を担当する対象。</summary>
-    [Obsolete("Inject IOwnershipTracker instead. LifetimeOwnership becomes internal in 2.0.0.")]
-    public sealed class LifetimeOwnership : IOwnershipTracker, IDisposable
+    internal sealed class LifetimeOwnership : IOwnershipTracker, IDisposable
     {
         // GameObject の生存は Unity の == で見る。破棄済みでも C# の参照は null にならない。
         readonly struct UnityAccess : IOwnedAccess<GameObject>

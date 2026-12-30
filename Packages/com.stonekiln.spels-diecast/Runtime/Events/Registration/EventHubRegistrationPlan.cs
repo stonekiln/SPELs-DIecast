@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を、中身として使う。
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -56,7 +55,11 @@ namespace DIecast.Events.Registration
                     return;
                 }
 
-                Entry registration = new(serviceType, lifetime, DescribePath(serviceType));
+                // 型の組み立ては、解析のときの1回だけにする（コンテナの構築のたびに行わない）。
+                Type sourceType = EventHubMetadata.IsEventPort(serviceType)
+                    ? typeof(IEventSource<>).MakeGenericType(serviceType.GenericTypeArguments)
+                    : null;
+                Entry registration = new(serviceType, sourceType, lifetime, DescribePath(serviceType));
                 registeredTypes.Add(serviceType, registration);
                 registrations.Add(registration);
             }
@@ -77,12 +80,14 @@ namespace DIecast.Events.Registration
         internal readonly struct Entry
         {
             internal Type ServiceType { get; }
+            internal Type SourceType { get; }
             internal VContainer.Lifetime Lifetime { get; }
             internal string Origin { get; }
 
-            internal Entry(Type serviceType, VContainer.Lifetime lifetime, string origin)
+            internal Entry(Type serviceType, Type sourceType, VContainer.Lifetime lifetime, string origin)
             {
                 ServiceType = serviceType;
+                SourceType = sourceType;
                 Lifetime = lifetime;
                 Origin = origin;
             }

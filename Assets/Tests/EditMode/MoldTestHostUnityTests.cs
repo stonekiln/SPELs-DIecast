@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を試験する。
 using DIecast.Events;
 using DIecast.Lifetimes;
 using DIecast.Prefabs.Catalogs.Entries;
@@ -20,10 +19,10 @@ namespace DIecast.Editor
     public class MoldTestHostUnityTests
     {
         [UnityTest]
-        public IEnumerator SpawnsWithParentServicesAndRecordsEvents([Values(false, true)] bool rootIsScope)
+        public IEnumerator SpawnsWithParentServicesAndRecordsEvents()
         {
             yield return new EnterPlayMode();
-            SpawnAndCheck(rootIsScope);
+            SpawnAndCheck();
         }
 
         [Test]
@@ -37,7 +36,7 @@ namespace DIecast.Editor
         }
 
         // EnterPlayMode の後はラムダの捕捉が使えないので、本体は別のメソッドにする。
-        static void SpawnAndCheck(bool rootIsScope)
+        static void SpawnAndCheck()
         {
             GameObject template = new("test host template");
             template.SetActive(false);
@@ -45,7 +44,6 @@ namespace DIecast.Editor
             MoldMetadata metadata = template.AddComponent<MoldMetadata>();
             metadata.EditorBake(new MonoBehaviour[] { view }, Array.Empty<FactoryBinding>());
             metadata.EditorSetScopeType(typeof(PingScope));
-            metadata.EditorSetRootIsScope(rootIsScope);
             try
             {
                 SpawnedMold second;

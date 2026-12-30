@@ -52,17 +52,9 @@ Open it with **SPELs-DIecast > Mold catalog**.
 
 `DIecast.Lifetimes.LifetimeStatistics.Describe()` (text) and `DescribeJson()` (JSON) give the same information. It is counted only in the Editor and Development Builds.
 
-## Using the root as the scope
+## Shape of a spawned instance
 
-With **Use root as scope** on in the `MoldMetadata` Inspector, an instance spawned by a `Factory` gets its scope on its root GameObject. With it off (the default), a separate scope GameObject is created and the instance is placed under it. Molds placed in a scene always use the root, whatever the setting.
-
-| | Off (default) | On |
-|---|---|---|
-| Hierarchy | A scope under the owner Lifetime, the instance under it | Only the instance, under the spawner's display parent |
-| Name in the diagnostics window | Scope type name | Instance name |
-| Children of the display parent | No extra object | One `[SPELs-DIecast] Spawn Holder` kept last (sibling indices of instances do not change) |
-
-When you turn it on, check code that walks up from an instance's Transform or searches the hierarchy by name. Destroying all children of the display parent also destroys the holder, which is recreated at the next spawn. An instance spawned in that same frame is cleaned up with it, so end the uses with End instead. **SPELs-DIecast > Use the root as the scope in all Molds** turns it on for every Mold.
+An instance spawned by a `Factory` gets its scope on the Mold's root GameObject (since 2.0.0; Molds placed in a scene always had this shape). The instance goes under the spawner's display parent, and one `[SPELs-DIecast] Spawn Holder` is kept as the last child of that parent (sibling indices of instances do not change). Destroying all children of the display parent also destroys the holder, which is recreated at the next spawn. An instance spawned in that same frame is cleaned up with it, so end the spawner's use with End instead.
 
 ## Spawning in tests
 

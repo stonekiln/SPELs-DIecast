@@ -2,6 +2,66 @@
 
 正式版（1.0.0 以降）の変更履歴です。正式版前の変更は [0.6.1 タグの変更履歴](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。
 
+## 2.0.0
+
+**公開 API を整理する版です。1.5.0 で非推奨の警告が 0 なら、コードの修正は要りません。** 再生成も要りません（保存形式は 6 のままです）。1.4.x 以前からは、先に 1.5.0 へ上げて、警告を 0 にしてください。
+
+**移行の手順**
+
+1. 1.5.0 に上げて、非推奨の警告を 0 にする。
+2. 下の「変わる挙動」に当てはまる処理がないかを確認する。
+3. 2.0.0 に上げる。
+
+**変わる挙動**
+
+`Factory`・`PooledFactory` で作る個体は、常に Mold のルートがスコープになります。1.4.0 以降の **Use root as scope** を on にしていた Mold は、何も変わりません。off（既定）だった Mold は、次の点が変わります。シーンに置いた Mold は、これまでもこの形なので変わりません。
+
+| 変わる点 | 確認する処理 |
+|---|---|
+| スコープ用の GameObject を作らず、生成元の表示親の下に個体だけを置く | 個体の `Transform` を親にたどる処理、階層を名前で探す処理 |
+| 表示親の子の末尾に `[SPELs-DIecast] Spawn Holder` が 1 つ付く（個体の兄弟の番号は変わらない） | 表示親の子を数える、全部壊す処理。壊すと置き場も壊れ、次の生成で作り直す。壊した同じフレームに作った個体は一緒に片付くので、生成元の使用は End で終える |
+| スコープは個体と同じ GameObject になる | スコープ型に書いた `Update`・`OnEnable` などは、個体が非 active の間（準備中、プールで待機中）は動かない |
+| 診断ウィンドウの名前が、スコープ型の名前から個体の名前になる | 名前で探すテストや道具 |
+
+`MoldMetadata` の **Use root as scope** と、メニュー **Use the root as the scope in all Molds** は無くなりました。保存済みの `rootIsScope` の値は無視します（次の版でフィールドを消します）。AI 向け出力の `rootIsScope` の欄も無くなります。
+
+**公開をやめたもの**
+
+| 型・メンバー | 代わり |
+|---|---|
+| `LifetimeOwnership`・`LifetimeObject.ChildObjects` | 注入した `IOwnershipTracker` |
+| `LifetimePool`・`LifetimePoolStorage<T>`・`FactoryBinding` | 数は `PooledFactory` の `ActiveCount`・`IdleCount`。Mold 以外のプールは `UnityEngine.Pool.ObjectPool<T>` |
+| `LifetimeArguments`・`LifecycleRunner`・`LifecycleParticipants` | 生成は `Factory`・`PooledFactory`。テストは `ComponentTestHost` |
+| `UsageLifetime.Dispose()` の直接の呼び出し（`IDisposable` の明示的な実装になった。型は公開のまま） | 使用の終了は `LifecycleEventHub.End`。自分で作った `UsageLifetime` は `using` で終える |
+| `MoldBaker` | `MoldAuthoring.RebuildOpenScenes`・`PrepareBuild`、`MoldBatch`、`MoldSettings.PrefabRoot`・`GeneratedRoot` |
+| `MoldBuildGuard` | なし（ビルドのたびに自動で動く） |
+| `PrefabCatalog`・`MoldEntry`・`MoldDependency` | `MoldObjects.Load`、AI 向け出力の `index.json`。テストは `MoldTestHost.WithCatalog` |
+| `MoldTestHost` の `catalog` を受け取るコンストラクター | `MoldTestHost.WithCatalog` |
+| `MoldMetadata.Bindings`・`EventHubMetadata` | 内部のデータ。AI 向け出力の `index.json` |
+| `MoldMetadata.EditorBake` | `MoldAuthoring` |
+| `MoldSceneBootstrap` | なし（事前生成がシーンに足す） |
+| `SpawnerBuilder`・`ComponentRegister`・`ContainerInstaller` のコンストラクター | `SpawnConfigure`・`Register`・`Install` が受け取るものを使う |
+
+**追加**
+
+- `IEventSource<T>`。`EventPort<T>` を、発行できない型で受け取る。`RegisterEvent` と `RegisterEventHub` で登録したイベントは、`resolver.Inject(out IEventSource<HitEvent> hits)` のように注入でき、`hits.AsObservable()` を購読する。
+
+**確認の範囲。** Windows 11 の PC 1 台で確認した。
+
+- Unity 6000.3.5f2 と 6000.4.9f1 で、EditMode のテスト（462 件）と PlayMode のテスト（80 件成功、2 件は Ignore）。
+- AetherAlmachina の複製で、コードを変えずに、非推奨の警告 0、**Rebuild** の生成物の差分なし、**Validate Molds**（誤り 0）、EditMode のテスト（6 件）、`Debug` シーンの IL2CPP の Player のビルドと画面なしの起動（例外なし。画面の見た目と操作は未確認）。
+- Input System を入れないプロジェクトで、パッケージのコンパイル（6000.3.5f2）。
+- 速度の回帰の測定（B5）は行い、下の条件を満たさなかった。遅くなる点を書いて出す。
+
+**速度（1.5.0 との比較）。** Unity 6000.3.5f2、IL2CPP の Release Player、PC 1 台の測定。
+
+- **プールした個体の再利用が遅くなる**（診断 off）。部品 32 個で約 10%（1 個あたり 24.4 → 26.8 µs）、部品 1 個で約 5%（3.8 → 4.0 µs）。
+- ゲーム 1 本（AetherAlmachina の `Debug` シーン）の診断 off で約 5%。診断 on は、取り直しで差がなかった。
+- 診断 on の測定用の 3 条件で、1〜2% 遅い。
+- プールなしの生成と、1 回だけの生成の診断 off は、基準の内側。
+- 原因は、表示を切り替える GameObject にスコープが同居し、`SetActive(true)` が高くなることだと見ている（Editor の試験での推定。Player では未確認）。1.4.0 と 1.5.0 で `Use root as scope` を on にしていた Mold は、もともとこの形。
+- 未測定: ほかの Unity（6000.4 を含む）、Mono、モバイルと WebGL、割当、`IEventSource<T>` を使う経路、1.5.0 で `Use root as scope` を on にした形との差、1.4.0 以前との差。
+
 ## 1.5.0
 
 再生成は要りません（保存形式は 6 のままです）。**2.0.0 で公開をやめる型とメンバーに、非推奨の予告を付ける版です。** 2.0.0 への移行は「この版で警告を 0 にする → 2.0.0 に上げる」の 2 段で済みます。使っていなければ、何もすることはありません。

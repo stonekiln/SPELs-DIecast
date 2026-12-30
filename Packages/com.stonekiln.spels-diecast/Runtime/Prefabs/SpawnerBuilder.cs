@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // LifetimePool と LifetimePoolStorage は 2.0.0 で internal にする予告つき。内部と契約の試験では使う。
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Pooling;
 using DIecast.Lifetimes.Profiling;
@@ -17,8 +16,7 @@ namespace DIecast.Prefabs
         readonly Transform spawnerTransform;
         readonly LifetimeObject parent;
         readonly MoldMetadata metadata;
-        [Obsolete("Use the SpawnerBuilder passed to ILifetimeSpawner.SpawnConfigure. This constructor becomes internal in 2.0.0.")]
-        public SpawnerBuilder(Transform transform, LifetimeObject scope)
+        internal SpawnerBuilder(Transform transform, LifetimeObject scope)
         { spawnerTransform = transform; parent = scope; }
         internal SpawnerBuilder(MonoBehaviour spawner, LifetimeObject parent, MoldMetadata metadata)
         { this.spawner = spawner; spawnerTransform = spawner.transform; this.parent = parent; this.metadata = metadata; }
@@ -44,24 +42,13 @@ namespace DIecast.Prefabs
             {
                 if (!parent || maxRetained <= 0) throw new InvalidOperationException(SpelsMessage.Format(15, "A pool needs a live owner Lifetime and a retained count of 1 or more."));
                 LifetimePool pool = spawnerTransform.gameObject.AddComponent<LifetimePool>();
-                // 従来の形のプールは、表示親と一緒に消える LifetimePool が個体を破棄するので、見張りは要らない。
-                SpawnHolder poolHolder = null;
-                if (prefab.RootIsScope)
-                {
-                    poolHolder = SpawnHolder.CreateUnder(spawnerTransform, parent);
-                    poolHolder.Watch(pool);
-                }
+                SpawnHolder poolHolder = SpawnHolder.CreateUnder(spawnerTransform, parent);
+                poolHolder.Watch(pool);
                 pool.Configure(parent, prefab.name, arguments => CreateScope(scopeType, prefab, arguments, pool, ref poolHolder), maxRetained);
                 // Spawn のマーカーは Rent の中にある。包みのラムダを挟むと、貸出から登録・使用開始までの呼び出しの段が1つ増える。
                 return pool.Rent;
             }
-            SpawnHolder holder = null;
-            if (parent)
-            {
-                holder = prefab.RootIsScope
-                    ? SpawnHolder.CreateUnder(spawnerTransform, parent)
-                    : SpawnHolder.Attach(spawnerTransform.gameObject, parent);
-            }
+            SpawnHolder holder = parent ? SpawnHolder.CreateUnder(spawnerTransform, parent) : null;
             return arguments =>
             {
                 using (LifetimeMarkers.Spawn.Auto())
@@ -88,52 +75,10 @@ namespace DIecast.Prefabs
                 throw new InvalidOperationException(SpelsMessage.Format(6, prefab.name + ": The scope type must be a concrete, non-generic LifetimeObject subclass: " + scopeType.FullName));
             return scopeType;
         }
+        // Mold のルート自身にスコープを付ける。置き場（非 active）の下に作り、非 active のまま構築して表示親へ移すので、
+        // Mold の Awake は最初の表示（使用開始の最後）で1回だけ走る。
         // CreateScope マーカーはこのメソッドの中にある。マーカーだけの包みメソッドを挟むと、スコープ構築中（登録時）の呼び出しの段が1つ増える。
         LifetimeObject CreateScope(Type scopeType, MoldMetadata prefab, LifetimeArguments arguments, LifetimePool pool, ref SpawnHolder holder)
-        {
-            // Mold のルートがスコープになる形は別の手順で作る。従来の形の呼び出しの段は変えない。
-            if (prefab.RootIsScope) return CreateRootScope(scopeType, prefab, arguments, pool, ref holder);
-            using (LifetimeMarkers.CreateScope.Auto())
-            {
-                GameObject scopeObject = new(scopeType.Name);
-                LifetimeObject scope = null;
-                try
-                {
-                    scopeObject.transform.SetParent(parent ? parent.transform : spawnerTransform, false);
-                    // Awakeは自動Buildしない。初期情報を渡した後に明示構築する。
-                    scope = (LifetimeObject)scopeObject.AddComponent(scopeType);
-                    // Mold は最初から非 active で作る。active のまま作ると、各コンポーネントの Awake と OnEnable が走ったあとに
-                    // 所有側が非 active にし、使用開始でもう一度 active にする二重の有効化になる。
-                    // 親（スコープ）を一時的に非 active にして Instantiate すると、Mold の Awake は呼ばれない。
-                    // Awake は最初の表示（使用開始の最後）で1回だけ走る。
-                    MoldMetadata instance;
-                    scopeObject.SetActive(false);
-                    try
-                    {
-                        instance = UnityEngine.Object.Instantiate(prefab, scopeObject.transform, false);
-                        instance.gameObject.SetActive(false);
-                    }
-                    finally
-                    {
-                        // 戻さないと、スコープ自身の Awake が走らず OnDestroy も呼ばれない（失敗時の破棄が漏れる）。
-                        scopeObject.SetActive(true);
-                    }
-                    scope.Prepare(parent, instance, parent ? parent.Catalog : null, arguments, pool, spawnerTransform);
-                    scope.SetSpawnHolder(holder);
-                    scope.BuildPrepared();
-                    return scope;
-                }
-                catch
-                {
-                    if (scope) scope.DestroyForOwner();
-                    else UnityEngine.Object.Destroy(scopeObject);
-                    throw;
-                }
-            }
-        }
-        // Mold のルート自身にスコープを付ける。置き場（非 active）の下に作り、非 active のまま構築して表示親へ移すので、
-        // Mold の Awake は従来と同じく最初の表示で1回だけ走る。
-        LifetimeObject CreateRootScope(Type scopeType, MoldMetadata prefab, LifetimeArguments arguments, LifetimePool pool, ref SpawnHolder holder)
         {
             using (LifetimeMarkers.CreateScope.Auto())
             {
@@ -155,7 +100,7 @@ namespace DIecast.Prefabs
                     scope.Prepare(parent, instance, parent ? parent.Catalog : null, arguments, pool, spawnerTransform);
                     scope.SetSpawnHolder(holder);
                     scope.BuildPrepared();
-                    // 表示親の子の番号を、従来の形と同じに保つ。置き場を末尾へ移せば、個体の番号は置き場が無いときと変わらない。
+                    // 置き場を末尾へ移して、個体の兄弟の番号を置き場が無いときと同じに保つ。
                     holder.transform.SetAsLastSibling();
                     return scope;
                 }

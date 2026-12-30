@@ -1,4 +1,3 @@
-#pragma warning disable 0618 // 2.0.0 で internal にする予告つきの型を試験する。
 using DIecast.Lifetimes;
 using DIecast.Lifetimes.Pooling;
 using DIecast.Prefabs;
@@ -47,9 +46,6 @@ namespace DIecast.Editor
 
             TrackerView view = spawner.Factory.Spawn(new Payload("first"));
             IOwnershipTracker tracker = view.Tracker;
-#pragma warning disable 0618 // 以前の型で受け取っても、同じ持ち主につながる。
-            Assert.That(view.Legacy, Is.SameAs(tracker));
-#pragma warning restore 0618
             GameObject forUse = Make("for use");
             GameObject forScope = Make("for scope");
             GameObject closedPopup = Make("closed popup");
@@ -120,15 +116,11 @@ namespace DIecast.Editor
         public class TrackerView : MonoBehaviour, IInjectable
         {
             public IOwnershipTracker Tracker;
-#pragma warning disable 0618
-            public LifetimeOwnership Legacy;
-#pragma warning restore 0618
             public LifecycleEventHub Events;
 
             public void Injection(InjectableResolver resolver)
             {
                 resolver.Inject(out Tracker);
-                resolver.Inject(out Legacy);
                 resolver.Inject(out Events);
             }
         }
